@@ -21,6 +21,7 @@ import Movies from '@/pages/Movies';
 import Notifications from '@/pages/Notifications';
 import AssetRegistry from '@/pages/Media';
 import MyFiles from '@/pages/MyFiles';
+import KnowledgeBase from '@/pages/KnowledgeBase';
 import Notes from '@/pages/Notes';
 import CreateBook from '@/pages/CreateBook';
 import BabyJournalPreview from '@/pages/BabyJournalPreview';
@@ -126,6 +127,10 @@ function App() {
                   <ThemedAppShell><EnterpriseHome /></ThemedAppShell>
                 </PrivateRoute>
               }
+            />
+            <Route
+              path="/v2/enterprise-home/knowledge-base"
+              element={<PrivateRoute loginPath="/v2/personal-login"><ThemedAppShell><KnowledgeBase /></ThemedAppShell></PrivateRoute>}
             />
             <Route
               path="/v2/workspaces"

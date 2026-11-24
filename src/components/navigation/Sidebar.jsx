@@ -21,6 +21,7 @@ import {
   Loader2,
   Users,
   ShieldCheck,
+  Library,
 } from 'lucide-react';
 
 const baseSections = [
@@ -87,7 +88,10 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
 
     if (isEnterprise) sections.push({
       label: 'Enterprise',
-      items: [{ name: 'Administration', icon: ShieldCheck, to: '/v2/enterprise-home/administration' }],
+      items: [
+        { name: 'Knowledge Base', icon: Library, to: '/v2/enterprise-home/knowledge-base' },
+        { name: 'Administration', icon: ShieldCheck, to: '/v2/enterprise-home/administration' },
+      ],
     });
 
     return sections;

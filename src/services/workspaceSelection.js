@@ -72,7 +72,7 @@ export const getSelectedWorkspaceDestination = (account, from) => {
     return { ...safe, search: params.size ? `?${params}` : '' };
   }
   if (safe && account.type === 'ENTERPRISE'
-      && (sharedRoute || ['/v2/enterprise-home', '/v2/enterprise-home/administration', '/v2/workspaces'].includes(safe.pathname))
+      && (sharedRoute || ['/v2/enterprise-home', '/v2/enterprise-home/administration', '/v2/enterprise-home/knowledge-base', '/v2/workspaces'].includes(safe.pathname))
       && new URLSearchParams(safe.search).get('accountId') === String(account.id)) return safe;
   const url = new URL(getWorkspacePath(account), 'https://airabook.invalid');
   return { pathname: url.pathname, search: url.search };

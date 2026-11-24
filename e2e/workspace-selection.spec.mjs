@@ -1,7 +1,787 @@
 import { test, expect } from '@playwright/test';
+import { knowledgeBaseMockCollections } from '../src/data/knowledgeBaseMock.js';
 
 const personal = { id: 'personal', type: 'PERSONAL', name: 'My Personal Workspace', accountStatus: 'ACTIVE', membershipStatus: 'ACTIVE', role: 'PERSONAL_OWNER' };
 const enterprise = { id: 'team-one', type: 'ENTERPRISE', name: 'Airabook Team', slug: 'team-one', accountStatus: 'ACTIVE', membershipStatus: 'ACTIVE', role: 'OWNER' };
+
+test('knowledge base Spring edit saves from cards and details and survives refresh', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByLabel('Search collections').fill('HR');
+  await page.getByRole('button', { name: 'Edit HR & company policies', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit collection', exact: true });
+  await expect(dialog.getByLabel('Collection name')).toHaveValue('HR & company policies');
+  await expect(dialog.getByLabel('Description')).not.toHaveValue('');
+  await dialog.getByLabel('Collection name').fill('');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Enter a collection name.');
+  await dialog.getByLabel('Collection name').fill('Product documentation');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('already exists');
+  expect((state.knowledgeRequests || []).filter((item) => item.method === 'PATCH')).toHaveLength(0);
+  await dialog.getByLabel('Collection name').fill('  People handbook  ');
+  await dialog.getByLabel('Description').fill('  Updated team guidance.  ');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Search collections')).toHaveValue('');
+  const card = page.getByRole('article', { name: 'People handbook', exact: true });
+  await expect(card).toContainText('Updated team guidance.');
+  await expect(card.getByRole('button', { name: 'Edit People handbook', exact: true })).toBeFocused();
+  const request = state.knowledgeRequests.find((item) => item.method === 'PATCH');
+  expect(new URL(request.url).pathname).toBe('/api/v1/accounts/team-one/knowledge-groups/sample-hr');
+  expect(request.authorization).toBe('Bearer fixture-token');
+  expect(JSON.parse(request.body)).toEqual({ name: 'People handbook', description: 'Updated team guidance.' });
+  await card.getByRole('link').click();
+  await expect(page).toHaveURL(/collectionId=sample-hr/);
+  await expect(page.getByRole('table', { name: 'Collection documents' })).toContainText('Employee handbook.pdf');
+  await page.getByRole('button', { name: 'Edit People handbook', exact: true }).click();
+  await expect(dialog.getByLabel('Description')).toHaveValue('Updated team guidance.');
+  await dialog.getByLabel('Description').fill('');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('No description provided.', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'People handbook', exact: true })).toBeVisible();
+  await expect(page.getByText('No description provided.', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to collections' }).click();
+  await expect(card).toContainText('No description provided.');
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base Spring edit preserves input on errors and blocks repeated saves', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByRole('button', { name: 'List view', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Customer support', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit collection', exact: true });
+  await dialog.getByLabel('Collection name').fill('Help center');
+  for (const [status, message] of [[409, 'already exists'], [403, 'permission'], [404, 'no longer available'], [500, 'Please try again']]) {
+    state.updateGroupStatus = status;
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(message);
+    await expect(dialog.getByLabel('Collection name')).toHaveValue('Help center');
+    await expect(page.getByRole('article', { name: 'Help center', exact: true })).toHaveCount(0);
+  }
+  state.updateGroupStatus = 0;
+  let release;
+  state.updateGroupGate = new Promise((resolve) => { release = resolve; });
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('button', { name: 'Saving…', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Help center', exact: true })).toBeVisible();
+  expect(state.knowledgeRequests.filter((item) => item.method === 'PATCH')).toHaveLength(5);
+  await page.getByRole('button', { name: 'Edit Help center', exact: true }).click();
+  await dialog.getByLabel('Collection name').fill('Discard this change');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'Help center', exact: true })).toBeVisible();
+  expect(state.knowledgeRequests.filter((item) => item.method === 'PATCH')).toHaveLength(5);
+  expect(state.crashes).toEqual([]);
+});
+
+for (const theme of ['light', 'dark', 'matrix']) {
+  test(`knowledge base Spring edit fits mobile in ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-support' });
+    await page.getByRole('button', { name: 'Edit Customer support', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit collection', exact: true });
+    await dialog.getByLabel('Collection name').fill('Support guides');
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: `/tmp/airabook-collection-edit-${theme}.png`, animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Support guides', exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Support guides', exact: true })).toBeVisible();
+    expect(state.crashes).toEqual([]);
+  });
+}
+
+test('knowledge base Spring collections handle pagination, save failures and persistence', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  state.knowledgePageSize = 1;
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page.getByRole('article')).toHaveCount(3);
+  expect(state.knowledgeRequests.filter((item) => item.method === 'GET')).toHaveLength(3);
+  expect(state.knowledgeRequests.every((item) => item.authorization === 'Bearer fixture-token')).toBe(true);
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create collection', exact: true });
+  await dialog.getByLabel('Collection name').fill(' Team standards ');
+  await dialog.getByLabel('Description').fill(' Review guidance ');
+  state.createGroupStatus = 409;
+  await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('already exists');
+  await expect(dialog.getByLabel('Collection name')).toHaveValue(' Team standards ');
+  state.createGroupStatus = 0;
+  let release;
+  state.createGroupGate = new Promise((resolve) => { release = resolve; });
+  await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Saving…', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  release();
+  await expect(dialog).toHaveCount(0);
+  const created = page.getByRole('article', { name: 'Team standards', exact: true });
+  await expect(created).toBeVisible();
+  expect(JSON.parse(state.knowledgeRequests.filter((item) => item.method === 'POST').at(-1).body)).toEqual({ name: 'Team standards', description: 'Review guidance' });
+  await expect(created.getByRole('button', { name: /Remove/ })).toHaveCount(0);
+  await page.reload();
+  await expect(created).toBeVisible();
+  await created.getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'Team standards', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Team standards', exact: true })).toBeVisible();
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base Spring collections distinguish loading, failure and empty results', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  let release;
+  state.knowledgeGate = new Promise((resolve) => { release = resolve; });
+  state.knowledgeStatus = 503;
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page.getByText('Loading collections…', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New collection', exact: true })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'No collections yet' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create your first collection' })).toHaveCount(0);
+  release();
+  await expect(page.getByRole('alert')).toContainText('Unable to load collections');
+  state.knowledgeStatus = 0;
+  state.knowledgeGroups = { 'team-one': [] };
+  await page.getByRole('button', { name: 'Retry collections' }).click();
+  const emptyCollections = page.getByRole('region', { name: 'No collections yet' });
+  await expect(emptyCollections).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New collection', exact: true })).toBeEnabled();
+  await emptyCollections.getByRole('button', { name: 'Create your first collection' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create collection' });
+  await dialog.getByLabel('Collection name').fill('First collection');
+  await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Open First collection' })).toBeVisible();
+  await expect(emptyCollections).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeFocused();
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base navigation creates and lists saved collections', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  const writes = [];
+  page.on('request', (request) => { if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) writes.push(request.url()); });
+  await page.getByRole('navigation', { name: 'Enterprise navigation' }).getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page).toHaveURL(/\/v2\/enterprise-home\/knowledge-base\?accountId=team-one$/);
+  await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create collection', exact: true });
+  await expect(dialog.getByLabel('Collection name')).toBeFocused();
+  await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Enter a collection name.');
+  await dialog.getByLabel('Collection name').fill('  hr & COMPANY policies  ');
+  await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('already exists');
+  await dialog.getByLabel('Collection name').fill('  Engineering handbook  ');
+  await dialog.getByLabel('Description').fill('  Team practices and architecture notes.  ');
+  await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const collection = page.getByRole('article', { name: 'Engineering handbook', exact: true });
+  await expect(collection).toContainText('Team practices and architecture notes.');
+  await expect(collection).toContainText('0 documents');
+  await expect(page.getByRole('heading', { name: 'Collections (4)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New collection', exact: true })).toBeFocused();
+  expect(writes.filter((url) => !url.includes('/knowledge-groups'))).toEqual([]);
+  expect(state.crashes).toEqual([]);
+  await page.screenshot({ path: '/tmp/airabook-knowledge-base-light.png' });
+});
+
+test('knowledge base reference layout filters sample files and offers uploads', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toBeEnabled();
+  const summary = page.getByRole('region', { name: 'Sample document summary' });
+  await expect(summary).toContainText('8');
+  await summary.screenshot({ path: '/tmp/airabook-knowledge-summary.png', animations: 'disabled' });
+  const table = page.getByRole('table', { name: 'Sample knowledge files' });
+  await expect(table.getByRole('row')).toHaveCount(9);
+  await page.getByRole('button', { name: 'Processing (2)', exact: true }).click();
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await expect(table).toContainText('Leave policy.pdf');
+  await page.getByRole('button', { name: 'Need attention (1)', exact: true }).click();
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table).toContainText('Code of conduct.pdf');
+  await page.getByRole('button', { name: 'All files (8)', exact: true }).click();
+  await page.getByLabel('Search files', { exact: true }).fill('handbook');
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Word document', exact: true }).click();
+  await expect(table.getByText('No files found', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear file filters' }).click();
+  await expect(table.getByRole('row')).toHaveCount(9);
+  await table.locator('..').locator('..').screenshot({ path: '/tmp/airabook-knowledge-files-table.png', animations: 'disabled' });
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Create collection', exact: true })).toBeVisible();
+  await page.screenshot({ path: '/tmp/airabook-create-collection-desktop.png' });
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  await page.screenshot({ path: '/tmp/airabook-knowledge-base-reference.png', fullPage: true, animations: 'disabled' });
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base search, cancellation, and optional description work', async ({ page }) => {
+  await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByLabel('Search collections').fill('troubleshooting');
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(page.getByRole('article', { name: 'Customer support', exact: true })).toBeVisible();
+  await page.getByLabel('Search collections').fill('no matching collection');
+  await expect(page.getByRole('heading', { name: 'No collections found' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Collection name').fill('Discarded collection');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  await expect(page.getByRole('dialog').getByLabel('Collection name')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByLabel('Search collections').fill('does not match');
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Collection name').fill('Legal');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
+  await expect(page.getByLabel('Search collections')).toHaveValue('');
+  await expect(page.getByRole('article', { name: 'Legal', exact: true })).toContainText('0 documents');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(4);
+  await expect(page.getByRole('article', { name: 'Legal', exact: true })).toHaveCount(1);
+});
+
+for (const theme of ['light', 'dark', 'matrix']) {
+  test(`knowledge base collection list and grid views work in ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1100 });
+    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+    const views = page.getByRole('group', { name: 'Collection view', exact: true });
+    await expect(views.getByRole('button', { name: 'Grid view', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await views.getByRole('button', { name: 'List view', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(views.getByRole('button', { name: 'List view', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const cards = page.getByRole('article');
+    await expect(cards).toHaveCount(3);
+    const first = await cards.nth(0).boundingBox();
+    const second = await cards.nth(1).boundingBox();
+    expect(first.x).toBeCloseTo(second.x, 0);
+    expect(second.y).toBeGreaterThan(first.y + first.height);
+    await page.getByRole('region', { name: 'Collections (3)', exact: true }).screenshot({ path: `/tmp/airabook-collection-list-${theme}.png`, animations: 'disabled' });
+    await page.getByLabel('Search collections').fill('troubleshooting');
+    await expect(cards).toHaveCount(1);
+    await page.getByRole('link', { name: 'Open Customer support', exact: true }).click();
+    await expect(page).toHaveURL(/collectionId=sample-support/);
+    await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+    await expect(views.getByRole('button', { name: 'List view', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByLabel('Search collections').fill('');
+    await expect(cards).toHaveCount(3);
+    await views.getByRole('button', { name: 'Grid view', exact: true }).click();
+    await expect(views.getByRole('button', { name: 'List view', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    const gridFirst = await cards.nth(0).boundingBox();
+    const gridSecond = await cards.nth(1).boundingBox();
+    expect(gridFirst.y).toBeCloseTo(gridSecond.y, 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await views.getByRole('button', { name: 'List view', exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await cards.first().screenshot({ path: `/tmp/airabook-collection-list-${theme}-mobile.png`, animations: 'disabled' });
+    expect(state.crashes).toEqual([]);
+  });
+
+  test(`knowledge base fits mobile and uses the ${theme} enterprise theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+    await page.getByRole('button', { name: 'Open enterprise navigation' }).click();
+    await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveClass(new RegExp(`theme-${theme}`));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `/tmp/airabook-knowledge-base-${theme}-mobile.png` });
+    await page.getByRole('button', { name: 'New collection', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const bounds = await dialog.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    await dialog.getByLabel('Collection name').fill('Mobile collection');
+    await page.screenshot({ path: `/tmp/airabook-create-collection-${theme}-mobile.png` });
+    await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
+    await expect(page.getByRole('article', { name: 'Mobile collection', exact: true })).toBeVisible();
+    expect(state.crashes).toEqual([]);
+  });
+}
+
+test('knowledge base waits for access, supports retry, and rejects an unauthorized workspace', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one', failMe: true });
+  await expect(page.getByRole('button', { name: 'Retry workspace access' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New collection', exact: true })).toHaveCount(0);
+  state.failMe = false;
+  await page.getByRole('button', { name: 'Retry workspace access' }).click();
+  await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeVisible();
+  await fixture(page, { signedIn: true, accounts: [personal], initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await expect(page.getByRole('heading', { name: 'Choose a workspace' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New collection', exact: true })).toHaveCount(0);
+});
+
+test('knowledge base preview resets when switching organizations and stays out of Personal navigation', async ({ page }) => {
+  const second = { ...enterprise, id: 'team-two', name: 'Second Team' };
+  await fixture(page, { signedIn: true, accounts: [personal, enterprise, second], initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Collection name').fill('First team collection');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
+  await openProfileWorkspaces(page);
+  await page.getByRole('menuitemradio', { name: 'Second Team' }).click();
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page).toHaveURL(/knowledge-base\?accountId=team-two$/);
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await expect(page.getByText('First team collection', { exact: true })).toHaveCount(0);
+  await openProfileWorkspaces(page);
+  await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
+  await expect(page.getByRole('navigation', { name: 'Personal navigation' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Knowledge Base', exact: true })).toHaveCount(0);
+});
+
+test('knowledge base collection opens by keyboard and scopes documents and filters', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  const link = page.getByRole('link', { name: 'Open HR & company policies', exact: true });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/accountId=team-one&collectionId=sample-hr$/);
+  await expect(page.getByRole('heading', { name: 'HR & company policies', exact: true })).toBeFocused();
+  await expect(page.getByText('Employee handbook, workplace policies, and onboarding resources for the team.', { exact: true })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Collection documents' });
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(table).toContainText('Employee handbook.pdf');
+  await expect(table).not.toContainText('Getting started.docx');
+  await expect(page.getByRole('button', { name: 'Ready (1)', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Processing (1)', exact: true }).click();
+  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(table).toContainText('Leave policy.pdf');
+  await page.getByLabel('Search files', { exact: true }).fill('handbook');
+  await expect(table.getByText('No files found', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear file filters' }).click();
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toBeEnabled();
+  await page.screenshot({ path: '/tmp/airabook-collection-detail-desktop.png', animations: 'disabled' });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'HR & company policies', exact: true })).toBeVisible();
+  await expect(table.getByRole('row')).toHaveCount(4);
+  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await expect(page).toHaveURL(/knowledge-base\?accountId=team-one$/);
+  await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'HR & company policies', exact: true })).toBeVisible();
+  await page.goForward();
+  await page.getByRole('link', { name: 'Open Product documentation', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Collection documents' })).toContainText('Getting started.docx');
+  await expect(page.getByRole('table', { name: 'Collection documents' })).not.toContainText('Leave policy.pdf');
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base new collection has an empty detail view and stays available on return', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Collection name').fill('Engineering playbook');
+  await page.getByRole('dialog').getByLabel('Description').fill('Team architecture decisions.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
+  await page.getByRole('link', { name: 'Open Engineering playbook', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Engineering playbook', exact: true })).toBeVisible();
+  await expect(page.getByText('Team architecture decisions.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No documents yet', exact: true })).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await expect(page.getByRole('article')).toHaveCount(4);
+  await page.getByRole('link', { name: 'Open Engineering playbook', exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Engineering playbook', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'No documents yet' }).getByRole('button', { name: 'Add documents' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await expect(page.getByRole('article')).toHaveCount(4);
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base unknown collection recovers without displaying other documents', async ({ page }) => {
+  await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=missing' });
+  await expect(page.getByRole('heading', { name: 'Collection unavailable', exact: true })).toBeVisible();
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Knowledge Base breadcrumb' }).getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page).toHaveURL(/knowledge-base\?accountId=team-one$/);
+  await expect(page.getByRole('article')).toHaveCount(3);
+});
+
+for (const theme of ['light', 'dark', 'matrix']) {
+  test(`knowledge base collection detail fits mobile in ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-support' });
+    await expect(page.getByRole('heading', { name: 'Customer support', exact: true })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Collection documents' }).getByRole('row')).toHaveCount(3);
+    await expect(page.locator('html')).toHaveClass(new RegExp(`theme-${theme}`));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: `/tmp/airabook-collection-detail-${theme}-mobile.png`, animations: 'disabled' });
+    await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeVisible();
+    expect(state.crashes).toEqual([]);
+  });
+}
+
+test('knowledge base upload enforces 5 MiB, types, empty files and removal', async ({ page }) => {
+  await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upload files', exact: true });
+  await expect(dialog.getByRole('button', { name: 'Add files', exact: true })).toBeDisabled();
+  await dialog.getByLabel('Choose upload files', { exact: true }).setInputFiles([
+    { name: 'too-large.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) },
+    { name: 'not-supported.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('example') },
+    { name: 'empty.md', mimeType: 'text/markdown', buffer: Buffer.alloc(0) },
+    { name: 'wrong-type.pdf', mimeType: 'image/png', buffer: Buffer.from('example') },
+    { name: 'boundary.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(5 * 1024 * 1024) },
+  ]);
+  await expect(dialog.getByText('Files must be 5 MiB or smaller.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Choose a PDF, Word (.docx), or Markdown file.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('This file is empty.', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('The file type does not match its extension.', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Collection', { exact: true }).selectOption('sample-hr');
+  await expect(dialog.getByRole('button', { name: 'Add files', exact: true })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Remove boundary.pdf', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Add files', exact: true })).toBeDisabled();
+  await dialog.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name: 'boundary.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(5 * 1024 * 1024) });
+  await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('1 file added');
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Sample knowledge files' });
+  await expect(table).toContainText('boundary.pdf');
+  await expect(table).not.toContainText('too-large.pdf');
+  await expect(table).not.toContainText('wrong-type.pdf');
+});
+
+test('knowledge base upload supports destination and consistent collection totals without writes', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  const writes = [];
+  page.on('request', (request) => { if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) writes.push(request.url()); });
+  await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upload files', exact: true });
+  await dialog.getByLabel('Collection', { exact: true }).selectOption('sample-support');
+  await dialog.getByLabel('Choose upload files', { exact: true }).setInputFiles([
+    { name: 'Support notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Support') },
+    { name: 'Support guide.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('preview') },
+  ]);
+  await page.screenshot({ path: '/tmp/airabook-knowledge-upload-desktop.png', animations: 'disabled' });
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await expect(dialog.getByText(/simulat/i)).toHaveCount(0);
+  await expect(dialog.getByText('Files are available for this session only. They aren’t saved to your workspace yet.', { exact: true })).toBeVisible();
+  await expect(page.locator('table[aria-label="Sample knowledge files"]')).not.toContainText('Support notes.md');
+  await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('2 files added');
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'Customer support', exact: true })).toContainText('4 documents');
+  await expect(page.getByRole('button', { name: 'All files (10)', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Open Customer support', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Collection documents' });
+  await expect(table.getByRole('row')).toHaveCount(5);
+  await expect(table).toContainText('Session only');
+  await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+  await expect(dialog.getByLabel('Collection', { exact: true })).toHaveValue('sample-support');
+  await expect(dialog.getByLabel('Collection', { exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await page.getByRole('link', { name: 'Open HR & company policies', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Collection documents' })).not.toContainText('Support notes.md');
+  expect(writes.filter((url) => !url.includes('/knowledge-groups'))).toEqual([]);
+  expect(state.crashes).toEqual([]);
+  await page.reload();
+  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'All files (8)', exact: true })).toBeVisible();
+});
+
+test('knowledge base upload drops files into a new collection and cancels cleanly', async ({ page }) => {
+  await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByRole('button', { name: 'New collection', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Collection name').fill('Upload preview');
+  await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
+  await page.getByRole('link', { name: 'Open Upload preview', exact: true }).click();
+  const emptyDocuments = page.getByRole('region', { name: 'No documents yet' });
+  const addDocuments = emptyDocuments.getByRole('button', { name: 'Add documents', exact: true });
+  await addDocuments.click();
+  const dialog = page.getByRole('dialog', { name: 'Upload files', exact: true });
+  const transfer = await page.evaluateHandle(() => {
+    const value = new DataTransfer();
+    value.items.add(new File(['# Preview'], 'dropped.md', { type: 'text/markdown' }));
+    return value;
+  });
+  await dialog.getByRole('group', { name: 'File drop zone' }).dispatchEvent('drop', { dataTransfer: transfer });
+  await transfer.dispose();
+  await expect(dialog.getByText('dropped.md', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(addDocuments).toBeFocused();
+  await addDocuments.click();
+  await expect(dialog.getByRole('list', { name: 'Selected files' })).toHaveCount(0);
+  await dialog.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name: 'first.md', mimeType: 'text/markdown', buffer: Buffer.from('# First') });
+  await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('1 file added');
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'No documents yet', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'Collection documents' })).toContainText('first.md');
+  await expect(page.getByRole('heading', { name: 'Upload preview', exact: true })).toBeFocused();
+});
+
+for (const theme of ['light', 'dark', 'matrix']) {
+  test(`knowledge base upload dialog works on mobile in ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-hr' });
+    await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Upload files', exact: true });
+    await dialog.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name: 'Mobile notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Mobile') });
+    await expect(dialog.getByText('Mobile notes.md', { exact: true })).toBeVisible();
+    const bounds = await dialog.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: `/tmp/airabook-knowledge-upload-${theme}-mobile.png`, animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
+    await expect(dialog.getByRole('status')).toContainText('1 file added');
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.getByRole('table', { name: 'Collection documents' })).toContainText('Mobile notes.md');
+  });
+}
+
+test('knowledge base document details show sample PDF, Word and Markdown metadata and restore focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  for (const [name, collection, excerpt] of [
+    ['Employee handbook.pdf', 'HR & company policies', 'Working together'],
+    ['Getting started.docx', 'Product documentation', 'Before you begin'],
+    ['API reference.md', 'Product documentation', 'Example response'],
+  ]) {
+    const trigger = page.getByRole('button', { name: `View details for ${name}`, exact: true });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name, exact: true });
+    await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
+    await expect(dialog.locator('dl')).toContainText(collection);
+    await expect(dialog.locator('dl')).toContainText('KiB');
+    await expect(dialog.getByRole('region', { name: 'Document preview' })).toContainText(excerpt);
+    await expect(dialog.getByText(/Sample text preview/)).toBeVisible();
+    if (name.endsWith('.pdf')) await page.screenshot({ path: '/tmp/airabook-document-details-desktop.png', animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  }
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base document details explain processing and failed previews inside a collection', async ({ page }) => {
+  await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-hr' });
+  await page.getByRole('button', { name: 'View details for Leave policy.pdf', exact: true }).click();
+  const processing = page.getByRole('dialog', { name: 'Leave policy.pdf', exact: true });
+  await expect(processing.locator('dl')).toContainText('HR & company policies');
+  await expect(processing.getByText(/This sample shows a document being processed/)).toBeVisible();
+  await expect(processing.getByRole('region', { name: 'Document preview' })).toContainText('Requesting time off');
+  await processing.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await page.getByRole('button', { name: 'View details for Code of conduct.pdf', exact: true }).click();
+  const failed = page.getByRole('dialog', { name: 'Code of conduct.pdf', exact: true });
+  await expect(failed.getByText('Preview unavailable', { exact: true })).toBeVisible();
+  await expect(failed.getByRole('alert')).toContainText('no readable text was found');
+  await failed.getByRole('button', { name: 'Close document details', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'HR & company policies', exact: true })).toBeVisible();
+});
+
+test('knowledge base local previews render Markdown without remote content and release PDF object URLs', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    window.previewUrls = { created: [], revoked: [] };
+    const create = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => { const url = create(blob); window.previewUrls.created.push(url); return url; };
+    URL.revokeObjectURL = (url) => { window.previewUrls.revoked.push(url); revoke(url); };
+  });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-hr' });
+  const external = [];
+  page.on('request', (request) => { if (request.url().includes('preview-test.invalid')) external.push(request.url()); });
+  const add = async (name, mimeType, buffer) => {
+    await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+    const upload = page.getByRole('dialog', { name: 'Upload files', exact: true });
+    await upload.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name, mimeType, buffer });
+    await upload.getByRole('button', { name: 'Add files', exact: true }).click();
+    await expect(upload.getByRole('status')).toContainText('1 file added');
+    await upload.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: `View details for ${name}`, exact: true }).click();
+    return page.getByRole('dialog', { name, exact: true });
+  };
+  const markdown = await add('Local policy.md', 'text/markdown', Buffer.from('# Local policy\n\n**Team notes**\n\n[External](https://preview-test.invalid/link)\n\n![Image](https://preview-test.invalid/image.png)\n\n<script>window.previewInjected=true</script>'));
+  const preview = markdown.getByRole('region', { name: 'Document preview' });
+  await expect(preview.getByRole('heading', { name: 'Local policy', exact: true })).toBeVisible();
+  await expect(preview.locator('strong')).toHaveText('Team notes');
+  await expect(preview.locator('img, a, script')).toHaveCount(0);
+  expect(await page.evaluate(() => window.previewInjected)).toBeUndefined();
+  expect(external).toEqual([]);
+  await markdown.getByRole('button', { name: 'Close preview', exact: true }).click();
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  const stream = 'BT /F1 14 Tf 40 100 Td (Local preview) Tj ET';
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 180] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  for (let index = 0; index < objects.length; index++) { offsets.push(Buffer.byteLength(pdf)); pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`; }
+  const xref = Buffer.byteLength(pdf);
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const document = await add('Local preview.pdf', 'application/pdf', Buffer.from(pdf));
+  const frame = document.locator('iframe[title="PDF preview: Local preview.pdf"]');
+  await expect(frame).toHaveAttribute('src', /^blob:/);
+  const url = await frame.getAttribute('src');
+  await document.getByRole('button', { name: 'Expand preview', exact: true }).click();
+  await expect(frame).toHaveAttribute('src', url);
+  await expect.poll(async () => Math.round((await frame.boundingBox()).y + (await frame.boundingBox()).height)).toBe(900);
+  expect((await frame.boundingBox()).height).toBeGreaterThan(800);
+  await page.screenshot({ path: '/tmp/airabook-pdf-full-height.png', animations: 'disabled' });
+  expect(await page.evaluate((value) => window.previewUrls.revoked.includes(value), url)).toBe(false);
+  await document.getByRole('button', { name: 'Exit full screen', exact: true }).click();
+  await expect(frame).toHaveAttribute('src', url);
+  await document.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await expect.poll(() => page.evaluate((value) => window.previewUrls.revoked.includes(value), url)).toBe(true);
+  const invalid = await add('Broken preview.pdf', 'application/pdf', Buffer.from('Not a PDF'));
+  await expect(invalid.getByRole('alert')).toContainText('valid PDF header');
+  await invalid.getByRole('button', { name: 'Close preview', exact: true }).click();
+  const word = await add('Local Word.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', Buffer.from('mock DOCX'));
+  await expect(word.getByRole('alert')).toContainText('Local Word previews will be available after backend integration');
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base full screen covers the tab and restores details for sample formats', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  for (const name of ['Employee handbook.pdf', 'Getting started.docx', 'API reference.md']) {
+    const trigger = page.getByRole('button', { name: `View details for ${name}`, exact: true });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name, exact: true });
+    await dialog.getByRole('button', { name: 'Expand preview', exact: true }).click();
+    await expect(dialog).toHaveCSS('width', '1440px');
+    await expect(dialog).toHaveCSS('height', '900px');
+    await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
+    await expect(dialog.locator('dl')).toContainText(name.endsWith('.pdf') ? 'HR & company policies' : 'Product documentation');
+    await expect(dialog.getByRole('button', { name: 'Close preview', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Document preview' })).toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Document preview' })).toHaveCSS('height', '900px');
+    expect((await dialog.getByRole('region', { name: 'Document preview' }).boundingBox()).y).toBeCloseTo(0, 0);
+    await page.screenshot({ path: '/tmp/airabook-document-full-screen.png', animations: 'disabled' });
+    const bounds = await dialog.boundingBox();
+    expect(bounds.x).toBeCloseTo(0, 0);
+    expect(bounds.y).toBeCloseTo(0, 0);
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Expand preview', exact: true })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Expand preview', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Close document details', exact: true }).click();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
+  }
+  expect(state.crashes).toEqual([]);
+});
+
+test('knowledge base full screen keeps unavailable preview and close controls usable', async ({ page }) => {
+  await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await page.getByRole('button', { name: 'View details for Code of conduct.pdf', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Code of conduct.pdf', exact: true });
+  await dialog.getByRole('button', { name: 'Expand preview', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('no readable text was found');
+  await dialog.getByRole('button', { name: 'Exit full screen', exact: true }).click();
+  await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
+});
+
+for (const theme of ['light', 'dark', 'matrix']) {
+  test(`knowledge base full screen fills the mobile tab in ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-support' });
+    await page.getByRole('button', { name: 'View details for Customer FAQ.docx', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Customer FAQ.docx', exact: true });
+    await dialog.getByRole('button', { name: 'Expand preview', exact: true }).click();
+    await expect(dialog).toHaveCSS('width', '390px');
+    await expect(dialog).toHaveCSS('height', '844px');
+    await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
+    await expect(dialog.locator('dl')).toContainText('Customer support');
+    await expect(dialog.getByRole('button', { name: 'Close preview', exact: true })).toBeVisible();
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: `/tmp/airabook-document-full-screen-${theme}-mobile.png`, animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Exit full screen', exact: true }).click();
+    await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
+    expect(state.crashes).toEqual([]);
+  });
+  test(`knowledge base document details fit mobile in ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-support' });
+    await page.getByRole('button', { name: 'View details for Customer FAQ.docx', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Customer FAQ.docx', exact: true });
+    await expect(dialog.getByRole('region', { name: 'Document preview' })).toContainText('How do I organize documents?');
+    const bounds = await dialog.boundingBox();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: `/tmp/airabook-document-details-${theme}-mobile.png`, animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'View details for Customer FAQ.docx', exact: true })).toBeFocused();
+    expect(state.crashes).toEqual([]);
+  });
+}
+
+test('knowledge base management removes a document only after confirmation and updates counts', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  const writes = [];
+  page.on('request', (request) => { if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) writes.push(request.url()); });
+  const trigger = page.getByRole('button', { name: 'Remove document Employee handbook.pdf', exact: true });
+  await trigger.click();
+  const confirm = page.getByRole('dialog', { name: 'Remove document?', exact: true });
+  await expect(confirm.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await expect(confirm).toContainText('Employee handbook.pdf');
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(trigger).toBeFocused();
+  await expect(page.getByRole('button', { name: 'All files (8)', exact: true })).toBeVisible();
+  await trigger.click();
+  await confirm.getByRole('button', { name: 'Remove document', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'View details for Employee handbook.pdf', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'All files (7)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ready (4)', exact: true })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'HR & company policies', exact: true })).toContainText('2 documents');
+  await page.getByRole('link', { name: 'Open HR & company policies', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Collection documents' }).getByRole('row')).toHaveCount(3);
+  expect(writes.filter((url) => !url.includes('/knowledge-groups'))).toEqual([]);
+  expect(state.crashes).toEqual([]);
+});
+
+for (const theme of ['light', 'dark', 'matrix']) {
+  test(`knowledge base management removes the last local file from full screen in ${theme} mobile`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+    await page.getByRole('button', { name: 'New collection', exact: true }).click();
+    await page.getByRole('dialog').getByLabel('Collection name').fill('Temporary files');
+    await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
+    await page.getByRole('link', { name: 'Open Temporary files', exact: true }).click();
+    await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+    const upload = page.getByRole('dialog', { name: 'Upload files', exact: true });
+    await upload.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name: 'Local notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Local notes') });
+    await upload.getByRole('button', { name: 'Add files', exact: true }).click();
+    await upload.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.getByRole('button', { name: 'View details for Local notes.md', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Local notes.md', exact: true }).getByRole('button', { name: 'Expand preview', exact: true }).click();
+    await page.getByRole('button', { name: 'Remove document Local notes.md', exact: true }).click();
+    const confirm = page.getByRole('dialog', { name: 'Remove document?', exact: true });
+    await expect(confirm.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+    await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Local notes.md', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Remove document Local notes.md', exact: true }).click();
+    await confirm.getByRole('button', { name: 'Remove document', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'No documents yet', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Temporary files', exact: true })).toBeFocused();
+    await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+    await expect(page.getByRole('article', { name: 'Temporary files', exact: true })).toContainText('0 documents');
+    expect(state.crashes).toEqual([]);
+  });
+}
 
 async function fixture(page, { accounts = [personal, enterprise], systemRole = 'USER', initialRoute = '/v2/personal-login', from, signedIn = false, preference, theme, realDashboard = false, withBooks = false, realAdminUsers = false, users = [], usersStatus = 200, usersBody, failMe = false, meGate, onboardingRequests = [], receivedInvitations = [], receivedStatus = 200, notificationPreview } = {}) {
   const state = { receivedInvitations, receivedStatus, onboardingRequests, accounts, systemRole, failMe, meGate, membersByAccount: {}, invitationsByAccount: {}, invitationRequests: [], calls: [], crashes: [], users, usersStatus, usersBody, userAuthorization: [], apiKeyRequests: [] };
@@ -42,6 +822,33 @@ async function fixture(page, { accounts = [personal, enterprise], systemRole = '
     const path = new URL(route.request().url()).pathname;
     state.calls.push(path);
     const reply = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (/\/accounts\/[^/]+\/knowledge-groups(?:\/[^/]+)?$/.test(path)) {
+      state.knowledgeRequests = [...(state.knowledgeRequests || []), { method: route.request().method(), authorization: route.request().headers().authorization, url: route.request().url(), body: route.request().postData() }];
+      await state.knowledgeGate;
+      if (state.knowledgeStatus) return reply({ message: 'Collections unavailable' }, state.knowledgeStatus);
+      const account = path.split('/')[4];
+      state.knowledgeGroups ||= {};
+      state.knowledgeGroups[account] ||= knowledgeBaseMockCollections.map((item) => ({ ...item, accountId: account }));
+      if (route.request().method() === 'PATCH') {
+        await state.updateGroupGate;
+        if (state.updateGroupStatus) return reply({ message: 'Unable to update collection' }, state.updateGroupStatus);
+        const group = state.knowledgeGroups[account].find((item) => item.id === path.split('/').at(-1));
+        if (!group) return reply({ message: 'Collection not found' }, 404);
+        Object.assign(group, route.request().postDataJSON(), { modifiedAt: new Date().toISOString() });
+        return reply(group);
+      }
+      if (route.request().method() === 'POST') {
+        await state.createGroupGate;
+        if (state.createGroupStatus) return reply({ message: 'Unable to create collection' }, state.createGroupStatus);
+        const created = { ...route.request().postDataJSON(), id: `saved-${Date.now()}`, accountId: account, createdAt: new Date().toISOString() };
+        state.knowledgeGroups[account].unshift(created);
+        return reply(created, 201);
+      }
+      const page = Number(new URL(route.request().url()).searchParams.get('page'));
+      const size = state.knowledgePageSize || 100;
+      const items = state.knowledgeGroups[account];
+      return reply({ items: items.slice((page - 1) * size, page * size), page: { number: page, size, totalItems: items.length, totalPages: Math.ceil(items.length / size) } });
+    }
     if (path === '/api/v1/apiKey') {
       state.apiKeyRequests = [...(state.apiKeyRequests || []), { accountId: new URL(route.request().url()).searchParams.get('accountId'), authorization: route.request().headers().authorization, method: route.request().method() }];
       return reply(state.apiKeyBody || { status: true, data: { accountId: new URL(route.request().url()).searchParams.get('accountId'), apiKey: `fixture-key-${new URL(route.request().url()).searchParams.get('accountId')}`, defaultDomain: 'https://example.test' } }, state.apiKeyStatus || 200);
