@@ -184,10 +184,21 @@ const buildRequestPayload = ({
   pageId,
   scope,
   conversationId,
+  researchQuery,
   uiContext,
 }) => {
   const source = typeof scope === 'string' && scope.trim() ? scope.trim() : 'dashboard';
   const trimmedConversationId = typeof conversationId === 'string' ? conversationId.trim() : '';
+  if (typeof researchQuery === 'string') {
+    const query = researchQuery.trim();
+    return {
+      contextType: 'ASSISTANT',
+      inputMode: 'TEXT',
+      message: query,
+      research: { query },
+      ...(trimmedConversationId && { conversationId: trimmedConversationId }),
+    };
+  }
   const metadata = { source };
   if (typeof bookId === 'string' && bookId.trim()) {
     metadata.bookId = bookId.trim();
@@ -292,6 +303,7 @@ export const streamAirabookAI = async ({
   pageId,
   scope,
   conversationId,
+  researchQuery,
   uiContext,
   onChunk,
   onOutline,
@@ -310,7 +322,9 @@ export const streamAirabookAI = async ({
   }
 
   const idToken = await user.getIdToken();
-  const payload = buildRequestPayload({ messages, isSurprise, action, bookId, chapterId, pageId, scope, conversationId, uiContext });
+  const payload = buildRequestPayload({
+    messages, isSurprise, action, bookId, chapterId, pageId, scope, conversationId, researchQuery, uiContext,
+  });
   const response = await fetch(getStreamUrl(), {
     method: 'POST',
     headers: {

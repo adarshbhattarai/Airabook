@@ -155,6 +155,8 @@ const main = async () => {
       'e2e/book-flow.spec.mjs',
       'e2e/chapter-navigation.spec.mjs',
       'e2e/writing-assistant-context.spec.mjs',
+      'e2e/writing-assistant-research.spec.mjs',
+      'e2e/dashboard-research.spec.mjs',
       'e2e/manim-video-dialog.spec.mjs',
       'e2e/workspace-selection.spec.mjs',
       'e2e/enterprise-team.spec.mjs',
