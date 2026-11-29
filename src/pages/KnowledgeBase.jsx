@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, FileText, FolderOpen, LayoutGrid, List, Search } from 'lucide-react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -10,7 +12,8 @@ import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialo
 import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeCollectionDetail from '@/components/knowledge/KnowledgeCollectionDetail';
-import { createKnowledgeGroup, listKnowledgeGroups, updateKnowledgeGroup } from '@/services/knowledgeGroupsService';
+import { knowledgeCollectionsOptions } from '@/services/enterpriseQueries';
+import { createKnowledgeGroup, updateKnowledgeGroup } from '@/services/knowledgeGroupsService';
 import { knowledgeBaseMockFiles } from '@/data/knowledgeBaseMock';
 
 const formatDate = (value) => new Intl.DateTimeFormat(undefined, {
@@ -18,27 +21,16 @@ const formatDate = (value) => new Intl.DateTimeFormat(undefined, {
 }).format(new Date(value));
 
 function KnowledgeBasePreview({ account }) {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const options = knowledgeCollectionsOptions(user?.uid, account.id);
+  const collectionsQuery = useQuery(options);
+  const accessDenied = [401, 403].includes(collectionsQuery.error?.status);
+  const hasCollectionData = !!collectionsQuery.data && !accessDenied;
+  const collections = hasCollectionData ? collectionsQuery.data : [];
   const [params, setParams] = useSearchParams();
   const collectionId = params.get('collectionId');
   const heading = useRef(null);
-  const [collections, setCollections] = useState([]);
-  const [loadingCollections, setLoadingCollections] = useState(true);
-  const [collectionError, setCollectionError] = useState('');
-  const [reloadCollections, setReloadCollections] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadingCollections(true);
-    setCollectionError('');
-    listKnowledgeGroups({ accountId: account.id, signal: controller.signal }).then((items) => {
-      if (!controller.signal.aborted) setCollections(items);
-    }).catch(() => {
-      if (!controller.signal.aborted) setCollectionError('Unable to load collections. Please try again.');
-    }).finally(() => {
-      if (!controller.signal.aborted) setLoadingCollections(false);
-    });
-    return () => controller.abort();
-  }, [account.id, reloadCollections]);
-  const { user } = useAuth();
   const [files, setFiles] = useState(() => [...knowledgeBaseMockFiles]);
   const onUploaded = (uploaded) => setFiles((previous) => [...uploaded.map((file) => ({ ...file, uploadedBy: user?.displayName || 'You' })), ...previous]);
   const [search, setSearch] = useState('');
@@ -55,18 +47,31 @@ function KnowledgeBasePreview({ account }) {
   };
   useEffect(() => { if (collectionId === null) heading.current?.focus(); }, [collectionId]);
 
+  const updateCachedList = async (update, message) => {
+    // A list request started before the save may contain older values.
+    await client.cancelQueries({ queryKey: options.queryKey, exact: true });
+    // Keep the renamed card mounted and update the trigger before the dialog restores focus.
+    flushSync(() => {
+      setSearch('');
+      setAnnouncement(message);
+      client.setQueryData(options.queryKey, (previous) => previous && update(previous));
+    });
+  };
+
   const createCollection = async ({ name, description }) => {
     const created = await createKnowledgeGroup({ accountId: account.id, name, description });
-    setCollections((previous) => [created, ...previous.filter((item) => item.id !== created.id)]);
-    setSearch('');
-    setAnnouncement(`“${created.name}” created.`);
+    await updateCachedList(
+      (previous) => [created, ...previous.filter((item) => item.id !== created.id)],
+      `“${created.name}” created.`,
+    );
   };
 
   const saveCollection = async (groupId, changes) => {
     const updated = await updateKnowledgeGroup({ accountId: account.id, groupId, ...changes });
-    setCollections((previous) => previous.map((item) => item.id === groupId ? updated : item));
-    setSearch('');
-    setAnnouncement(`“${updated.name}” updated.`);
+    await updateCachedList(
+      (previous) => previous.map((item) => item.id === groupId ? updated : item),
+      `“${updated.name}” updated.`,
+    );
   };
 
   const removeFile = (id) => {
@@ -74,15 +79,30 @@ function KnowledgeBasePreview({ account }) {
     setAnnouncement('Document removed from this session.');
     requestAnimationFrame(() => heading.current?.focus());
   };
-  const collectionState = loadingCollections
-    ? <p role="status" className="p-5 text-base text-muted-foreground">Loading collections…</p>
-    : collectionError ? <Card className="p-5"><p role="alert" className="text-destructive">{collectionError}</p><Button variant="outline" className="mt-3" onClick={() => setReloadCollections((value) => value + 1)}>Retry collections</Button></Card> : null;
-  if (collectionId !== null && collectionState) return <div className="p-6">{collectionState}</div>;
+  const collectionLoading = <p role="status" className="p-5 text-base text-muted-foreground">Loading collections…</p>;
+  const collectionError = collectionsQuery.isError && (
+    <Card className="p-5">
+      <p role="alert" className="text-destructive">{hasCollectionData
+        ? 'Unable to refresh collections. Showing the last loaded list.'
+        : 'Unable to load collections. Please try again.'}</p>
+      <Button variant="outline" className="mt-3" disabled={collectionsQuery.isFetching} onClick={() => void collectionsQuery.refetch()}>Retry collections</Button>
+    </Card>
+  );
+  const collectionState = !hasCollectionData && (collectionsQuery.isPending ? collectionLoading : collectionError);
+  const refreshNotice = hasCollectionData && collectionError;
 
-  if (collectionId !== null) return <KnowledgeCollectionDetail key={collectionId}
-    collection={collections.find((collection) => collection.id === collectionId)}
-    files={files.filter((file) => file.collectionId === collectionId)}
-    homePath={collectionPath(null)} account={account} collections={collections} onUploaded={onUploaded} onRemoveFile={removeFile} onSaveCollection={saveCollection} />;
+  if (collectionId !== null) {
+    const collection = collections.find((item) => item.id === collectionId);
+    if (collectionState || (!collection && collectionsQuery.isFetching)) {
+      return <div className="p-6">{collectionState || collectionLoading}</div>;
+    }
+    return <>
+      {refreshNotice && <div className="px-6 pt-6">{refreshNotice}</div>}
+      <KnowledgeCollectionDetail key={collectionId} collection={collection}
+        workspaceFiles={files}
+        collectionPath={collectionPath} account={account} collections={collections} onUploaded={onUploaded} onRemoveFile={removeFile} onSaveCollection={saveCollection} />
+    </>;
+  }
 
   return (
     <div className="mx-auto max-w-[1480px] px-5 py-7 sm:px-8 sm:py-9 xl:px-12">
@@ -112,7 +132,7 @@ function KnowledgeBasePreview({ account }) {
                 </button>
               ))}
             </div>
-            <CreateCollectionDialog collections={collections} onCreate={createCollection} disabled={loadingCollections || !!collectionError} />
+            <CreateCollectionDialog collections={collections} onCreate={createCollection} disabled={!hasCollectionData} />
           </div>
         </div>
         <div className="relative mb-5 w-full sm:max-w-xs">
@@ -120,6 +140,7 @@ function KnowledgeBasePreview({ account }) {
           <Input type="search" aria-label="Search collections" placeholder="Search collections…" value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" />
         </div>
 
+        {refreshNotice && <div className="mb-5">{refreshNotice}</div>}
         {collectionState || (filtered.length ? <div className={listView ? 'grid grid-cols-1 gap-3' : 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3'}>
           {filtered.map((collection) => (
             <Card key={collection.id} as="article" aria-label={collection.name} className={`flex min-w-0 flex-col transition-colors hover:border-primary/40 ${listView ? 'lg:flex-row' : ''}`}>

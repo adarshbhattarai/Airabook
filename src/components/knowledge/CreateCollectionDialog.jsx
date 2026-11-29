@@ -43,8 +43,9 @@ export default function CreateCollectionDialog({ collections, onCreate, collecti
     setSaving(true);
     setError('');
     try {
-      if (editing) await onSave(collection.id, { name: trimmedName, description: description.trim() });
-      else await onCreate({ name: trimmedName, description: description.trim() });
+      const changes = { name: trimmedName, description: description.trim() || null };
+      if (editing) await onSave(collection.id, changes);
+      else await onCreate(changes);
       submitting.current = false;
       changeOpen(false);
     } catch (failure) {

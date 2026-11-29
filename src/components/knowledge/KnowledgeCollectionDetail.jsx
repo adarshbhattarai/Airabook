@@ -5,12 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialog';
 import ConfirmKnowledgeRemoval from '@/components/knowledge/ConfirmKnowledgeRemoval';
+import KnowledgeCollectionSwitcher from '@/components/knowledge/KnowledgeCollectionSwitcher';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
 
-export default function KnowledgeCollectionDetail({ collection, files, homePath, account, collections, onUploaded, onRemoveFile, onSaveCollection, onDeleteCollection }) {
+export default function KnowledgeCollectionDetail({ collection, workspaceFiles, collectionPath, account, collections, onUploaded, onRemoveFile, onSaveCollection, onDeleteCollection }) {
   const heading = useRef(null);
   useEffect(() => { heading.current?.focus(); }, [collection?.id]);
+  const homePath = collectionPath(null);
+  const files = workspaceFiles.filter((file) => file.collectionId === collection?.id);
 
   return <div className="mx-auto max-w-[1480px] px-5 py-7 sm:px-8 sm:py-9 xl:px-12">
     <nav aria-label="Knowledge Base breadcrumb" className="mb-6 flex min-w-0 items-center gap-2 text-base text-muted-foreground">
@@ -28,7 +31,7 @@ export default function KnowledgeCollectionDetail({ collection, files, homePath,
       <div className="mb-7 flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div className="min-w-0 flex-1">
           <div className="mb-3 flex flex-wrap items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><FolderOpen aria-hidden="true" className="h-5 w-5" /></span>
+            <KnowledgeCollectionSwitcher collection={collection} collections={collections} files={workspaceFiles} collectionPath={collectionPath} onRemoveFile={onRemoveFile} />
           </div>
           <h1 ref={heading} tabIndex={-1} className="break-words text-2xl font-semibold tracking-[-0.035em] text-foreground focus:outline-none sm:text-3xl">{collection.name}</h1>
           <p className="mt-3 max-w-3xl whitespace-pre-wrap break-words text-base leading-6 text-muted-foreground">{collection.description || 'No description provided.'}</p>

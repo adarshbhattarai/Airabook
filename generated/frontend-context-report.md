@@ -1,11 +1,11 @@
 # Frontend Context Report
 
-Generated: 2026-11-24 14:42:58Z
+Generated: 2026-11-25 15:32:23Z
 
 ## Frontend Repo Snapshot
 - Workspace: /home/sarojx/Documents/airabookai/airabook
 - Branch: knowledgeBase/1st-version
-- HEAD: 80a1127
+- HEAD: 01e5b23
 - Backend repo: /home/sarojx/Documents/airabookai/Agent
 
 ## Read First
@@ -22,20 +22,13 @@ Generated: 2026-11-24 14:42:58Z
  M ARCHITECTURE.md
  M e2e/workspace-selection.spec.mjs
  M generated/frontend-context-report.md
- M scripts/workspaceSelection.test.mjs
- M src/App.jsx
- M src/components/navigation/Sidebar.jsx
- M src/config/serviceEndpoints.js
- M src/services/workspaceSelection.js
-?? src/components/knowledge/ConfirmKnowledgeRemoval.jsx
-?? src/components/knowledge/CreateCollectionDialog.jsx
-?? src/components/knowledge/KnowledgeCollectionDetail.jsx
-?? src/components/knowledge/KnowledgeDocumentDialog.jsx
-?? src/components/knowledge/KnowledgeFilesPreview.jsx
-?? src/components/knowledge/KnowledgeUploadDialog.jsx
-?? src/data/knowledgeBaseMock.js
-?? src/pages/KnowledgeBase.jsx
-?? src/services/knowledgeGroupsService.js
+ M src/components/knowledge/CreateCollectionDialog.jsx
+ M src/components/knowledge/KnowledgeCollectionDetail.jsx
+ M src/components/knowledge/KnowledgeDocumentDialog.jsx
+ M src/context/WorkspaceContext.jsx
+ M src/pages/KnowledgeBase.jsx
+ M src/services/enterpriseQueries.js
+?? src/components/knowledge/KnowledgeCollectionSwitcher.jsx
 ```
 
 ## Backend Snapshot
@@ -48,6 +41,7 @@ Generated: 2026-11-24 14:42:58Z
 ```
 
 ## Recent Commits
+- 2026-11-24 01e5b23 knowledge base 1st version collection api connected
 - 2026-11-16 80a1127 Updates on files
 - 2026-11-10 b221546 Upgrade Firebase Functions to Node 22
 - 2026-11-10 b864b76 Fix dependency lockfile for clean installs
@@ -55,7 +49,6 @@ Generated: 2026-11-24 14:42:58Z
 - 2026-11-04 8345a7e Merge pull request #112 from adarshbhattarai/feature/enterprise-workspace-changes
 - 2026-11-04 fce0164 redesign the enterprise-workspace and introduced tanstack(reqct-query)
 - 2026-10-29 819f04b Merge pull request #111 from adarshbhattarai/feature/api-key-ui
-- 2026-10-27 7635dc1 Fix API key dialog smoke test expectations
 
 ## High-Signal Paths
 - /home/sarojx/Documents/airabookai/airabook/src/App.jsx

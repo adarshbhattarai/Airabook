@@ -39,6 +39,13 @@ test('knowledge base Spring edit saves from cards and details and survives refre
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('No description provided.', { exact: true })).toBeVisible();
+  const clearRequest = state.knowledgeRequests.filter((item) => item.method === 'PATCH').at(-1);
+  expect(JSON.parse(clearRequest.body)).toEqual({ name: 'People handbook', description: null });
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Enterprise navigation' }).getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(card).toContainText('No description provided.');
+  expect(state.knowledgeRequests.filter((item) => item.method === 'GET')).toHaveLength(1);
+  await card.getByRole('link').click();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'People handbook', exact: true })).toBeVisible();
   await expect(page.getByText('No description provided.', { exact: true })).toBeVisible();
@@ -126,6 +133,10 @@ test('knowledge base Spring collections handle pagination, save failures and per
   await expect(created).toBeVisible();
   expect(JSON.parse(state.knowledgeRequests.filter((item) => item.method === 'POST').at(-1).body)).toEqual({ name: 'Team standards', description: 'Review guidance' });
   await expect(created.getByRole('button', { name: /Remove/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(created).toBeVisible();
+  expect(state.knowledgeRequests.filter((item) => item.method === 'GET')).toHaveLength(3);
   await page.reload();
   await expect(created).toBeVisible();
   await created.getByRole('link').click();
@@ -158,10 +169,40 @@ test('knowledge base Spring collections distinguish loading, failure and empty r
   await dialog.getByLabel('Collection name').fill('First collection');
   await dialog.getByRole('button', { name: 'Create collection', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open First collection' })).toBeVisible();
+  const createRequest = state.knowledgeRequests.find((item) => item.method === 'POST');
+  expect(JSON.parse(createRequest.body)).toEqual({ name: 'First collection', description: null });
   await expect(emptyCollections).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeFocused();
   expect(state.crashes).toEqual([]);
 });
+
+for (const status of [503, 403]) {
+  test(`knowledge base revalidates cached collections and handles HTTP ${status}`, async ({ page }) => {
+    await page.clock.install();
+    const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+    const cached = page.getByRole('link', { name: 'Open HR & company policies', exact: true });
+    await expect(cached).toBeVisible();
+    await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+    state.knowledgeStatus = status;
+    let release;
+    state.knowledgeGate = new Promise((resolve) => { release = resolve; });
+    await page.clock.fastForward(61_000);
+    await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+    try {
+      await expect(cached).toBeVisible();
+      await expect(page.getByText('Loading collections…', { exact: true })).toHaveCount(0);
+      await expect.poll(() => state.knowledgeRequests.filter((item) => item.method === 'GET').length).toBe(2);
+    } finally { release(); }
+    await expect(page.getByRole('alert')).toContainText(status === 403 ? 'Unable to load collections' : 'Unable to refresh collections');
+    await expect(cached).toHaveCount(status === 403 ? 0 : 1);
+    state.knowledgeStatus = 0;
+    state.knowledgeGroups['team-one'][0].name = 'Updated handbook';
+    await page.getByRole('button', { name: 'Retry collections' }).click();
+    await expect(page.getByRole('link', { name: 'Open Updated handbook', exact: true })).toBeVisible();
+    await expect(cached).toHaveCount(0);
+    expect(state.crashes).toEqual([]);
+  });
+}
 
 test('knowledge base navigation creates and lists saved collections', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
@@ -246,6 +287,7 @@ test('knowledge base search, cancellation, and optional description work', async
   await page.getByLabel('Search collections').fill('does not match');
   await page.getByRole('button', { name: 'New collection', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Collection name').fill('Legal');
+  await page.getByRole('dialog').getByLabel('Description').fill('   ');
   await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
   await expect(page.getByLabel('Search collections')).toHaveValue('');
   await expect(page.getByRole('article', { name: 'Legal', exact: true })).toContainText('0 documents');
@@ -314,6 +356,103 @@ for (const theme of ['light', 'dark', 'matrix']) {
   });
 }
 
+const folderShortcutName = 'Browse collection files and switch collections';
+
+test('knowledge base folder tree expands and previews another collection with hover and keyboard', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-hr' });
+  const folder = page.getByRole('button', { name: folderShortcutName });
+  const shortcuts = page.getByRole('region', { name: 'Collection shortcuts' });
+  const hrFolder = shortcuts.getByRole('button', { name: 'HR & company policies', exact: true });
+  const hrFiles = shortcuts.getByRole('list', { name: 'Files in HR & company policies', exact: true });
+  const handbook = hrFiles.getByRole('button', { name: 'Employee handbook.pdf', exact: true });
+  const supportFolder = shortcuts.getByRole('button', { name: 'Customer support', exact: true });
+  const supportFiles = shortcuts.getByRole('list', { name: 'Files in Customer support', exact: true });
+  const heading = page.getByRole('heading', { name: 'HR & company policies', exact: true });
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
+  await folder.hover();
+  await expect(shortcuts).toBeVisible();
+  await expect(heading).toBeFocused();
+  await expect(hrFolder).toHaveAttribute('aria-current', 'page');
+  await expect(hrFolder).toHaveAttribute('aria-expanded', 'true');
+  await expect(supportFolder).toHaveAttribute('aria-expanded', 'false');
+  await expect(supportFiles).toHaveCount(0);
+  await page.mouse.move(0, 0);
+  await expect(shortcuts).toHaveCount(0);
+  await folder.hover();
+  await handbook.hover();
+  await expect(shortcuts).toBeVisible();
+  await handbook.click();
+  const preview = page.getByRole('dialog', { name: 'Employee handbook.pdf', exact: true });
+  await expect(preview.getByRole('region', { name: 'Document preview' })).toContainText('Welcome to the team.');
+  await preview.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await expect(folder).toBeFocused();
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
+  await expect(page).toHaveURL(/accountId=team-one&collectionId=sample-hr/);
+
+  await folder.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(hrFolder).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(handbook).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(shortcuts).toHaveCount(0);
+  await expect(folder).toBeFocused();
+  await folder.press('Space');
+  await supportFolder.press('Enter');
+  await expect(supportFolder).toHaveAttribute('aria-expanded', 'true');
+  await expect(hrFiles).toBeVisible();
+  await supportFiles.getByRole('button', { name: 'Customer FAQ.docx', exact: true }).click();
+  const supportPreview = page.getByRole('dialog', { name: 'Customer FAQ.docx', exact: true });
+  await expect(supportPreview.getByRole('region', { name: 'Document information' })).toContainText('Customer support');
+  await expect(supportPreview.getByRole('region', { name: 'Document preview' })).toContainText('How do I organize documents?');
+  await expect(page).toHaveURL(/accountId=team-one&collectionId=sample-hr/);
+  await supportPreview.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await expect(folder).toBeFocused();
+  await folder.press('Space');
+  await expect(supportFiles).toBeVisible();
+  await supportFolder.click();
+  await expect(supportFiles).toHaveCount(0);
+  await shortcuts.getByRole('link', { name: 'Open Customer support', exact: true }).click();
+  await expect(page).toHaveURL(/accountId=team-one&collectionId=sample-support/);
+  await expect(page.getByRole('heading', { name: 'Customer support', exact: true })).toBeFocused();
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
+  await page.goBack();
+  await expect(heading).toBeFocused();
+  expect(state.crashes).toEqual([]);
+});
+
+test.describe('knowledge base folder tree on touch screens', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('tap opens the folder, previews a file, and switches collection', async ({ page }) => {
+    const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-support' });
+    const folder = page.getByRole('button', { name: folderShortcutName });
+    const shortcuts = page.getByRole('region', { name: 'Collection shortcuts' });
+    await folder.tap();
+    await expect(shortcuts).toBeVisible();
+    const bounds = await shortcuts.boundingBox();
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    await expect(shortcuts.getByRole('list', { name: 'Files in Customer support', exact: true }).getByRole('button', { name: 'Customer FAQ.docx', exact: true })).toBeVisible();
+    await shortcuts.getByRole('button', { name: 'Product documentation', exact: true }).tap();
+    await shortcuts.getByRole('list', { name: 'Files in Product documentation', exact: true }).getByRole('button', { name: 'API reference.md', exact: true }).tap();
+    const preview = page.getByRole('dialog', { name: 'API reference.md', exact: true });
+    await expect(preview.getByRole('region', { name: 'Document preview' })).toContainText('Requests require an authenticated account.');
+    await expect(page).toHaveURL(/accountId=team-one&collectionId=sample-support/);
+    await preview.getByRole('button', { name: 'Close preview', exact: true }).tap();
+    await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    await folder.tap();
+    await page.getByRole('navigation', { name: 'Knowledge Base breadcrumb' }).getByText('Customer support', { exact: true }).tap();
+    await expect(shortcuts).toHaveCount(0);
+    await folder.tap();
+    await shortcuts.getByRole('link', { name: 'Open Product documentation', exact: true }).tap();
+    await expect(page).toHaveURL(/accountId=team-one&collectionId=sample-product/);
+    await folder.tap();
+    await expect(shortcuts.getByRole('button', { name: 'API reference.md', exact: true })).toBeVisible();
+    await expect(shortcuts.getByRole('button', { name: 'Customer FAQ.docx', exact: true })).toHaveCount(0);
+    expect(state.crashes).toEqual([]);
+  });
+});
+
 test('knowledge base waits for access, supports retry, and rejects an unauthorized workspace', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one', failMe: true });
   await expect(page.getByRole('button', { name: 'Retry workspace access' })).toBeVisible();
@@ -328,7 +467,7 @@ test('knowledge base waits for access, supports retry, and rejects an unauthoriz
 
 test('knowledge base preview resets when switching organizations and stays out of Personal navigation', async ({ page }) => {
   const second = { ...enterprise, id: 'team-two', name: 'Second Team' };
-  await fixture(page, { signedIn: true, accounts: [personal, enterprise, second], initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  const state = await fixture(page, { signedIn: true, accounts: [personal, enterprise, second], initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
   await page.getByRole('button', { name: 'New collection', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Collection name').fill('First team collection');
   await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
@@ -338,6 +477,14 @@ test('knowledge base preview resets when switching organizations and stays out o
   await expect(page).toHaveURL(/knowledge-base\?accountId=team-two$/);
   await expect(page.getByRole('article')).toHaveCount(3);
   await expect(page.getByText('First team collection', { exact: true })).toHaveCount(0);
+  await openProfileWorkspaces(page);
+  await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Open First team collection', exact: true })).toBeVisible();
+  expect(state.knowledgeRequests.filter((item) => item.method === 'GET').map((item) => new URL(item.url).pathname)).toEqual([
+    '/api/v1/accounts/team-one/knowledge-groups',
+    '/api/v1/accounts/team-two/knowledge-groups',
+  ]);
   await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
   await expect(page.getByRole('navigation', { name: 'Personal navigation' })).toBeVisible();
@@ -393,6 +540,9 @@ test('knowledge base new collection has an empty detail view and stays available
   await expect(page.getByText('Team architecture decisions.', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No documents yet', exact: true })).toBeVisible();
   await expect(page.getByRole('table')).toHaveCount(0);
+  await page.getByRole('button', { name: folderShortcutName }).hover();
+  await expect(page.getByRole('list', { name: 'Files in Engineering playbook', exact: true })).toHaveText('No files in this collection');
+  await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
   await expect(page.getByRole('article')).toHaveCount(4);
   await page.getByRole('link', { name: 'Open Engineering playbook', exact: true }).click();
@@ -823,24 +973,30 @@ async function fixture(page, { accounts = [personal, enterprise], systemRole = '
     state.calls.push(path);
     const reply = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (/\/accounts\/[^/]+\/knowledge-groups(?:\/[^/]+)?$/.test(path)) {
-      state.knowledgeRequests = [...(state.knowledgeRequests || []), { method: route.request().method(), authorization: route.request().headers().authorization, url: route.request().url(), body: route.request().postData() }];
+      const request = route.request();
+      const method = request.method();
+      state.knowledgeRequests = [...(state.knowledgeRequests || []), { method, authorization: request.headers().authorization, url: request.url(), body: request.postData() }];
       await state.knowledgeGate;
       if (state.knowledgeStatus) return reply({ message: 'Collections unavailable' }, state.knowledgeStatus);
+      const changes = ['POST', 'PATCH'].includes(method) ? request.postDataJSON() : null;
+      if (typeof changes?.description === 'string' && !changes.description.trim()) {
+        return reply({ message: 'Group description must not contain only whitespace' }, 400);
+      }
       const account = path.split('/')[4];
       state.knowledgeGroups ||= {};
       state.knowledgeGroups[account] ||= knowledgeBaseMockCollections.map((item) => ({ ...item, accountId: account }));
-      if (route.request().method() === 'PATCH') {
+      if (method === 'PATCH') {
         await state.updateGroupGate;
         if (state.updateGroupStatus) return reply({ message: 'Unable to update collection' }, state.updateGroupStatus);
         const group = state.knowledgeGroups[account].find((item) => item.id === path.split('/').at(-1));
         if (!group) return reply({ message: 'Collection not found' }, 404);
-        Object.assign(group, route.request().postDataJSON(), { modifiedAt: new Date().toISOString() });
+        Object.assign(group, changes, { modifiedAt: new Date().toISOString() });
         return reply(group);
       }
-      if (route.request().method() === 'POST') {
+      if (method === 'POST') {
         await state.createGroupGate;
         if (state.createGroupStatus) return reply({ message: 'Unable to create collection' }, state.createGroupStatus);
-        const created = { ...route.request().postDataJSON(), id: `saved-${Date.now()}`, accountId: account, createdAt: new Date().toISOString() };
+        const created = { ...changes, id: `saved-${Date.now()}`, accountId: account, createdAt: new Date().toISOString() };
         state.knowledgeGroups[account].unshift(created);
         return reply(created, 201);
       }

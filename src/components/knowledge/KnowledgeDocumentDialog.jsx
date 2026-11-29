@@ -83,13 +83,20 @@ function DocumentPreview({ file, expanded, onExpandedChange }) {
 
 export default function KnowledgeDocumentDialog({ file, collection, onRemove }) {
   const [open, setOpen] = useState(false);
+  return <KnowledgeDocumentPreviewDialog file={file} collection={collection} onRemove={onRemove} open={open} onOpenChange={setOpen}>
+    <DialogTrigger asChild><button type="button" aria-label={`View details for ${file.name}`} className="max-w-full break-words rounded-sm text-left font-medium underline-offset-4 [overflow-wrap:anywhere] hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{file.name}</button></DialogTrigger>
+  </KnowledgeDocumentPreviewDialog>;
+}
+
+export function KnowledgeDocumentPreviewDialog({ file, collection, onRemove, open, onOpenChange, onCloseAutoFocus, children }) {
   const [expanded, setExpanded] = useState(false);
   const id = useId();
   const status = statusDetails[file.status] || { label: 'Unknown', tone: 'neutral', text: 'Processing status is unavailable.' };
   const size = Number.isFinite(file.sizeBytes) ? `${(file.sizeBytes / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KiB` : 'Not available';
-  return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setExpanded(false); }}>
-    <DialogTrigger asChild><button type="button" aria-label={`View details for ${file.name}`} className="max-w-full break-words rounded-sm text-left font-medium underline-offset-4 [overflow-wrap:anywhere] hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{file.name}</button></DialogTrigger>
+  return <Dialog open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) setExpanded(false); }}>
+    {children}
     <DialogContent className={expanded ? '!fixed inset-0 flex h-[100dvh] !w-screen max-w-none flex-col overflow-hidden rounded-none border-0 bg-card p-0 text-foreground md:grid md:grid-cols-[280px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]' : 'max-h-[calc(100dvh-2rem)] max-w-5xl overflow-y-auto rounded-2xl border border-border bg-card p-5 text-foreground shadow-2xl sm:p-6'}
+      onCloseAutoFocus={onCloseAutoFocus}
       onEscapeKeyDown={(event) => { if (expanded) { event.preventDefault(); setExpanded(false); } }}>
       <DialogHeader className={expanded ? 'relative min-w-0 shrink-0 border-b border-border px-5 py-4 pr-12 !text-left md:col-start-1 md:row-start-1' : 'pr-9 !text-left'}>
         <DialogTitle className="break-words !text-xl leading-7 [overflow-wrap:anywhere]">{file.name}</DialogTitle>
