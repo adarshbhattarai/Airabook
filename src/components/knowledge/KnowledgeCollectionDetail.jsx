@@ -1,19 +1,17 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, FolderOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialog';
-import ConfirmKnowledgeRemoval from '@/components/knowledge/ConfirmKnowledgeRemoval';
 import KnowledgeCollectionSwitcher from '@/components/knowledge/KnowledgeCollectionSwitcher';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
 
-export default function KnowledgeCollectionDetail({ collection, workspaceFiles, collectionPath, account, collections, onUploaded, onRemoveFile, onSaveCollection, onDeleteCollection }) {
-  const heading = useRef(null);
-  useEffect(() => { heading.current?.focus(); }, [collection?.id]);
+export default function KnowledgeCollectionDetail({ collection, workspaceFiles, hasFileData, fileState, collectionPath, account, collections, heading, deletionAction, indexingFor, onDeleteFile, onUploadFile, onSaveCollection }) {
+  useEffect(() => { heading.current?.focus(); }, [collection?.id, heading]);
   const homePath = collectionPath(null);
-  const files = workspaceFiles.filter((file) => file.collectionId === collection?.id);
+  const files = workspaceFiles.filter((file) => file.groupId === collection?.id);
 
   return <div className="mx-auto max-w-[1480px] px-5 py-7 sm:px-8 sm:py-9 xl:px-12">
     <nav aria-label="Knowledge Base breadcrumb" className="mb-6 flex min-w-0 items-center gap-2 text-base text-muted-foreground">
@@ -31,7 +29,8 @@ export default function KnowledgeCollectionDetail({ collection, workspaceFiles, 
       <div className="mb-7 flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div className="min-w-0 flex-1">
           <div className="mb-3 flex flex-wrap items-center gap-3">
-            <KnowledgeCollectionSwitcher collection={collection} collections={collections} files={workspaceFiles} collectionPath={collectionPath} onRemoveFile={onRemoveFile} />
+            <KnowledgeCollectionSwitcher accountId={account.id} collection={collection} collections={collections}
+              files={workspaceFiles} hasFileData={hasFileData} collectionPath={collectionPath} indexingFor={indexingFor} onDeleteFile={onDeleteFile} />
           </div>
           <h1 ref={heading} tabIndex={-1} className="break-words text-2xl font-semibold tracking-[-0.035em] text-foreground focus:outline-none sm:text-3xl">{collection.name}</h1>
           <p className="mt-3 max-w-3xl whitespace-pre-wrap break-words text-base leading-6 text-muted-foreground">{collection.description || 'No description provided.'}</p>
@@ -41,27 +40,30 @@ export default function KnowledgeCollectionDetail({ collection, workspaceFiles, 
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:max-w-sm sm:justify-end">
-          <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploaded={onUploaded} />
+          {onUploadFile && <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploadFile={onUploadFile} />}
           {onSaveCollection && <CreateCollectionDialog collections={collections} collection={collection} onSave={onSaveCollection} />}
-          {onDeleteCollection && <ConfirmKnowledgeRemoval name={collection.name} kind="collection" documentCount={files.length} onConfirm={() => onDeleteCollection(collection.id)} />}
+          {deletionAction}
         </div>
       </div>
-      <p className="mb-5 text-sm text-muted-foreground">Collections are saved to your workspace. Document uploads and counts below are a local preview while collection linking is being connected.</p>
-      <KnowledgeFileSummary files={files} />
-      {!!files.length && <KnowledgeFilesPreview files={files} collections={collections} heading="Documents" showHeading tableLabel="Collection documents" hideCollection onRemoveFile={(id) => { onRemoveFile(id); requestAnimationFrame(() => heading.current?.focus()); }} />}
+      {fileState}
+      {hasFileData && <KnowledgeFileSummary files={files} />}
+      {!!files.length && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
+        indexingFor={indexingFor} onDeleteFile={onDeleteFile} tableLabel="Collection documents" hideCollection />}
       {/* Keep the upload dialog open through the first file's confirmation. */}
-      <Card as="section" hidden={files.length > 0} aria-labelledby="empty-collection-heading" className="px-5 py-14 text-center">
+      <Card as="section" hidden={!hasFileData || files.length > 0} aria-labelledby="empty-collection-heading" className="px-5 py-14 text-center">
         <FolderOpen aria-hidden="true" className="mx-auto mb-4 h-10 w-10 text-primary" />
         <h2 id="empty-collection-heading" className="text-lg font-semibold">No documents yet</h2>
-        <p className="mx-auto mt-2 max-w-md text-base leading-6 text-muted-foreground">PDF, DOCX, and Markdown files up to 5 MiB each are supported in this preview.</p>
-        <div className="mt-5">
-          <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploaded={onUploaded} triggerLabel="Add documents"
-            onCloseAutoFocus={(event) => {
-              if (!files.length) return;
-              event.preventDefault();
-              heading.current?.focus();
-            }} />
-        </div>
+        {onUploadFile && <>
+          <p className="mx-auto mt-2 max-w-md text-base leading-6 text-muted-foreground">Add PDF, DOCX, or Markdown files up to 5 MiB each.</p>
+          <div className="mt-5">
+            <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploadFile={onUploadFile} triggerLabel="Add documents"
+              onCloseAutoFocus={(event) => {
+                if (!files.length) return;
+                event.preventDefault();
+                heading.current?.focus();
+              }} />
+          </div>
+        </>}
       </Card>
       <Button asChild variant="outline" className="mt-6 gap-2"><Link to={homePath}><ArrowLeft aria-hidden="true" className="h-4 w-4" />Back to collections</Link></Button>
     </>}

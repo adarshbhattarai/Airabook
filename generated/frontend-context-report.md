@@ -1,11 +1,11 @@
 # Frontend Context Report
 
-Generated: 2026-11-25 15:32:23Z
+Generated: 2026-12-01 14:25:10Z
 
 ## Frontend Repo Snapshot
 - Workspace: /home/sarojx/Documents/airabookai/airabook
 - Branch: knowledgeBase/1st-version
-- HEAD: 01e5b23
+- HEAD: ba2a64f
 - Backend repo: /home/sarojx/Documents/airabookai/Agent
 
 ## Read First
@@ -20,20 +20,39 @@ Generated: 2026-11-25 15:32:23Z
 
 ```text
  M ARCHITECTURE.md
+ M docs/ACCOUNT_FILES_API_CONTRACT.md
  M e2e/workspace-selection.spec.mjs
  M generated/frontend-context-report.md
- M src/components/knowledge/CreateCollectionDialog.jsx
+ M scripts/run-airabook-qa.mjs
+ M src/components/files/FileRowActions.jsx
+ D src/components/knowledge/ConfirmKnowledgeRemoval.jsx
  M src/components/knowledge/KnowledgeCollectionDetail.jsx
+ M src/components/knowledge/KnowledgeCollectionSwitcher.jsx
  M src/components/knowledge/KnowledgeDocumentDialog.jsx
+ M src/components/knowledge/KnowledgeFilesPreview.jsx
+ M src/components/knowledge/KnowledgeUploadDialog.jsx
  M src/context/WorkspaceContext.jsx
+ D src/data/knowledgeBaseMock.js
  M src/pages/KnowledgeBase.jsx
+ M src/pages/MyFiles.jsx
+ M src/services/ApiService.js
+ M src/services/accountFilesService.js
  M src/services/enterpriseQueries.js
-?? src/components/knowledge/KnowledgeCollectionSwitcher.jsx
+ M src/services/knowledgeGroupsService.js
+?? e2e/helpers/knowledge-files.mjs
+?? e2e/knowledge-base-upload.spec.mjs
+?? src/components/files/AccountFileDeleteDialog.jsx
+?? src/components/files/AccountFileTableControls.jsx
+?? src/components/files/FileReadSwitch.jsx
+?? src/components/knowledge/KnowledgeCollectionDeletion.jsx
+?? src/components/knowledge/knowledgeFileDisplay.js
+?? src/hooks/useKnowledgeFileIndexing.js
+?? src/hooks/useKnowledgeGroupDeletions.js
 ```
 
 ## Backend Snapshot
 - Branch: main
-- HEAD: 7fbee8e
+- HEAD: 44f5eb8
 
 
 ```text
@@ -41,6 +60,7 @@ Generated: 2026-11-25 15:32:23Z
 ```
 
 ## Recent Commits
+- 2026-11-29 ba2a64f before file upload connection
 - 2026-11-24 01e5b23 knowledge base 1st version collection api connected
 - 2026-11-16 80a1127 Updates on files
 - 2026-11-10 b221546 Upgrade Firebase Functions to Node 22
@@ -48,7 +68,6 @@ Generated: 2026-11-25 15:32:23Z
 - 2026-11-10 e0aa5a5 Updates
 - 2026-11-04 8345a7e Merge pull request #112 from adarshbhattarai/feature/enterprise-workspace-changes
 - 2026-11-04 fce0164 redesign the enterprise-workspace and introduced tanstack(reqct-query)
-- 2026-10-29 819f04b Merge pull request #111 from adarshbhattarai/feature/api-key-ui
 
 ## High-Signal Paths
 - /home/sarojx/Documents/airabookai/airabook/src/App.jsx

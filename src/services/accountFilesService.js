@@ -55,11 +55,12 @@ export const normalizeAccountFile = (value = {}) => {
   };
 };
 
-export const uploadAccountFile = async ({ accountId, file, scope = 'library', onProgress, signal }) => {
+export const uploadAccountFile = async ({ accountId, file, scope = 'library', groupId, onProgress, signal }) => {
   if (!accountId) throw new Error('Select a workspace before uploading.');
   const form = new FormData();
   form.append('file', file, file.name);
   form.append('scope', scope);
+  if (groupId) form.append('groupId', groupId);
   const result = await apiService.uploadWithProgress(accountFileUploadPath(accountId), form, { onProgress, signal });
   return normalizeAccountFile(result);
 };
@@ -101,7 +102,7 @@ const sortAccountFiles = (files, sortBy, direction) => {
   return [...files].sort(compare);
 };
 
-const buildLocalFilePage = (files, options) => {
+export const getLocalAccountFilesPage = (files, options) => {
   const {
     page = 0, size = 25, sortBy = 'createdAt', direction = 'desc', documentType,
     location = 'all', minSizeBytes, maxSizeBytes, q, uploadedAfter, uploadedBefore,
@@ -168,7 +169,7 @@ export const listAccountFilesPage = async (options = {}) => {
     && Number.isFinite(Number(payload?.totalItems))
     && Number.isFinite(Number(payload?.totalPages));
 
-  if (!hasPageMetadata) return buildLocalFilePage(items, options);
+  if (!hasPageMetadata) return getLocalAccountFilesPage(items, options);
 
   return {
     ...payload,
@@ -182,6 +183,22 @@ export const listAccountFilesPage = async (options = {}) => {
     sortBy: payload.sortBy || sortBy,
     direction: payload.direction || direction,
   };
+};
+
+export const listKnowledgeFiles = async ({ accountId, signal }) => {
+  const files = new Map();
+  let page = 0;
+  let totalPages;
+  // Spring lists files by account. Read every page for the collection counts and local search.
+  do {
+    const result = await listAccountFilesPage({ accountId, page, size: 100, signal });
+    for (const file of result.items) {
+      if (file.groupId) files.set(file.id, file);
+    }
+    totalPages = result.totalPages;
+    page += 1;
+  } while (page < totalPages);
+  return [...files.values()];
 };
 
 export const getAccountFile = async ({ accountId, fileId, signal }) => {
@@ -205,14 +222,20 @@ export const deleteAccountFile = async ({ accountId, fileId, signal }) => {
   return apiService.delete(deleteFilePath(accountId, fileId), { signal });
 };
 
+export const isAccountFileCleanupPending = (error) =>
+  error?.status === 503 && /pending cleanup/i.test(error.response?.message || error.message || '');
+
 // Resolve the stored source on Spring; never send client-supplied Storage URLs.
-export const vectorizeAccountFile = async ({ accountId, fileId, signal }) => {
+const requestAccountFileVectorization = async ({ accountId, fileId, signal }, suffix = '') => {
   if (!accountId || !fileId) throw new Error('Choose a file before vectorizing it.');
   const path = paths.accountFileVectorize
     .replace('{accountId}', encodeURIComponent(accountId))
     .replace('{fileId}', encodeURIComponent(fileId));
-  return apiService.post(path, {}, { signal });
+  return apiService.post(`${path}${suffix}`, {}, { signal });
 };
+
+export const vectorizeAccountFile = (options) => requestAccountFileVectorization(options);
+export const retryAccountFileVectorization = (options) => requestAccountFileVectorization(options, '/retry');
 
 export const executeAccountFile = async ({ accountId, fileId, documentType = 'PDF', destination, translation = { enabled: false, sourceLanguage: 'en', targetLanguage: null }, signal }) => {
   if (!accountId || !fileId) throw new Error('Choose a file before starting processing.');

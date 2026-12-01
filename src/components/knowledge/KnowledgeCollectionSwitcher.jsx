@@ -6,7 +6,7 @@ import { KnowledgeDocumentPreviewDialog } from '@/components/knowledge/Knowledge
 
 const interactiveClass = 'rounded-md hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
-function CollectionFolder({ collection, current, files, path, onPreview }) {
+function CollectionFolder({ collection, current, files, hasFileData, path, onPreview }) {
   const [expanded, setExpanded] = useState(current);
   const filesId = useId();
   const Chevron = expanded ? ChevronDown : ChevronRight;
@@ -33,12 +33,12 @@ function CollectionFolder({ collection, current, files, path, onPreview }) {
           <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
         </button>
-      </li>) : <li className="px-2 py-2 text-sm text-muted-foreground">No files in this collection</li>)}
+      </li>) : <li className="px-2 py-2 text-sm text-muted-foreground">{hasFileData ? 'No files in this collection' : 'Documents unavailable'}</li>)}
     </ul>
   </li>;
 }
 
-export default function KnowledgeCollectionSwitcher({ collection, collections, files, collectionPath, onRemoveFile }) {
+export default function KnowledgeCollectionSwitcher({ accountId, collection, collections, files, hasFileData, collectionPath, indexingFor, onDeleteFile }) {
   const [openMode, setOpenMode] = useState(null);
   const [previewFileId, setPreviewFileId] = useState(null);
   const root = useRef(null);
@@ -47,13 +47,13 @@ export default function KnowledgeCollectionSwitcher({ collection, collections, f
   const panelId = useId();
   const isOpen = openMode !== null;
   const previewFile = files.find((file) => file.id === previewFileId);
-  const previewCollection = collections.find((item) => item.id === previewFile?.collectionId);
+  const previewCollection = collections.find((item) => item.id === previewFile?.groupId);
   const orderedCollections = [collection, ...collections.filter((item) => item.id !== collection.id)];
   const filesByCollection = useMemo(() => {
     const groups = new Map();
     for (const file of files) {
-      if (!groups.has(file.collectionId)) groups.set(file.collectionId, []);
-      groups.get(file.collectionId).push(file);
+      if (!groups.has(file.groupId)) groups.set(file.groupId, []);
+      groups.get(file.groupId).push(file);
     }
     return groups;
   }, [files]);
@@ -106,14 +106,14 @@ export default function KnowledgeCollectionSwitcher({ collection, collections, f
         <section ref={panel} id={panelId} aria-label="Collection shortcuts" className="max-h-[min(23rem,55dvh)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
           <ul role="list" aria-label="Collections" className="space-y-0.5">
             {orderedCollections.map((item) => <CollectionFolder key={item.id} collection={item} current={item.id === collection.id}
-              files={filesByCollection.get(item.id) || []} path={collectionPath(item.id)} onPreview={preview} />)}
+              files={filesByCollection.get(item.id) || []} hasFileData={hasFileData} path={collectionPath(item.id)} onPreview={preview} />)}
           </ul>
         </section>
       </div>
     </div>
-    {previewFile && previewCollection && <KnowledgeDocumentPreviewDialog file={previewFile} collection={previewCollection} open
+    {previewFile && previewCollection && <KnowledgeDocumentPreviewDialog accountId={accountId} file={previewFile}
+      collection={previewCollection} indexing={indexingFor(previewFile)} onDeleteFile={onDeleteFile} open
       onOpenChange={(open) => { if (!open) setPreviewFileId(null); }}
-      onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}
-      onRemove={onRemoveFile ? () => { setPreviewFileId(null); onRemoveFile(previewFile.id); } : undefined} />}
+      onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }} />}
   </>;
 }

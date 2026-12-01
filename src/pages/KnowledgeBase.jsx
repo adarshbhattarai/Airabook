@@ -8,35 +8,103 @@ import { useWorkspace } from '@/context/WorkspaceContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useToast } from '@/components/ui/use-toast';
+import AccountFileDeleteDialog from '@/components/files/AccountFileDeleteDialog';
 import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialog';
 import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeCollectionDetail from '@/components/knowledge/KnowledgeCollectionDetail';
-import { knowledgeCollectionsOptions } from '@/services/enterpriseQueries';
+import { KnowledgeCollectionDeleteDialog, KnowledgeCollectionDeletionAction } from '@/components/knowledge/KnowledgeCollectionDeletion';
+import useKnowledgeGroupDeletions from '@/hooks/useKnowledgeGroupDeletions';
+import useKnowledgeFileIndexing from '@/hooks/useKnowledgeFileIndexing';
+import { knowledgeCollectionsOptions, knowledgeFilesOptions } from '@/services/enterpriseQueries';
 import { createKnowledgeGroup, updateKnowledgeGroup } from '@/services/knowledgeGroupsService';
-import { knowledgeBaseMockFiles } from '@/data/knowledgeBaseMock';
+import {
+  accountFilesQueryKey, deleteAccountFile, isAccountFileCleanupPending, uploadAccountFile,
+} from '@/services/accountFilesService';
 
 const formatDate = (value) => new Intl.DateTimeFormat(undefined, {
   month: 'short', day: 'numeric', year: 'numeric',
 }).format(new Date(value));
 
-function KnowledgeBasePreview({ account }) {
+// Spring also returns 404 when a workspace is no longer visible to this user.
+const isWorkspaceAccessError = (error) => [401, 403, 404].includes(error?.status);
+
+function KnowledgeBaseWorkspace({ account }) {
   const { user } = useAuth();
   const client = useQueryClient();
+  const { toast } = useToast();
+  const canManageCollections = ['OWNER', 'ADMIN'].includes(account.role);
   const options = knowledgeCollectionsOptions(user?.uid, account.id);
   const collectionsQuery = useQuery(options);
-  const accessDenied = [401, 403].includes(collectionsQuery.error?.status);
-  const hasCollectionData = !!collectionsQuery.data && !accessDenied;
+  const hasCollectionData = !!collectionsQuery.data && !isWorkspaceAccessError(collectionsQuery.error);
   const collections = hasCollectionData ? collectionsQuery.data : [];
+  const fileOptions = knowledgeFilesOptions(user?.uid, account.id);
+  const filesQuery = useQuery({ ...fileOptions, enabled: hasCollectionData });
+  const fileAccessDenied = isWorkspaceAccessError(filesQuery.error);
+  const hasFileData = hasCollectionData && !!filesQuery.data && !fileAccessDenied;
   const [params, setParams] = useSearchParams();
   const collectionId = params.get('collectionId');
+  const displayedCollectionId = useRef(collectionId);
+  displayedCollectionId.current = collectionId;
   const heading = useRef(null);
-  const [files, setFiles] = useState(() => [...knowledgeBaseMockFiles]);
-  const onUploaded = (uploaded) => setFiles((previous) => [...uploaded.map((file) => ({ ...file, uploadedBy: user?.displayName || 'You' })), ...previous]);
+  const collectionDeleteTrigger = useRef(null);
+  const collectionDeleteInFlight = useRef(false);
+  const [collectionToDelete, setCollectionToDelete] = useState(null);
+  const [submittingCollectionDeletion, setSubmittingCollectionDeletion] = useState(false);
+  const [collectionDeleteError, setCollectionDeleteError] = useState('');
+  const deleteTrigger = useRef(null);
+  const deleteInFlight = useRef(false);
+  const [fileToDelete, setFileToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [search, setSearch] = useState('');
   const [collectionView, setCollectionView] = useState('grid');
   const listView = collectionView === 'list';
   const [announcement, setAnnouncement] = useState('');
+
+  const onCollectionDeleted = async (groupId) => {
+    const accountFileKey = accountFilesQueryKey(account.id);
+    const queryKeys = [options.queryKey, fileOptions.queryKey, accountFileKey];
+    await Promise.all(queryKeys.map((queryKey) => client.cancelQueries({ queryKey, exact: true })));
+    client.setQueryData(options.queryKey, (previous) => previous?.filter((collection) => collection.id !== groupId));
+    for (const queryKey of [fileOptions.queryKey, accountFileKey]) {
+      client.setQueryData(queryKey, (previous) => previous?.filter((file) => file.groupId !== groupId));
+    }
+    if (heading.current) {
+      if (displayedCollectionId.current === groupId) {
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('collectionId');
+          return next;
+        }, { replace: true });
+      }
+      toast({ title: 'Collection deleted', description: 'The collection and all its files were permanently deleted.' });
+    }
+    for (const queryKey of queryKeys) void client.invalidateQueries({ queryKey, exact: true });
+  };
+
+  const { statusByGroup, trackedIds, requestDeletion } = useKnowledgeGroupDeletions({
+    uid: user?.uid, accountId: account.id, enabled: hasCollectionData,
+    collectionId: collections.some(({ id }) => id === collectionId) ? collectionId : null,
+    onComplete: onCollectionDeleted,
+    onFailed: () => void client.invalidateQueries({ queryKey: fileOptions.queryKey, exact: true }),
+  });
+  const collectionLocked = (id) => trackedIds.includes(id) || !!statusByGroup.get(id)?.data;
+  const uploadCollections = collections.filter(({ id }) => !collectionLocked(id));
+  const visibleGroups = new Set(collections.map(({ id }) => id));
+  const files = hasFileData ? filesQuery.data
+    .filter((file) => visibleGroups.has(file.groupId))
+    .map((file) => file.canDelete && collectionLocked(file.groupId) ? { ...file, canDelete: false } : file) : [];
+  const indexingFor = useKnowledgeFileIndexing({
+    uid: user?.uid,
+    accountId: account.id,
+    files: files.filter((file) => !collectionLocked(file.groupId)),
+    canManage: ['OWNER', 'ADMIN', 'MEMBER'].includes(account.role),
+  });
+  const fileCounts = new Map();
+  for (const file of files) fileCounts.set(file.groupId, (fileCounts.get(file.groupId) || 0) + 1);
+
   const query = search.trim().toLowerCase();
   const filtered = collections.filter((collection) => `${collection.name} ${collection.description}`.toLowerCase().includes(query));
   const collectionPath = (id) => {
@@ -74,11 +142,122 @@ function KnowledgeBasePreview({ account }) {
     );
   };
 
-  const removeFile = (id) => {
-    setFiles((previous) => previous.filter((file) => file.id !== id));
-    setAnnouncement('Document removed from this session.');
-    requestAnimationFrame(() => heading.current?.focus());
+  const uploadFile = async ({ file, groupId, signal }) => {
+    try {
+      const saved = await uploadAccountFile({ accountId: account.id, file, groupId, signal });
+      if (!saved.id || saved.groupId !== groupId) {
+        throw new Error('The server could not confirm which collection received this file.');
+      }
+      await client.cancelQueries({ queryKey: fileOptions.queryKey, exact: true });
+      client.setQueryData(fileOptions.queryKey, (previous) => previous && [
+        saved, ...previous.filter(({ id }) => id !== saved.id),
+      ]);
+      if (!client.getQueryData(fileOptions.queryKey)) {
+        void client.invalidateQueries({ queryKey: fileOptions.queryKey, exact: true });
+      }
+    } catch (error) {
+      void client.invalidateQueries({ queryKey: fileOptions.queryKey, exact: true });
+      throw error;
+    }
   };
+
+  const openCollectionDeletion = (collection, trigger, retry) => {
+    if (!canManageCollections || collectionDeleteInFlight.current) return;
+    collectionDeleteTrigger.current = trigger;
+    setCollectionDeleteError('');
+    setCollectionToDelete({ collection, retry });
+  };
+
+  const confirmCollectionDeletion = async () => {
+    if (!collectionToDelete || !canManageCollections || collectionDeleteInFlight.current) return;
+    collectionDeleteInFlight.current = true;
+    setSubmittingCollectionDeletion(true);
+    setCollectionDeleteError('');
+    try {
+      await requestDeletion(collectionToDelete.collection.id);
+      setCollectionToDelete(null);
+    } catch (error) {
+      setCollectionDeleteError(error?.response?.message || error?.message || 'Could not delete this collection.');
+    } finally {
+      collectionDeleteInFlight.current = false;
+      setSubmittingCollectionDeletion(false);
+    }
+  };
+
+  const collectionDeletionAction = (collection) => <KnowledgeCollectionDeletionAction
+    collection={collection} check={statusByGroup.get(collection.id)} tracked={trackedIds.includes(collection.id)}
+    canManage={canManageCollections} onDelete={openCollectionDeletion}
+  />;
+  const collectionDeleteDialog = <KnowledgeCollectionDeleteDialog
+    target={collectionToDelete} submitting={submittingCollectionDeletion} error={collectionDeleteError}
+    onCancel={() => { if (!collectionDeleteInFlight.current) setCollectionToDelete(null); }}
+    onConfirm={confirmCollectionDeletion}
+    onCloseAutoFocus={(event) => {
+      event.preventDefault();
+      const trigger = collectionDeleteTrigger.current;
+      if (trigger?.isConnected) trigger.focus();
+      else heading.current?.focus();
+      collectionDeleteTrigger.current = null;
+    }}
+  />;
+
+  const requestFileDeletion = (file, trigger) => {
+    if (file.canDelete !== true || deleteInFlight.current) return;
+    deleteTrigger.current = trigger;
+    setDeleteError('');
+    setFileToDelete(file);
+  };
+
+  const confirmFileDeletion = async () => {
+    if (!fileToDelete || deleteInFlight.current) return;
+    const { id, name } = fileToDelete;
+    deleteInFlight.current = true;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      let cleanupPending = false;
+      try {
+        await deleteAccountFile({ accountId: account.id, fileId: id });
+      } catch (error) {
+        if (!isAccountFileCleanupPending(error)) throw error;
+        cleanupPending = true;
+      }
+
+      const fileKeys = [fileOptions.queryKey, accountFilesQueryKey(account.id)];
+      // Cancel reads started before the delete so they cannot restore the removed record.
+      await Promise.all(fileKeys.map((queryKey) => client.cancelQueries({ queryKey, exact: true })));
+      flushSync(() => {
+        setFileToDelete(null);
+        for (const queryKey of fileKeys) {
+          client.setQueryData(queryKey, (previous) => previous?.filter((file) => file.id !== id));
+        }
+      });
+      for (const queryKey of fileKeys) void client.invalidateQueries({ queryKey, exact: true });
+
+      toast(cleanupPending
+        ? { title: 'File removed', description: `“${name}” is hidden while storage cleanup finishes.` }
+        : { title: 'File deleted', description: `“${name}” was permanently deleted.` });
+    } catch (error) {
+      setDeleteError(error?.response?.message || error?.message || 'Could not delete this file.');
+    } finally {
+      deleteInFlight.current = false;
+      setDeleting(false);
+    }
+  };
+
+  const deleteDialog = <AccountFileDeleteDialog
+    file={fileToDelete} deleting={deleting} error={deleteError}
+    onCancel={() => { if (!deleteInFlight.current) setFileToDelete(null); }}
+    onConfirm={confirmFileDeletion}
+    onCloseAutoFocus={(event) => {
+      event.preventDefault();
+      const trigger = deleteTrigger.current;
+      if (trigger?.isConnected) trigger.focus();
+      else heading.current?.focus();
+      deleteTrigger.current = null;
+    }}
+  />;
+
   const collectionLoading = <p role="status" className="p-5 text-base text-muted-foreground">Loading collections…</p>;
   const collectionError = collectionsQuery.isError && (
     <Card className="p-5">
@@ -90,6 +269,17 @@ function KnowledgeBasePreview({ account }) {
   );
   const collectionState = !hasCollectionData && (collectionsQuery.isPending ? collectionLoading : collectionError);
   const refreshNotice = hasCollectionData && collectionError;
+  const fileError = filesQuery.isError && (
+    <Card className="mb-5 p-5">
+      <p role="alert" className="text-destructive">{hasFileData
+        ? 'Unable to refresh documents. Showing the last loaded list.'
+        : 'Unable to load documents. Please try again.'}</p>
+      <Button variant="outline" className="mt-3" disabled={filesQuery.isFetching} onClick={() => void filesQuery.refetch()}>Retry documents</Button>
+    </Card>
+  );
+  const fileState = filesQuery.isPending
+    ? <p role="status" className="mb-5 text-base text-muted-foreground">Loading documents…</p>
+    : fileError;
 
   if (collectionId !== null) {
     const collection = collections.find((item) => item.id === collectionId);
@@ -99,8 +289,14 @@ function KnowledgeBasePreview({ account }) {
     return <>
       {refreshNotice && <div className="px-6 pt-6">{refreshNotice}</div>}
       <KnowledgeCollectionDetail key={collectionId} collection={collection}
-        workspaceFiles={files}
-        collectionPath={collectionPath} account={account} collections={collections} onUploaded={onUploaded} onRemoveFile={removeFile} onSaveCollection={saveCollection} />
+        workspaceFiles={files} hasFileData={hasFileData} fileState={fileState}
+        collectionPath={collectionPath} account={account} collections={collections} heading={heading}
+        deletionAction={collection && collectionDeletionAction(collection)} indexingFor={indexingFor}
+        onDeleteFile={requestFileDeletion}
+        onUploadFile={fileAccessDenied || collectionLocked(collectionId) ? undefined : uploadFile}
+        onSaveCollection={canManageCollections && !collectionLocked(collectionId) ? saveCollection : undefined} />
+      {deleteDialog}
+      {collectionDeleteDialog}
     </>;
   }
 
@@ -113,12 +309,12 @@ function KnowledgeBasePreview({ account }) {
           <p className="mt-2 text-base text-muted-foreground">Organize source documents into collections for your team’s knowledge.</p>
           <p className="mt-1 break-words text-base text-muted-foreground">{account.name}</p>
         </div>
-        <KnowledgeUploadDialog collections={collections} onUploaded={onUploaded} />
+        {!fileAccessDenied && <KnowledgeUploadDialog collections={uploadCollections} onUploadFile={uploadFile} />}
       </div>
 
       <p role="status" className="sr-only">{announcement}</p>
 
-      <KnowledgeFileSummary files={files} />
+      {hasCollectionData && <>{fileState}{hasFileData && <KnowledgeFileSummary files={files} />}</>}
 
       <section aria-labelledby="knowledge-collections-heading">
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -132,7 +328,7 @@ function KnowledgeBasePreview({ account }) {
                 </button>
               ))}
             </div>
-            <CreateCollectionDialog collections={collections} onCreate={createCollection} disabled={!hasCollectionData} />
+            {canManageCollections && <CreateCollectionDialog collections={collections} onCreate={createCollection} disabled={!hasCollectionData} />}
           </div>
         </div>
         <div className="relative mb-5 w-full sm:max-w-xs">
@@ -157,14 +353,15 @@ function KnowledgeBasePreview({ account }) {
               </div>
               <div className={listView ? 'w-full shrink-0 sm:w-44' : 'mt-auto pt-6'}>
                 <div className={listView ? 'flex flex-wrap gap-2 text-sm text-muted-foreground sm:flex-col' : 'flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-sm text-muted-foreground'}>
-                  <span className="inline-flex items-center gap-1.5"><FileText aria-hidden="true" className="h-3.5 w-3.5" />{files.filter((file) => file.collectionId === collection.id).length} {files.filter((file) => file.collectionId === collection.id).length === 1 ? 'document' : 'documents'}</span>
+                  {hasFileData && <span className="inline-flex items-center gap-1.5"><FileText aria-hidden="true" className="h-3.5 w-3.5" />{fileCounts.get(collection.id) || 0} {fileCounts.get(collection.id) === 1 ? 'document' : 'documents'}</span>}
                   <span>Created <time dateTime={collection.createdAt}>{formatDate(collection.createdAt)}</time></span>
                 </div>
               </div>
               </Link>
-              <div className={`flex items-center border-t border-border px-5 py-3 sm:px-6 ${listView ? 'lg:border-l lg:border-t-0 lg:px-4' : ''}`}>
-                <CreateCollectionDialog collections={collections} collection={collection} onSave={saveCollection} />
-              </div>
+              {(canManageCollections || collectionLocked(collection.id)) && <div className={`flex flex-wrap items-center gap-2 border-t border-border px-5 py-3 sm:px-6 ${listView ? 'lg:border-l lg:border-t-0 lg:px-4' : ''}`}>
+                {canManageCollections && !collectionLocked(collection.id) && <CreateCollectionDialog collections={collections} collection={collection} onSave={saveCollection} />}
+                {collectionDeletionAction(collection)}
+              </div>}
             </Card>
           ))}
         </div> : collections.length > 0 && <Card className="flex flex-col items-center px-5 py-14 text-center">
@@ -176,18 +373,23 @@ function KnowledgeBasePreview({ account }) {
         <Card as="section" hidden={!!collectionState || collections.length > 0} aria-labelledby="empty-collections-heading" className="px-5 py-14 text-center">
           <FolderOpen aria-hidden="true" className="mx-auto mb-4 h-8 w-8 text-primary" />
           <h3 id="empty-collections-heading" className="text-base font-semibold">No collections yet</h3>
-          <p className="mt-2 text-sm text-muted-foreground">Create a collection to start organizing your documents.</p>
-          <div className="mt-5">
-            <CreateCollectionDialog collections={collections} onCreate={createCollection} triggerLabel="Create your first collection"
-              onCloseAutoFocus={(event) => {
-                if (!collections.length) return;
-                event.preventDefault();
-                heading.current?.focus();
-              }} />
-          </div>
+          {canManageCollections && <>
+            <p className="mt-2 text-sm text-muted-foreground">Create a collection to start organizing your documents.</p>
+            <div className="mt-5">
+              <CreateCollectionDialog collections={collections} onCreate={createCollection} triggerLabel="Create your first collection"
+                onCloseAutoFocus={(event) => {
+                  if (!collections.length) return;
+                  event.preventDefault();
+                  heading.current?.focus();
+                }} />
+            </div>
+          </>}
         </Card>
       </section>
-      <KnowledgeFilesPreview files={files} collections={collections} onRemoveFile={removeFile} />
+      {hasFileData && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
+        indexingFor={indexingFor} onDeleteFile={requestFileDeletion} />}
+      {deleteDialog}
+      {collectionDeleteDialog}
     </div>
   );
 }
@@ -198,6 +400,5 @@ export default function KnowledgeBase() {
   if (workspace.loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading knowledge base…</p>;
   if (workspace.error) return null; // The shared shell provides the access error and retry.
   if (workspace.account?.type !== 'ENTERPRISE') return <Navigate to="/v2/chooseWorkspace" replace />;
-  // A new user/workspace starts a fresh preview, including any open dialog or search.
-  return <KnowledgeBasePreview key={`${user?.uid}:${workspace.account.id}`} account={workspace.account} />;
+  return <KnowledgeBaseWorkspace key={`${user?.uid}:${workspace.account.id}`} account={workspace.account} />;
 }

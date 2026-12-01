@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { knowledgeBaseMockCollections } from '../src/data/knowledgeBaseMock.js';
+import { knowledgeCollections, knowledgeFilesFixture, knowledgePreviewPdf } from './helpers/knowledge-files.mjs';
 
 const personal = { id: 'personal', type: 'PERSONAL', name: 'My Personal Workspace', accountStatus: 'ACTIVE', membershipStatus: 'ACTIVE', role: 'PERSONAL_OWNER' };
 const enterprise = { id: 'team-one', type: 'ENTERPRISE', name: 'Airabook Team', slug: 'team-one', accountStatus: 'ACTIVE', membershipStatus: 'ACTIVE', role: 'OWNER' };
@@ -176,7 +176,7 @@ test('knowledge base Spring collections distinguish loading, failure and empty r
   expect(state.crashes).toEqual([]);
 });
 
-for (const status of [503, 403]) {
+for (const status of [503, 403, 404]) {
   test(`knowledge base revalidates cached collections and handles HTTP ${status}`, async ({ page }) => {
     await page.clock.install();
     const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
@@ -193,8 +193,8 @@ for (const status of [503, 403]) {
       await expect(page.getByText('Loading collections…', { exact: true })).toHaveCount(0);
       await expect.poll(() => state.knowledgeRequests.filter((item) => item.method === 'GET').length).toBe(2);
     } finally { release(); }
-    await expect(page.getByRole('alert')).toContainText(status === 403 ? 'Unable to load collections' : 'Unable to refresh collections');
-    await expect(cached).toHaveCount(status === 403 ? 0 : 1);
+    await expect(page.getByRole('alert')).toContainText(status === 503 ? 'Unable to refresh collections' : 'Unable to load collections');
+    await expect(cached).toHaveCount(status === 503 ? 1 : 0);
     state.knowledgeStatus = 0;
     state.knowledgeGroups['team-one'][0].name = 'Updated handbook';
     await page.getByRole('button', { name: 'Retry collections' }).click();
@@ -203,6 +203,211 @@ for (const status of [503, 403]) {
     expect(state.crashes).toEqual([]);
   });
 }
+
+test('knowledge base hides cached documents when the file list returns a workspace 404', async ({ page }) => {
+  await page.clock.install();
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  const document = page.getByRole('button', { name: 'View details for Employee handbook.pdf', exact: true });
+  await expect(document).toBeVisible();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  state.knowledgeFiles.listStatus = 404;
+  await page.clock.fastForward(61_000);
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Unable to load documents' })).toBeVisible();
+  await expect(document).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toHaveCount(0);
+  state.knowledgeFiles.listStatus = 0;
+  await page.getByRole('button', { name: 'Retry documents', exact: true }).click();
+  await expect(document).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toBeEnabled();
+});
+
+test('knowledge base members can upload into collections and cannot manage them', async ({ page }) => {
+  await fixture(page, {
+    signedIn: true, accounts: [{ ...enterprise, role: 'MEMBER' }],
+    initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one',
+  });
+  const collection = page.getByRole('link', { name: 'Open HR & company policies', exact: true });
+  await expect(collection).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New collection', exact: true })).toHaveCount(0);
+  const edit = page.getByRole('button', { name: 'Edit HR & company policies', exact: true });
+  await expect(edit).toHaveCount(0);
+  await collection.click();
+  await expect(page.getByRole('heading', { name: 'HR & company policies', exact: true })).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+  const upload = page.getByRole('dialog', { name: 'Upload files', exact: true });
+  await expect(upload.getByLabel('Collection', { exact: true })).toHaveValue('sample-hr');
+});
+
+test('knowledge base file deletion closes the preview and persists after reload', async ({ page }) => {
+  const state = await fixture(page, {
+    signedIn: true, accounts: [{ ...enterprise, role: 'ADMIN' }],
+    initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-product',
+  });
+  const document = page.getByRole('button', { name: 'View details for API reference.md', exact: true });
+  await document.click();
+  const preview = page.getByRole('dialog', { name: 'API reference.md', exact: true });
+  await preview.getByRole('button', { name: 'Expand preview', exact: true }).click();
+  const previewDelete = preview.getByRole('button', { name: 'Delete file', exact: true });
+  await previewDelete.click();
+  const confirmation = page.getByRole('dialog', { name: 'Delete this file permanently?', exact: true });
+  await expect(confirmation).toContainText('API reference.md');
+  await expect(confirmation).toContainText('Knowledge Base and My Files');
+  const cancel = confirmation.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(previewDelete).toBeFocused();
+  expect(state.knowledgeFiles.deletes).toHaveLength(0);
+
+  let release;
+  state.knowledgeFiles.deleteGate = new Promise((resolve) => { release = resolve; });
+  await previewDelete.click();
+  try {
+    await confirmation.getByRole('button', { name: 'Delete file', exact: true }).click();
+    await expect(confirmation.getByRole('button', { name: 'Deleting…', exact: true })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(confirmation).toBeVisible();
+    await expect.poll(() => state.knowledgeFiles.deletes).toEqual([
+      { accountId: 'team-one', fileId: 'api', auth: 'Bearer fixture-token' },
+    ]);
+  } finally { release(); }
+  await expect(confirmation).toHaveCount(0);
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Product documentation', exact: true })).toBeFocused();
+  await expect(document).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'All files (2)', exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('table', { name: 'Collection documents' })).toBeVisible();
+  await expect(document).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await expect(page.getByRole('article', { name: 'Product documentation', exact: true })).toContainText('2 documents');
+  await expect(page.getByRole('article', { name: 'Customer support', exact: true })).toContainText('2 documents');
+});
+
+test('knowledge base file deletion follows each file permission for members', async ({ page }) => {
+  const state = await fixture(page, {
+    signedIn: true, accounts: [{ ...enterprise, role: 'MEMBER' }],
+    initialRoute: '/v2/enterprise-home?accountId=team-one',
+  });
+  for (const { record } of state.knowledgeFiles.files('team-one')) record.canDelete = record.id === 'api';
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Knowledge Base documents' });
+  await table.getByRole('button', { name: 'View details for Getting started.docx', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'Getting started.docx', exact: true });
+  await expect(preview.getByRole('button', { name: 'Delete file', exact: true })).toHaveCount(0);
+  await preview.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await expect(table.getByRole('button', { name: 'Delete Getting started.docx', exact: true })).toHaveCount(0);
+  await table.getByRole('button', { name: 'Delete API reference.md', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Delete this file permanently?' }).getByRole('button', { name: 'Delete file', exact: true }).click();
+  await expect(table.getByRole('button', { name: 'View details for API reference.md', exact: true })).toHaveCount(0);
+  await expect(table.getByRole('button', { name: 'View details for Getting started.docx', exact: true })).toBeVisible();
+});
+
+test('knowledge base file deletion distinguishes failure from pending storage cleanup', async ({ page }) => {
+  const state = await fixture(page, {
+    signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one',
+  });
+  state.knowledgeFiles.deleteResponse = { status: 503, message: 'File service is temporarily unavailable.' };
+  const trigger = page.getByRole('button', { name: 'Delete API reference.md', exact: true });
+  await trigger.click();
+  const confirmation = page.getByRole('dialog', { name: 'Delete this file permanently?', exact: true });
+  const confirm = confirmation.getByRole('button', { name: 'Delete file', exact: true });
+  await confirm.click();
+  await expect(confirmation.getByRole('alert')).toHaveText('File service is temporarily unavailable.');
+  expect(state.knowledgeFiles.files('team-one').some(({ record }) => record.id === 'api')).toBe(true);
+
+  state.knowledgeFiles.deleteResponse = {
+    status: 503, message: 'File deletion is pending cleanup. Retry the delete request later.', cleanupPending: true,
+  };
+  await confirm.click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(trigger).toHaveCount(0);
+  await expect(page.getByText('“API reference.md” is hidden while storage cleanup finishes.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All files (7)', exact: true })).toBeVisible();
+});
+
+test('knowledge base collection deletion confirms file loss and resumes after reload', async ({ page }) => {
+  await page.clock.install();
+  const state = await fixture(page, {
+    signedIn: true, accounts: [{ ...enterprise, role: 'ADMIN' }],
+    initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one',
+  });
+  const card = page.getByRole('article', { name: 'Customer support', exact: true });
+  const trigger = card.getByRole('button', { name: 'Delete collection Customer support', exact: true });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Delete this collection permanently?', exact: true });
+  await expect(dialog).toContainText('Customer support');
+  await expect(dialog).toContainText('All files in this collection will be permanently deleted');
+  await expect(dialog).toContainText('including files uploaded by other members');
+  const cancel = dialog.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(trigger).toBeFocused();
+  expect(state.collectionDeletionRequests).toHaveLength(0);
+
+  await trigger.click();
+  await dialog.getByRole('button', { name: 'Delete collection', exact: true }).click();
+  await expect(card.getByText('Deleting…', { exact: false })).toBeVisible();
+  expect(state.collectionDeletionRequests).toEqual([
+    { accountId: 'team-one', groupId: 'sample-support', authorization: 'Bearer fixture-token' },
+  ]);
+  await expect(card.getByRole('button', { name: 'Edit Customer support', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+  const upload = page.getByRole('dialog', { name: 'Upload files', exact: true });
+  await expect(upload.getByRole('option', { name: 'Customer support', exact: true })).toHaveCount(0);
+  await upload.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  Object.assign(state.collectionDeletionJobs.get('team-one:sample-support'), { status: 'DELETING', deletedItems: 1, progress: 50 });
+  await page.reload();
+  await expect(card.getByText('1 of 2 files deleted', { exact: false })).toBeVisible();
+  await card.getByRole('link', { name: 'Open Customer support', exact: true }).click();
+  await expect(page.getByText('1 of 2 files deleted', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toHaveCount(0);
+
+  Object.assign(state.collectionDeletionJobs.get('team-one:sample-support'), { status: 'COMPLETED', deletedItems: 2, progress: 100 });
+  await page.clock.fastForward(3500);
+  await expect(page).toHaveURL(/knowledge-base\?accountId=team-one$/);
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'All files (6)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View details for Employee handbook.pdf', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View details for Customer FAQ.docx', exact: true })).toHaveCount(0);
+});
+
+test('knowledge base collection deletion retries failed cleanup with the same API', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  state.collectionDeletionJobs.set('team-one:sample-support', {
+    jobId: 'existing-job', groupId: 'sample-support', status: 'FAILED', totalItems: 2, deletedItems: 1, progress: 50,
+  });
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await page.getByRole('link', { name: 'Open Customer support', exact: true }).click();
+  await expect(page.getByText('Deletion failed. Some files may already be gone.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retry deletion of Customer support', exact: true }).click();
+  const retry = page.getByRole('dialog', { name: 'Retry collection deletion?', exact: true });
+  await retry.getByRole('button', { name: 'Retry deletion', exact: true }).click();
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByText('Deleting…', { exact: false })).toBeVisible();
+  expect(state.collectionDeletionRequests).toHaveLength(1);
+  expect(state.collectionDeletionJobs.get('team-one:sample-support')).toMatchObject({ jobId: 'existing-job', status: 'QUEUED' });
+});
+
+test('knowledge base collection deletion is visible to members as status only', async ({ page }) => {
+  const state = await fixture(page, {
+    signedIn: true, accounts: [{ ...enterprise, role: 'MEMBER' }],
+    initialRoute: '/v2/enterprise-home?accountId=team-one',
+  });
+  state.collectionDeletionJobs.set('team-one:sample-support', {
+    jobId: 'existing-job', groupId: 'sample-support', status: 'FAILED', totalItems: 2, deletedItems: 1, progress: 50,
+  });
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Delete collection/ })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Open Customer support', exact: true }).click();
+  await expect(page.getByText('Deletion failed. Some files may already be gone.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Retry deletion/ })).toHaveCount(0);
+  expect(state.collectionDeletionRequests).toHaveLength(0);
+});
 
 test('knowledge base navigation creates and lists saved collections', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
@@ -234,19 +439,19 @@ test('knowledge base navigation creates and lists saved collections', async ({ p
   await page.screenshot({ path: '/tmp/airabook-knowledge-base-light.png' });
 });
 
-test('knowledge base reference layout filters sample files and offers uploads', async ({ page }) => {
+test('knowledge base reference layout filters saved files and offers uploads', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1400 });
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
   await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toBeEnabled();
-  const summary = page.getByRole('region', { name: 'Sample document summary' });
+  const summary = page.getByRole('region', { name: 'Document summary' });
   await expect(summary).toContainText('8');
   await summary.screenshot({ path: '/tmp/airabook-knowledge-summary.png', animations: 'disabled' });
-  const table = page.getByRole('table', { name: 'Sample knowledge files' });
+  const table = page.getByRole('table', { name: 'Knowledge Base documents' });
   await expect(table.getByRole('row')).toHaveCount(9);
   await page.getByRole('button', { name: 'Processing (2)', exact: true }).click();
   await expect(table.getByRole('row')).toHaveCount(3);
   await expect(table).toContainText('Leave policy.pdf');
-  await page.getByRole('button', { name: 'Need attention (1)', exact: true }).click();
+  await page.getByRole('button', { name: 'Needs attention (1)', exact: true }).click();
   await expect(table.getByRole('row')).toHaveCount(2);
   await expect(table).toContainText('Code of conduct.pdf');
   await page.getByRole('button', { name: 'All files (8)', exact: true }).click();
@@ -267,6 +472,191 @@ test('knowledge base reference layout filters sample files and offers uploads', 
   expect(state.crashes).toEqual([]);
 });
 
+test('knowledge base document table sorts metadata, pages results, and opens a preview', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  const files = state.knowledgeFiles.files('team-one');
+  const markdown = files.find(({ record }) => record.id === 'api');
+  for (const [index, size] of [104, 55, 12, 204].entries()) {
+    const name = `Table fixture ${index + 1}.md`;
+    files.push({
+      record: { ...markdown.record, id: `table-${index + 1}`, name, sizeBytes: size * 1024 },
+      content: '# Table fixture preview',
+    });
+  }
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Knowledge Base documents' });
+  await expect(table.locator('thead th')).toHaveText(['File', 'Type', 'Size', 'Uploaded', 'Collection', 'Processing', '']);
+  await expect(page.getByText('Showing 1–12 of 12', { exact: true })).toBeVisible();
+
+  const pagination = page.getByRole('group', { name: 'File list pagination' });
+  await pagination.getByLabel('Rows').selectOption('10');
+  await expect(page.getByText('Showing 1–10 of 12', { exact: true })).toBeVisible();
+  await pagination.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('Showing 11–12 of 12', { exact: true })).toBeVisible();
+  await expect(pagination.getByRole('button', { name: 'Next page' })).toBeDisabled();
+  await pagination.getByRole('button', { name: 'Previous page' }).click();
+  await expect(pagination.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+
+  await table.getByRole('button', { name: 'Sort by Size', exact: true }).click();
+  await expect(table.getByRole('columnheader', { name: 'Sort by Size, ascending' })).toHaveAttribute('aria-sort', 'ascending');
+  await expect(table.getByRole('row').nth(1)).toContainText('4 KB');
+  await table.getByRole('button', { name: 'Sort by Size, ascending', exact: true }).click();
+  const first = table.getByRole('row').nth(1);
+  await expect(first).toContainText('204 KB');
+  await expect(first).toContainText('Markdown');
+  await expect(first).toContainText('Product documentation');
+  await expect(first).toContainText('Ready for AI search');
+  const preview = first.getByRole('button', { name: 'Preview Table fixture 4.md', exact: true });
+  await preview.click();
+  const details = page.getByRole('dialog', { name: 'Table fixture 4.md', exact: true });
+  await expect(details.getByRole('heading', { name: 'Table fixture preview', exact: true })).toBeVisible();
+  await details.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await expect(preview).toBeFocused();
+
+  await pagination.getByRole('button', { name: 'Next page' }).click();
+  await page.getByRole('searchbox', { name: 'Search files' }).fill('Table fixture');
+  await expect(page.getByText('Showing 1–4 of 4', { exact: true })).toBeVisible();
+  await expect(pagination).toContainText('Page 1 of 1');
+});
+
+test('knowledge base manual indexing lets a member start a saved file and tracks it across reload', async ({ page }) => {
+  await page.clock.install();
+  const state = await fixture(page, {
+    signedIn: true, accounts: [{ ...enterprise, role: 'MEMBER' }],
+    initialRoute: '/v2/enterprise-home?accountId=team-one',
+  });
+  const { record } = state.knowledgeFiles.files('team-one').find((file) => file.record.id === 'api');
+  record.canDelete = false;
+  record.vectorization = { enabled: false, status: 'NOT_STARTED' };
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Knowledge Base documents' });
+  const row = table.getByRole('row').filter({ hasText: 'API reference.md' });
+  await expect(row).toContainText('Stored · not processed');
+  expect(state.knowledgeFiles.indexRequests).toHaveLength(0);
+  await row.getByRole('button', { name: 'Preview API reference.md', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'API reference.md', exact: true });
+  await expect(dialog.getByRole('button', { name: 'Delete file', exact: true })).toHaveCount(0);
+  let release;
+  state.knowledgeFiles.indexGate = new Promise((resolve) => { release = resolve; });
+  await dialog.getByRole('button', { name: 'Index for AI search', exact: true }).click();
+  try {
+    await expect(dialog.getByRole('button', { name: 'Starting indexing…', exact: true })).toBeDisabled();
+    await expect.poll(() => state.knowledgeFiles.indexRequests).toEqual([
+      { accountId: 'team-one', fileId: 'api', auth: 'Bearer fixture-token', action: '/vectorize', body: {} },
+    ]);
+  } finally { release(); }
+  await expect(dialog.getByRole('status').filter({ hasText: 'Processing' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
+  await expect(row).toContainText('Preparing for AI search');
+  const metadataReads = () => state.knowledgeFiles.reads.filter(({ fileId, action }) => fileId === 'api' && !action).length;
+  await expect.poll(metadataReads).toBeGreaterThan(0);
+  const beforeReload = metadataReads();
+  await page.reload();
+  await expect(row).toContainText('Preparing for AI search');
+  await expect.poll(metadataReads).toBeGreaterThan(beforeReload);
+
+  record.vectorization = { enabled: true, status: 'READY' };
+  await page.clock.fastForward(3500);
+  await expect(row).toContainText('Ready for AI search');
+  await row.getByRole('button', { name: 'Preview API reference.md', exact: true }).click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'Ready' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Index for AI search', exact: true })).toHaveCount(0);
+  const settledReads = metadataReads();
+  await page.clock.fastForward(7000);
+  expect(metadataReads()).toBe(settledReads);
+  expect(state.knowledgeFiles.indexRequests).toHaveLength(1);
+});
+
+test('knowledge base row indexing starts and retries from the pinned document actions', async ({ page }) => {
+  await page.clock.install();
+  const state = await fixture(page, {
+    signedIn: true, accounts: [{ ...enterprise, role: 'MEMBER' }],
+    initialRoute: '/v2/enterprise-home?accountId=team-one',
+  });
+  const files = state.knowledgeFiles.files('team-one');
+  const { record } = files.find((file) => file.record.id === 'api');
+  record.canDelete = false;
+  record.vectorization = { enabled: false, status: 'NOT_STARTED' };
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await page.getByRole('link', { name: 'Open Product documentation', exact: true }).click();
+  const table = page.getByRole('table', { name: 'Collection documents' });
+  const row = table.getByRole('row').filter({ hasText: 'API reference.md' });
+  const read = row.getByRole('switch', { name: 'Read API reference.md', exact: true });
+  await expect(read).toBeEnabled();
+  await expect(read).not.toBeChecked();
+  await expect(table.getByRole('switch', { name: 'Read Getting started.docx', exact: true })).toBeDisabled();
+  await read.click();
+  await expect(read).toBeChecked();
+  await expect(read).toBeDisabled();
+  await expect(row).toContainText('Preparing for AI search');
+
+  const metadataReads = () => state.knowledgeFiles.reads.filter(({ fileId, action }) => fileId === 'api' && !action).length;
+  await expect.poll(metadataReads).toBeGreaterThan(0);
+  record.vectorization = { enabled: true, status: 'FAILED', message: 'Indexing failed for this file.' };
+  await page.clock.fastForward(3500);
+  await expect(row).toContainText('Indexing failed');
+  const retry = row.getByRole('button', { name: 'Retry indexing API reference.md', exact: true });
+  await expect(retry).toBeEnabled();
+  const beforeRetry = metadataReads();
+  await retry.click();
+  await expect(row).toContainText('Preparing for AI search');
+  await expect(retry).toHaveCount(0);
+  await expect.poll(metadataReads).toBeGreaterThan(beforeRetry);
+  record.vectorization = { enabled: true, status: 'READY' };
+  await page.clock.fastForward(3500);
+  await expect(row).toContainText('Ready for AI search');
+  await expect(read).toBeChecked();
+  await expect(read).toBeDisabled();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(state.knowledgeFiles.reads.some(({ fileId, action }) => fileId === 'api' && action === '/content')).toBe(false);
+  expect(state.knowledgeFiles.indexRequests).toEqual(['/vectorize', '/vectorize/retry'].map((action) => ({
+    accountId: 'team-one', fileId: 'api', auth: 'Bearer fixture-token', action, body: {},
+  })));
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scrollArea = table.locator('..');
+  await scrollArea.evaluate((element) => { element.scrollLeft = 0; });
+  const before = await read.boundingBox();
+  await scrollArea.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+  expect((await read.boundingBox()).x).toBeCloseTo(before.x, 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('knowledge base manual indexing retries a failed PDF and leaves Word preview available', async ({ page }) => {
+  await page.clock.install();
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  const file = state.knowledgeFiles.files('team-one').find(({ record }) => record.id === 'conduct');
+  file.record.vectorization.message = 'The indexing worker could not finish this file.';
+  file.content = knowledgePreviewPdf();
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await page.getByRole('link', { name: 'Open HR & company policies', exact: true }).click();
+  await page.getByRole('button', { name: 'View details for Code of conduct.pdf', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Code of conduct.pdf', exact: true });
+  await expect(dialog.getByText('The indexing worker could not finish this file.', { exact: true })).toBeVisible();
+  const retry = dialog.getByRole('button', { name: 'Retry indexing', exact: true });
+  state.knowledgeFiles.indexResponse = {
+    status: 503, body: { error: 'Service Unavailable', message: 'The indexing service is temporarily unavailable.' },
+  };
+  await retry.click();
+  await expect(dialog.getByRole('alert')).toHaveText('The indexing service is temporarily unavailable.');
+  await expect(retry).toBeEnabled();
+  state.knowledgeFiles.indexResponse = null;
+  await retry.click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'Processing' })).toBeVisible();
+  expect(state.knowledgeFiles.indexRequests.map(({ action }) => action)).toEqual(['/vectorize/retry', '/vectorize/retry']);
+  await expect.poll(() => state.knowledgeFiles.reads.some(({ fileId, action }) => fileId === 'conduct' && !action)).toBe(true);
+  file.record.vectorization = { enabled: true, status: 'READY' };
+  await page.clock.fastForward(3500);
+  await expect(dialog.getByRole('status').filter({ hasText: 'Ready' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
+
+  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await page.getByRole('button', { name: 'View details for Getting started.docx', exact: true }).click();
+  const word = page.getByRole('dialog', { name: 'Getting started.docx', exact: true });
+  await expect(word.getByText('Text preview', { exact: true })).toBeVisible();
+  await expect(word.getByRole('button', { name: /Index for AI search|Retry indexing/ })).toHaveCount(0);
+});
+
 test('knowledge base search, cancellation, and optional description work', async ({ page }) => {
   await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
   await page.getByLabel('Search collections').fill('troubleshooting');
@@ -279,9 +669,11 @@ test('knowledge base search, cancellation, and optional description work', async
   await page.getByRole('button', { name: 'New collection', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Collection name').fill('Discarded collection');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Create collection' })).toHaveCount(0);
   await expect(page.getByRole('article')).toHaveCount(3);
   await page.getByRole('button', { name: 'New collection', exact: true }).click();
   await expect(page.getByRole('dialog').getByLabel('Collection name')).toHaveValue('');
+  await expect(page.getByRole('dialog').getByLabel('Collection name')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Search collections').fill('does not match');
@@ -383,7 +775,7 @@ test('knowledge base folder tree expands and previews another collection with ho
   await expect(shortcuts).toBeVisible();
   await handbook.click();
   const preview = page.getByRole('dialog', { name: 'Employee handbook.pdf', exact: true });
-  await expect(preview.getByRole('region', { name: 'Document preview' })).toContainText('Welcome to the team.');
+  await expect(preview.locator('iframe')).toHaveAttribute('src', /^blob:/);
   await preview.getByRole('button', { name: 'Close preview', exact: true }).click();
   await expect(folder).toBeFocused();
   await expect(folder).toHaveAttribute('aria-expanded', 'false');
@@ -600,19 +992,17 @@ test('knowledge base upload enforces 5 MiB, types, empty files and removal', asy
   await expect(dialog.getByRole('button', { name: 'Add files', exact: true })).toBeDisabled();
   await dialog.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name: 'boundary.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(5 * 1024 * 1024) });
   await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
-  await expect(dialog.getByRole('status')).toContainText('1 file added');
+  await expect(dialog.getByRole('status')).toContainText('1 file uploaded');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-  const table = page.getByRole('table', { name: 'Sample knowledge files' });
+  const table = page.getByRole('table', { name: 'Knowledge Base documents' });
   await expect(table).toContainText('boundary.pdf');
   await expect(table).not.toContainText('too-large.pdf');
   await expect(table).not.toContainText('wrong-type.pdf');
 });
 
-test('knowledge base upload supports destination and consistent collection totals without writes', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
-  const writes = [];
-  page.on('request', (request) => { if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) writes.push(request.url()); });
+test('knowledge base uploads to the selected collection, retries only failures, and reloads saved documents', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, knowledgeFilePageSize: 5, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  state.knowledgeFiles.failOnce.add('Support guide.docx');
   await page.getByRole('button', { name: 'Upload files', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Upload files', exact: true });
   await dialog.getByLabel('Collection', { exact: true }).selectOption('sample-support');
@@ -620,32 +1010,45 @@ test('knowledge base upload supports destination and consistent collection total
     { name: 'Support notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Support') },
     { name: 'Support guide.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('preview') },
   ]);
-  await page.screenshot({ path: '/tmp/airabook-knowledge-upload-desktop.png', animations: 'disabled' });
-  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
-  await expect(dialog.getByText(/simulat/i)).toHaveCount(0);
-  await expect(dialog.getByText('Files are available for this session only. They aren’t saved to your workspace yet.', { exact: true })).toBeVisible();
-  await expect(page.locator('table[aria-label="Sample knowledge files"]')).not.toContainText('Support notes.md');
   await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
-  await expect(dialog.getByRole('status')).toContainText('2 files added');
+  await expect(dialog.getByRole('alert')).toHaveText('File storage is temporarily unavailable.');
+  await expect(dialog.getByRole('status')).toContainText('1 file uploaded');
+  await dialog.getByRole('button', { name: 'Retry failed uploads', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Add files', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  expect(state.knowledgeFiles.uploads.map(({ name }) => name)).toEqual(['Support notes.md', 'Support guide.docx', 'Support guide.docx']);
+  for (const { accountId, groupId, scope, auth } of state.knowledgeFiles.uploads) {
+    expect({ accountId, groupId, scope, auth }).toEqual({
+      accountId: 'team-one', groupId: 'sample-support', scope: 'library', auth: 'Bearer fixture-token',
+    });
+  }
+  expect(state.knowledgeFiles.uploads[0].bytes.toString()).toBe('# Support');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Customer support', exact: true })).toContainText('4 documents');
   await expect(page.getByRole('button', { name: 'All files (10)', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Open Customer support', exact: true }).click();
   const table = page.getByRole('table', { name: 'Collection documents' });
   await expect(table.getByRole('row')).toHaveCount(5);
-  await expect(table).toContainText('Session only');
+  await expect(table.getByRole('row').filter({ hasText: 'Support notes.md' })).toContainText('Stored · not processed');
   await page.getByRole('button', { name: 'Upload files', exact: true }).click();
   await expect(dialog.getByLabel('Collection', { exact: true })).toHaveValue('sample-support');
   await expect(dialog.getByLabel('Collection', { exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  state.knowledgeFiles.reads.length = 0;
+  await page.reload();
+  await expect(table).toContainText('Support notes.md');
+  await expect(table).toContainText('Support guide.docx');
+  expect(state.knowledgeFiles.reads.filter(({ fileId }) => !fileId).map(({ query }) => query.get('page'))).toEqual(['0', '1', '2']);
+  await page.getByRole('button', { name: 'View details for Support notes.md', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'Support notes.md' });
+  await expect(preview.getByRole('heading', { name: 'Support', exact: true })).toBeVisible();
+  await preview.getByRole('button', { name: 'Close preview', exact: true }).click();
   await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'All files (10)', exact: true })).toBeVisible();
+  await expect(page.getByText('Unfiled account document.md', { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Open HR & company policies', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Collection documents' })).not.toContainText('Support notes.md');
-  expect(writes.filter((url) => !url.includes('/knowledge-groups'))).toEqual([]);
   expect(state.crashes).toEqual([]);
-  await page.reload();
-  await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'All files (8)', exact: true })).toBeVisible();
 });
 
 test('knowledge base upload drops files into a new collection and cancels cleanly', async ({ page }) => {
@@ -672,7 +1075,7 @@ test('knowledge base upload drops files into a new collection and cancels cleanl
   await expect(dialog.getByRole('list', { name: 'Selected files' })).toHaveCount(0);
   await dialog.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name: 'first.md', mimeType: 'text/markdown', buffer: Buffer.from('# First') });
   await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
-  await expect(dialog.getByRole('status')).toContainText('1 file added');
+  await expect(dialog.getByRole('status')).toContainText('1 file uploaded');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No documents yet', exact: true })).toHaveCount(0);
   await expect(page.getByRole('table', { name: 'Collection documents' })).toContainText('first.md');
@@ -692,17 +1095,17 @@ for (const theme of ['light', 'dark', 'matrix']) {
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
     await page.screenshot({ path: `/tmp/airabook-knowledge-upload-${theme}-mobile.png`, animations: 'disabled' });
     await dialog.getByRole('button', { name: 'Add files', exact: true }).click();
-    await expect(dialog.getByRole('status')).toContainText('1 file added');
+    await expect(dialog.getByRole('status')).toContainText('1 file uploaded');
     await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(page.getByRole('table', { name: 'Collection documents' })).toContainText('Mobile notes.md');
   });
 }
 
-test('knowledge base document details show sample PDF, Word and Markdown metadata and restore focus', async ({ page }) => {
+test('knowledge base document details show saved PDF, Word and Markdown metadata and restore focus', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
   for (const [name, collection, excerpt] of [
-    ['Employee handbook.pdf', 'HR & company policies', 'Working together'],
+    ['Employee handbook.pdf', 'HR & company policies', null],
     ['Getting started.docx', 'Product documentation', 'Before you begin'],
     ['API reference.md', 'Product documentation', 'Example response'],
   ]) {
@@ -713,8 +1116,8 @@ test('knowledge base document details show sample PDF, Word and Markdown metadat
     await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
     await expect(dialog.locator('dl')).toContainText(collection);
     await expect(dialog.locator('dl')).toContainText('KiB');
-    await expect(dialog.getByRole('region', { name: 'Document preview' })).toContainText(excerpt);
-    await expect(dialog.getByText(/Sample text preview/)).toBeVisible();
+    if (excerpt) await expect(dialog.getByRole('region', { name: 'Document preview' })).toContainText(excerpt);
+    else await expect(dialog.locator('iframe')).toHaveAttribute('src', /^blob:/);
     if (name.endsWith('.pdf')) await page.screenshot({ path: '/tmp/airabook-document-details-desktop.png', animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -728,18 +1131,18 @@ test('knowledge base document details explain processing and failed previews ins
   await page.getByRole('button', { name: 'View details for Leave policy.pdf', exact: true }).click();
   const processing = page.getByRole('dialog', { name: 'Leave policy.pdf', exact: true });
   await expect(processing.locator('dl')).toContainText('HR & company policies');
-  await expect(processing.getByText(/This sample shows a document being processed/)).toBeVisible();
-  await expect(processing.getByRole('region', { name: 'Document preview' })).toContainText('Requesting time off');
+  await expect(processing.getByText('This document is being prepared for AI search.')).toBeVisible();
+  await expect(processing.locator('iframe')).toHaveAttribute('src', /^blob:/);
   await processing.getByRole('button', { name: 'Close preview', exact: true }).click();
   await page.getByRole('button', { name: 'View details for Code of conduct.pdf', exact: true }).click();
   const failed = page.getByRole('dialog', { name: 'Code of conduct.pdf', exact: true });
   await expect(failed.getByText('Preview unavailable', { exact: true })).toBeVisible();
-  await expect(failed.getByRole('alert')).toContainText('no readable text was found');
+  await expect(failed.getByRole('alert')).toContainText(/no readable text was found/i);
   await failed.getByRole('button', { name: 'Close document details', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'HR & company policies', exact: true })).toBeVisible();
 });
 
-test('knowledge base local previews render Markdown without remote content and release PDF object URLs', async ({ page }) => {
+test('knowledge base private previews render Markdown without remote content and release PDF object URLs', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
     window.previewUrls = { created: [], revoked: [] };
@@ -756,7 +1159,7 @@ test('knowledge base local previews render Markdown without remote content and r
     const upload = page.getByRole('dialog', { name: 'Upload files', exact: true });
     await upload.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name, mimeType, buffer });
     await upload.getByRole('button', { name: 'Add files', exact: true }).click();
-    await expect(upload.getByRole('status')).toContainText('1 file added');
+    await expect(upload.getByRole('status')).toContainText('1 file uploaded');
     await upload.getByRole('button', { name: 'Done', exact: true }).click();
     await page.getByRole('button', { name: `View details for ${name}`, exact: true }).click();
     return page.getByRole('dialog', { name, exact: true });
@@ -769,14 +1172,7 @@ test('knowledge base local previews render Markdown without remote content and r
   expect(await page.evaluate(() => window.previewInjected)).toBeUndefined();
   expect(external).toEqual([]);
   await markdown.getByRole('button', { name: 'Close preview', exact: true }).click();
-  let pdf = '%PDF-1.4\n';
-  const offsets = [0];
-  const stream = 'BT /F1 14 Tf 40 100 Td (Local preview) Tj ET';
-  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 180] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
-  for (let index = 0; index < objects.length; index++) { offsets.push(Buffer.byteLength(pdf)); pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`; }
-  const xref = Buffer.byteLength(pdf);
-  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  const document = await add('Local preview.pdf', 'application/pdf', Buffer.from(pdf));
+  const document = await add('Local preview.pdf', 'application/pdf', knowledgePreviewPdf());
   const frame = document.locator('iframe[title="PDF preview: Local preview.pdf"]');
   await expect(frame).toHaveAttribute('src', /^blob:/);
   const url = await frame.getAttribute('src');
@@ -790,15 +1186,13 @@ test('knowledge base local previews render Markdown without remote content and r
   await expect(frame).toHaveAttribute('src', url);
   await document.getByRole('button', { name: 'Close preview', exact: true }).click();
   await expect.poll(() => page.evaluate((value) => window.previewUrls.revoked.includes(value), url)).toBe(true);
-  const invalid = await add('Broken preview.pdf', 'application/pdf', Buffer.from('Not a PDF'));
-  await expect(invalid.getByRole('alert')).toContainText('valid PDF header');
-  await invalid.getByRole('button', { name: 'Close preview', exact: true }).click();
-  const word = await add('Local Word.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', Buffer.from('mock DOCX'));
-  await expect(word.getByRole('alert')).toContainText('Local Word previews will be available after backend integration');
+  const word = await add('Saved Word.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', Buffer.from('mock DOCX'));
+  await expect(word.getByRole('region', { name: 'Document preview' })).toContainText('Text extracted from the uploaded Word document.');
+  expect(state.knowledgeFiles.reads.filter(({ fileId }) => fileId).every(({ auth }) => auth === 'Bearer fixture-token')).toBe(true);
   expect(state.crashes).toEqual([]);
 });
 
-test('knowledge base full screen covers the tab and restores details for sample formats', async ({ page }) => {
+test('knowledge base full screen covers the tab and restores details for stored formats', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
   for (const name of ['Employee handbook.pdf', 'Getting started.docx', 'API reference.md']) {
@@ -831,12 +1225,15 @@ test('knowledge base full screen covers the tab and restores details for sample 
   expect(state.crashes).toEqual([]);
 });
 
-test('knowledge base full screen keeps unavailable preview and close controls usable', async ({ page }) => {
-  await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
-  await page.getByRole('button', { name: 'View details for Code of conduct.pdf', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Code of conduct.pdf', exact: true });
+test('knowledge base full screen can retry a private preview', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  state.knowledgeFiles.previewFailures.add('handbook');
+  await page.getByRole('button', { name: 'View details for Employee handbook.pdf', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Employee handbook.pdf', exact: true });
   await dialog.getByRole('button', { name: 'Expand preview', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('no readable text was found');
+  await expect(dialog.getByRole('alert')).toContainText('File preview is temporarily unavailable.');
+  await dialog.getByRole('button', { name: 'Retry preview', exact: true }).click();
+  await expect(dialog.locator('iframe')).toHaveAttribute('src', /^blob:/);
   await dialog.getByRole('button', { name: 'Exit full screen', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
@@ -878,63 +1275,10 @@ for (const theme of ['light', 'dark', 'matrix']) {
   });
 }
 
-test('knowledge base management removes a document only after confirmation and updates counts', async ({ page }) => {
-  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
-  const writes = [];
-  page.on('request', (request) => { if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())) writes.push(request.url()); });
-  const trigger = page.getByRole('button', { name: 'Remove document Employee handbook.pdf', exact: true });
-  await trigger.click();
-  const confirm = page.getByRole('dialog', { name: 'Remove document?', exact: true });
-  await expect(confirm.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
-  await expect(confirm).toContainText('Employee handbook.pdf');
-  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(trigger).toBeFocused();
-  await expect(page.getByRole('button', { name: 'All files (8)', exact: true })).toBeVisible();
-  await trigger.click();
-  await confirm.getByRole('button', { name: 'Remove document', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'View details for Employee handbook.pdf', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'All files (7)', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ready (4)', exact: true })).toBeVisible();
-  await expect(page.getByRole('article', { name: 'HR & company policies', exact: true })).toContainText('2 documents');
-  await page.getByRole('link', { name: 'Open HR & company policies', exact: true }).click();
-  await expect(page.getByRole('table', { name: 'Collection documents' }).getByRole('row')).toHaveCount(3);
-  expect(writes.filter((url) => !url.includes('/knowledge-groups'))).toEqual([]);
-  expect(state.crashes).toEqual([]);
-});
-
-for (const theme of ['light', 'dark', 'matrix']) {
-  test(`knowledge base management removes the last local file from full screen in ${theme} mobile`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    const state = await fixture(page, { signedIn: true, theme, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
-    await page.getByRole('button', { name: 'New collection', exact: true }).click();
-    await page.getByRole('dialog').getByLabel('Collection name').fill('Temporary files');
-    await page.getByRole('dialog').getByRole('button', { name: 'Create collection', exact: true }).click();
-    await page.getByRole('link', { name: 'Open Temporary files', exact: true }).click();
-    await page.getByRole('button', { name: 'Upload files', exact: true }).click();
-    const upload = page.getByRole('dialog', { name: 'Upload files', exact: true });
-    await upload.getByLabel('Choose upload files', { exact: true }).setInputFiles({ name: 'Local notes.md', mimeType: 'text/markdown', buffer: Buffer.from('# Local notes') });
-    await upload.getByRole('button', { name: 'Add files', exact: true }).click();
-    await upload.getByRole('button', { name: 'Done', exact: true }).click();
-    await page.getByRole('button', { name: 'View details for Local notes.md', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Local notes.md', exact: true }).getByRole('button', { name: 'Expand preview', exact: true }).click();
-    await page.getByRole('button', { name: 'Remove document Local notes.md', exact: true }).click();
-    const confirm = page.getByRole('dialog', { name: 'Remove document?', exact: true });
-    await expect(confirm.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
-    await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Local notes.md', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Remove document Local notes.md', exact: true }).click();
-    await confirm.getByRole('button', { name: 'Remove document', exact: true }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'No documents yet', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Temporary files', exact: true })).toBeFocused();
-    await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
-    await expect(page.getByRole('article', { name: 'Temporary files', exact: true })).toContainText('0 documents');
-    expect(state.crashes).toEqual([]);
-  });
-}
-
-async function fixture(page, { accounts = [personal, enterprise], systemRole = 'USER', initialRoute = '/v2/personal-login', from, signedIn = false, preference, theme, realDashboard = false, withBooks = false, realAdminUsers = false, users = [], usersStatus = 200, usersBody, failMe = false, meGate, onboardingRequests = [], receivedInvitations = [], receivedStatus = 200, notificationPreview } = {}) {
+async function fixture(page, { accounts = [personal, enterprise], systemRole = 'USER', initialRoute = '/v2/personal-login', from, signedIn = false, preference, theme, realDashboard = false, withBooks = false, realAdminUsers = false, users = [], usersStatus = 200, usersBody, failMe = false, meGate, onboardingRequests = [], receivedInvitations = [], receivedStatus = 200, notificationPreview, knowledgeFilePageSize } = {}) {
   const state = { receivedInvitations, receivedStatus, onboardingRequests, accounts, systemRole, failMe, meGate, membersByAccount: {}, invitationsByAccount: {}, invitationRequests: [], calls: [], crashes: [], users, usersStatus, usersBody, userAuthorization: [], apiKeyRequests: [] };
+  state.collectionDeletionJobs = new Map();
+  state.collectionDeletionRequests = [];
   page.on('pageerror', (error) => state.crashes.push(error.message));
   await page.addInitScript(({ initialRoute, from, signedIn, preference, theme, withBooks }) => {
     window.workspaceFixture = { initialRoute, from, signedIn, withBooks };
@@ -972,6 +1316,34 @@ async function fixture(page, { accounts = [personal, enterprise], systemRole = '
     const path = new URL(route.request().url()).pathname;
     state.calls.push(path);
     const reply = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    const collectionDeletionPath = path.match(/^\/api\/v1\/accounts\/([^/]+)\/knowledge-groups\/([^/]+)(\/deletion)?$/);
+    if (collectionDeletionPath && (collectionDeletionPath[3] || route.request().method() === 'DELETE')) {
+      const [, accountId, groupId, statusPath] = collectionDeletionPath;
+      const key = `${accountId}:${groupId}`;
+      const existing = state.collectionDeletionJobs.get(key);
+      const files = state.knowledgeFiles.files(accountId);
+      if (statusPath) {
+        if (!existing) return reply({ message: 'No knowledge group deletion was found for this group' }, 404);
+        if (existing.status === 'COMPLETED') {
+          state.knowledgeGroups[accountId] = state.knowledgeGroups[accountId].filter(({ id }) => id !== groupId);
+          for (let index = files.length - 1; index >= 0; index--) {
+            if (files[index].record.groupId === groupId) files.splice(index, 1);
+          }
+        }
+        return reply(existing);
+      }
+      state.collectionDeletionRequests.push({ accountId, groupId, authorization: route.request().headers().authorization });
+      if (!['OWNER', 'ADMIN'].includes(state.accounts.find(({ id }) => id === accountId)?.role)) {
+        return reply({ message: 'Collection deletion is forbidden.' }, 403);
+      }
+      if (existing && existing.status !== 'FAILED') return reply(existing, 202);
+      const job = {
+        jobId: existing?.jobId || `deletion-${groupId}`, groupId, status: 'QUEUED',
+        totalItems: files.filter(({ record }) => record.groupId === groupId).length, deletedItems: 0, progress: 0,
+      };
+      state.collectionDeletionJobs.set(key, job);
+      return reply(job, 202);
+    }
     if (/\/accounts\/[^/]+\/knowledge-groups(?:\/[^/]+)?$/.test(path)) {
       const request = route.request();
       const method = request.method();
@@ -984,7 +1356,7 @@ async function fixture(page, { accounts = [personal, enterprise], systemRole = '
       }
       const account = path.split('/')[4];
       state.knowledgeGroups ||= {};
-      state.knowledgeGroups[account] ||= knowledgeBaseMockCollections.map((item) => ({ ...item, accountId: account }));
+      state.knowledgeGroups[account] ||= knowledgeCollections.map((item) => ({ ...item, accountId: account }));
       if (method === 'PATCH') {
         await state.updateGroupGate;
         if (state.updateGroupStatus) return reply({ message: 'Unable to update collection' }, state.updateGroupStatus);
@@ -1049,6 +1421,9 @@ async function fixture(page, { accounts = [personal, enterprise], systemRole = '
     if (path.includes('enterpriseOnboardingRequest')) return reply({ items: state.onboardingRequests, page: { number: 0, size: 20, totalItems: 0, totalPages: 0 } });
     return reply({ message: `Unhandled endpoint: ${path}` }, 500);
   });
+  state.knowledgeFiles = knowledgeFilesFixture();
+  state.knowledgeFiles.pageSize = knowledgeFilePageSize;
+  await page.route(/\/api\/v1\/accounts\/[^/]+\/(?:upload|files(?:\/[^/?]+(?:\/content|\/vectorize(?:\/retry)?)?)?)(?:\?.*)?$/, (route) => state.knowledgeFiles.route(route));
   if (notificationPreview) await page.route('**/src/services/collabApi.js*', (route) => route.fulfill({
     contentType: 'text/javascript',
     body: `export const collabApi = {listNotifications: async () => (${JSON.stringify(notificationPreview)})}; export const getCallableErrorMessage = () => 'Notification error';`,

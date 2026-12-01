@@ -262,6 +262,7 @@ class ApiService {
 
     async uploadWithProgress(endpoint, formData, { onProgress, signal, headers: customHeaders = {} } = {}) {
         const token = await this.getAuthToken();
+        signal?.throwIfAborted();
         if (!token) throw new Error('Sign in again before uploading a file.');
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
@@ -288,8 +289,9 @@ class ApiService {
             xhr.addEventListener('error', () => reject(new Error('Network error while uploading.')));
             xhr.addEventListener('abort', () => reject(new DOMException('Upload cancelled.', 'AbortError')));
             if (signal) {
-                if (signal.aborted) { xhr.abort(); return; }
-                signal.addEventListener('abort', () => xhr.abort(), { once: true });
+                const abort = () => xhr.abort();
+                signal.addEventListener('abort', abort, { once: true });
+                xhr.addEventListener('loadend', () => signal.removeEventListener('abort', abort), { once: true });
             }
             xhr.send(formData);
         });
