@@ -1,11 +1,13 @@
 import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Send, Sparkles, BookText, X, History, Plus, Loader2 } from 'lucide-react';
+import { Send, Sparkles, BookText, X, History, Plus, Loader2, Globe2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { streamAirabookAI } from '@/lib/aiStream';
+import { streamWebResearch, WEB_RESEARCH_ENABLED } from '@/lib/webResearch';
 import MessageContent from '@/components/chat/MessageContent';
+import ResearchResult from '@/components/chat/ResearchResult';
 import {
   extractConversationId,
   extractUiCards,
@@ -90,6 +92,7 @@ const Dashboard = () => {
   const location = useLocation();
   const { appUser } = useAuth();
   const [prompt, setPrompt] = useState('');
+  const [researchMode, setResearchMode] = useState(false);
   const [draftFiles, setDraftFiles] = useState([]);
   const [fileUploadKey, setFileUploadKey] = useState(0);
   const [messages, setMessages] = useState([]);
@@ -111,10 +114,12 @@ const Dashboard = () => {
   const { checked: webGLChecked, supported: webGLSupported } = useWebGLSupport();
   const messagesEndRef = React.useRef(null);
   const hasSubmittedInitialPrompt = React.useRef(false);
+  const submissionPending = useRef(false);
   const messagesRef = useRef(messages);
   const conversationIdRef = useRef(conversationId);
   const uploadAccountId = workspace?.account?.id || workspace?.personalAccount?.id || '';
   const historyPanelRef = useRef(null);
+  const composerDisabled = isSubmitting || Boolean(historySelectionLoadingId);
 
   const attachCardsToAssistant = (assistantId, eventName, payload) => {
     const cards = extractUiCards(eventName, payload);
@@ -192,18 +197,23 @@ const Dashboard = () => {
   };
 
   const handleNewConversation = () => {
-    setHistorySelectionLoadingId('');
+    if (submissionPending.current || historySelectionLoadingId) return;
     setConversationId('');
     setActiveConversationMeta(null);
     setMessages([]);
     setPrompt('');
+    setResearchMode(false);
     setIsChatStarted(false);
     setIsHistoryOpen(false);
   };
 
   const handleSelectConversation = async (entry) => {
     const selectedId = String(entry?.conversationId || entry?.id || '').trim();
-    if (!selectedId) return;
+    if (!selectedId || submissionPending.current || historySelectionLoadingId) return;
+    if (selectedId === conversationId && isChatStarted) {
+      setIsHistoryOpen(false);
+      return;
+    }
     const fallbackMessages = normalizeHistoryConversationMessages(entry);
     setHistorySelectionLoadingId(selectedId);
     setHistoryError('');
@@ -212,6 +222,7 @@ const Dashboard = () => {
     setMessages([]);
     setIsChatStarted(false);
     setPrompt('');
+    setResearchMode(false);
     setIsHistoryOpen(false);
 
     try {
@@ -332,7 +343,8 @@ const Dashboard = () => {
 
     // For surprise mode, allow empty prompt
     if (!isSurprise && !promptText.trim()) return;
-    if (isSubmitting) return;
+    if (submissionPending.current || historySelectionLoadingId) return;
+    submissionPending.current = true;
 
     // Display user-friendly message in chat for surprise mode
     const displayContent = isSurprise ? "Surprise me with a creative book idea!" : promptText;
@@ -352,6 +364,7 @@ const Dashboard = () => {
     };
     setMessages(prev => [...prev, userMessage, assistantMessage]);
     setPrompt('');
+    setResearchMode(false);
     setDraftFiles([]);
     setFileUploadKey((current) => current + 1);
     setIsChatStarted(true);
@@ -435,11 +448,48 @@ const Dashboard = () => {
           : msg
       )));
     } finally {
+      submissionPending.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const submitResearch = async () => {
+    const query = prompt.trim();
+    if (!query || submissionPending.current || historySelectionLoadingId) return;
+
+    submissionPending.current = true;
+    const assistantId = globalThis.crypto?.randomUUID?.() || `research-${Date.now()}`;
+    setMessages((previous) => [
+      ...previous,
+      { role: 'user', content: query, isResearch: true },
+      { id: assistantId, role: 'model', content: '', isStreaming: true, isResearch: true },
+    ]);
+    setIsChatStarted(true);
+    setIsSubmitting(true);
+
+    try {
+      const { content, research, conversationId: resolvedConversationId } = await streamWebResearch(
+        query, conversationIdRef.current,
+      );
+      setMessages((previous) => previous.map((message) => (
+        message.id === assistantId ? { ...message, content, research, isStreaming: false } : message
+      )));
+      if (research) {
+        if (resolvedConversationId) {
+          setConversationId(resolvedConversationId);
+          setActiveConversationMeta((current) => current || { conversationId: resolvedConversationId, title: query });
+        }
+        setResearchMode(false);
+        setPrompt('');
+      }
+    } finally {
+      submissionPending.current = false;
       setIsSubmitting(false);
     }
   };
 
   const handleAction = async (messageId, action = {}) => {
+    if (submissionPending.current || historySelectionLoadingId) return;
     const actionId = typeof action === 'string' ? action : action.id;
     if (actionId === 'deny_generate_chapter') {
       setMessages(prev => prev.map(msg => (
@@ -450,6 +500,8 @@ const Dashboard = () => {
 
     if (actionId !== 'generate_chapter' && actionId !== 'create_book') return;
 
+    submissionPending.current = true;
+    setIsSubmitting(true);
     const userMessage = { role: 'user', content: actionId === 'create_book' ? 'Create this book.' : 'Generate this chapter.' };
     const assistantId = typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
@@ -536,6 +588,9 @@ const Dashboard = () => {
           ? { ...msg, content: "I'm sorry, I couldn't generate the chapter. Please try again.", isStreaming: false }
           : msg
       )));
+    } finally {
+      submissionPending.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -692,17 +747,19 @@ const Dashboard = () => {
     }
   }, [location.state]);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    submitPrompt(prompt);
+    if (researchMode) submitResearch();
+    else submitPrompt(prompt);
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       handleSubmit(e);
     }
   };
+
+  const canSend = Boolean(prompt.trim()) && !composerDisabled;
 
   return (
     <div className={`relative flex flex-col h-[calc(100vh-4rem)] overflow-hidden ${dashboardMode === 'talk' ? 'dashboard-talk-page' : 'bg-white'}`}>
@@ -740,6 +797,7 @@ const Dashboard = () => {
                 variant="appOutline"
                 className="h-7 px-2 text-[11px]"
                 onClick={handleNewConversation}
+                disabled={composerDisabled}
               >
                 <Plus className="h-3.5 w-3.5 mr-1" />
                 New
@@ -777,7 +835,7 @@ const Dashboard = () => {
                       key={entry.id}
                       type="button"
                       className={`dashboard-history-item ${isActive ? 'dashboard-history-item-active' : ''}`}
-                      disabled={isSelecting}
+                      disabled={composerDisabled}
                       onClick={() => handleSelectConversation(entry)}
                     >
                       <div className="dashboard-history-item-title">{entry.title || 'Untitled conversation'}</div>
@@ -824,22 +882,34 @@ const Dashboard = () => {
         <>
           {/* Chat History Area */}
           <div className={`flex-1 overflow-y-auto p-4 sm:p-8 transition-opacity duration-500 ${isChatStarted ? 'opacity-100' : 'opacity-0'}`}>
-            <div className="max-w-3xl mx-auto space-y-6 pb-48">
+            <div className="max-w-3xl mx-auto space-y-6">
               {messages.map((msg, idx) => (
                 <div key={msg.id || idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   <div
                     className={`
-                      max-w-[80%] rounded-2xl px-6 py-4 text-lg leading-relaxed
+                      min-w-0 max-w-[90%] break-words rounded-2xl px-4 py-4 text-lg leading-relaxed sm:max-w-[80%] sm:px-6
                       ${msg.role === 'user'
                         ? 'bg-app-gray-100 text-app-gray-900 rounded-br-sm'
                         : 'bg-white text-app-gray-900 border border-app-gray-100 shadow-sm rounded-bl-sm'}
                     `}
                   >
-                    <MessageContent
-                      content={msg.content}
-                      streamingContent={msg.streamingContent}
-                      isStreaming={msg.isStreaming}
-                    />
+                    {msg.isResearch && msg.role === 'user' && (
+                      <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-app-gray-500">
+                        <Globe2 aria-hidden="true" className="h-3.5 w-3.5" />
+                        Online research
+                      </div>
+                    )}
+                    {msg.isResearch && msg.role === 'model' ? (
+                      msg.research ? <ResearchResult result={msg.research} /> : (
+                        <p role="status">{msg.isStreaming ? 'Searching the web…' : msg.content}</p>
+                      )
+                    ) : (
+                      <MessageContent
+                        content={msg.content}
+                        streamingContent={msg.streamingContent}
+                        isStreaming={msg.isStreaming}
+                      />
+                    )}
                     {msg.attachments?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{msg.attachments.map((file) => <span key={file.id} className="rounded-lg border border-app-gray-200 bg-white/70 px-2.5 py-1.5 text-xs">📄 {file.name || file.fileName}</span>)}</div>}
                     {msg.attachments?.length > 0 && <p className="mt-2 text-xs text-app-gray-500">Saved for future processing. Aira has not read these files.</p>}
                     {msg.sources && msg.sources.length > 0 && (
@@ -867,6 +937,7 @@ const Dashboard = () => {
                               size="sm"
                               variant={action.id === 'generate_chapter' || action.id === 'create_book' ? 'appPrimary' : 'appOutline'}
                               onClick={() => handleAction(msg.id, action)}
+                              disabled={composerDisabled}
                               className="h-8 px-3 text-xs"
                             >
                               {action.label}
@@ -890,13 +961,13 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Input Area - Centered initially, then fixed at bottom */}
+          {/* Center the composer initially, then place it below the scrollable conversation. */}
           <div
             className={`
-              absolute w-full transition-all duration-700 ease-in-out
+              w-full transition-all duration-700 ease-in-out
               ${isChatStarted
-                ? 'bottom-0 top-auto translate-y-0'
-                : 'top-1/2 -translate-y-1/2'}
+                ? 'relative shrink-0 pb-4 sm:pb-8'
+                : 'absolute top-1/2 -translate-y-1/2'}
             `}
           >
             <div className="max-w-5xl mx-auto px-4 sm:px-8 w-full">
@@ -944,6 +1015,7 @@ const Dashboard = () => {
                             onClick={handleNewConversation}
                             className="ml-1 hover:bg-app-violet/20 rounded-full p-0.5 transition-colors"
                             title="Start new conversation"
+                            disabled={composerDisabled}
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -955,31 +1027,32 @@ const Dashboard = () => {
                       value={prompt}
                       onChange={(e) => setPrompt(e.target.value)}
                       onKeyDown={handleKeyDown}
+                      aria-label="Message Aira"
                       placeholder={isChatStarted ? "Reply to Airabook..." : "e.g. A children's book about a brave little toaster who travels to Mars..."}
                       className={`
                         flex-1 w-full p-6 text-lg text-app-gray-900 placeholder:text-app-gray-400 resize-none focus:outline-none bg-transparent
                         ${isChatStarted ? 'min-h-[50px] max-h-[120px]' : 'min-h-[140px]'}
                       `}
-                      disabled={isSubmitting}
+                      disabled={composerDisabled}
                       autoFocus
                     />
 
-                    <div className="flex items-center justify-between px-4 py-3 bg-app-gray-50/50 border-t border-app-gray-100">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2 px-3 py-3 bg-app-gray-50/50 border-t border-app-gray-100 sm:px-4">
+                      <div className="flex flex-wrap items-center gap-1 sm:gap-2">
                         <FileUploadControl
                           key={fileUploadKey}
                           accountId={uploadAccountId}
                           scope="conversation"
                           onChange={setDraftFiles}
                           compact
-                          disabled={isSubmitting}
+                          disabled={composerDisabled}
                         />
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
                           onClick={() => submitPrompt("", { isSurprise: true })}
-                          disabled={isSubmitting}
+                          disabled={composerDisabled}
                           className="text-app-gray-500 hover:text-app-iris hover:bg-app-iris/10 rounded-full px-3"
                         >
                           <Sparkles className="h-4 w-4 mr-2" />
@@ -993,7 +1066,7 @@ const Dashboard = () => {
                               type="button"
                               variant="ghost"
                               size="sm"
-                              disabled={isSubmitting || books.length === 0}
+                              disabled={composerDisabled || books.length === 0}
                               className="text-app-gray-500 hover:text-app-iris hover:bg-app-iris/10 rounded-full px-3"
                             >
                               <BookText className="h-4 w-4 mr-2" />
@@ -1019,15 +1092,30 @@ const Dashboard = () => {
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
+                        {WEB_RESEARCH_ENABLED && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-pressed={researchMode}
+                            title="Use Send to search Google with your message"
+                            disabled={composerDisabled}
+                            onClick={() => setResearchMode((active) => !active)}
+                            className="gap-2 rounded-full px-3 aria-pressed:text-app-iris aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-app-iris"
+                          >
+                            <Globe2 aria-hidden="true" className="h-4 w-4" />
+                            Research online
+                          </Button>
+                        )}
                       </div>
 
                       <Button
                         type="submit"
                         variant="appPrimary"
-                        disabled={!prompt.trim() || isSubmitting}
+                        disabled={!canSend}
                         className={`
-                          h-11 rounded-pill px-5 transition-all duration-200
-                          ${prompt.trim()
+                          h-11 shrink-0 rounded-pill px-4 transition-all duration-200 sm:px-5
+                          ${canSend
                             ? ''
                             : 'bg-app-gray-200 text-app-gray-400 border-transparent shadow-none cursor-not-allowed'}
                         `}
@@ -1049,7 +1137,7 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              {/* Suggestions - Only visible when NOT chat started */}
+              {/* Book ideas for the empty chat composer. */}
               <div className={`mt-8 grid grid-cols-1 sm:grid-cols-3 gap-3 w-full text-sm transition-opacity duration-300 ${isChatStarted ? 'opacity-0 hidden' : 'opacity-100'}`}>
                 {[
                   "A mystery novel set in 1920s Paris",
@@ -1066,9 +1154,6 @@ const Dashboard = () => {
                 ))}
               </div>
             </div>
-
-            {/* Spacer for bottom area when chat is started */}
-            {isChatStarted && <div className="h-8 bg-white" />}
           </div>
         </>
       )}

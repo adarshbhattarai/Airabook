@@ -3,25 +3,24 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import {
   BookOpen,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   HelpCircle,
+  Music2,
   Clapperboard,
   Film,
   Layers3,
-  Library,
   Loader2,
   MessageSquare,
   PencilLine,
   PlayCircle,
   PlusCircle,
-  Sparkles,
   Wand2,
   X,
 } from 'lucide-react';
 import AppLoader from '@/components/app/AppLoader';
-import StatCard from '@/components/app/StatCard';
+import MovieLibraryCard from '@/components/movies/MovieLibraryCard';
+import MoviePreview from '@/components/movies/MoviePreview';
 import PageEditor from '@/components/PageEditor';
 import { Button } from '@/components/ui/button';
 import {
@@ -110,28 +109,19 @@ const buildPagePath = ({ bookId, chapterId, pageId }) => {
   return `/book/${bookId}${queryString ? `?${queryString}` : ''}`;
 };
 
-const summarizeJobs = (jobs = []) => {
-  const latestJob = jobs[0] || null;
-  return {
-    clipCount: jobs.length,
-    completedCount: jobs.filter((job) => job.status === 'COMPLETED').length,
-    activeCount: jobs.filter((job) => ['DRAFTING', 'READY_REVIEW', 'READY_RENDER', 'RENDERING'].includes(job.status)).length,
-    renderingCount: jobs.filter((job) => job.status === 'RENDERING').length,
-    latestJob,
-  };
-};
-
-const formatDate = (value) => {
-  if (!value) return 'No updates yet';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Updated recently';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const latestJobsByPage = (jobs) => {
+  const byPage = new Map();
+  for (const job of jobs) {
+    if (job?.pageId && !byPage.has(job.pageId)) byPage.set(job.pageId, job);
+  }
+  return byPage;
 };
 
 const Movies = () => {
   const { appUser, appLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const playMovieId = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const books = useMemo(() => normalizeBooks(appUser), [appUser]);
   const requestedBookId = searchParams.get('bookId') || '';
@@ -149,31 +139,22 @@ const Movies = () => {
   const [loadingJobs, setLoadingJobs] = useState(false);
   const [loadingStructure, setLoadingStructure] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState('');
   const [structureError, setStructureError] = useState('');
-  const [movieSummaries, setMovieSummaries] = useState({});
-  const [loadingSummaries, setLoadingSummaries] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createBookId, setCreateBookId] = useState('');
   const [moviePrompt, setMoviePrompt] = useState('');
   const [revisionInstruction, setRevisionInstruction] = useState('');
   const [promptHistory, setPromptHistory] = useState([]);
   const [promptHelpOpen, setPromptHelpOpen] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(Boolean(requestedPageId || requestedJobId || searchParams.get('mode') === 'edit'));
   const [activeInspectorTab, setActiveInspectorTab] = useState('prompt');
   const [activeEditorTab, setActiveEditorTab] = useState('movie');
   const streamAbortRef = useRef(null);
   const pageStripRef = useRef(null);
 
   const selectedBook = books.find((book) => book.bookId === selectedBookId) || null;
-  const jobByPageId = useMemo(() => {
-    const map = new Map();
-    jobs.forEach((job) => {
-      if (job?.pageId && !map.has(job.pageId)) map.set(job.pageId, job);
-    });
-    return map;
-  }, [jobs]);
+  const jobByPageId = useMemo(() => latestJobsByPage(jobs), [jobs]);
 
   const pages = useMemo(
     () => bookStructure.flatMap((chapter) => chapter.pages.map((page) => ({ ...page, chapter }))),
@@ -186,16 +167,9 @@ const Movies = () => {
   const movieWorkspaceTitle = stripHtml(selectedPage?.title)
     || stripHtml(selectedBook?.title)
     || 'Movie workspace';
-  const aggregateSummary = useMemo(() => {
-    const summaries = Object.values(movieSummaries);
-    return summaries.reduce((acc, summary) => ({
-      clipCount: acc.clipCount + (summary.clipCount || 0),
-      activeCount: acc.activeCount + (summary.activeCount || 0),
-      renderingCount: acc.renderingCount + (summary.renderingCount || 0),
-    }), { clipCount: 0, activeCount: 0, renderingCount: 0 });
-  }, [movieSummaries]);
   useEffect(() => {
     if (!requestedBookId) {
+      playMovieId.current = null;
       setSelectedBookId('');
       setSelectedChapterId('');
       setSelectedPageId('');
@@ -217,15 +191,13 @@ const Movies = () => {
   const handleJobUpdate = useCallback((job) => {
     if (!job?.jobId) return;
     setJobs((prev) => mergeJob(prev, job));
-    if (job.jobId === selectedJobId) setSelectedJob(job);
-  }, [selectedJobId]);
+  }, []);
 
   const startStream = useCallback(async (bookId, jobId) => {
     if (!bookId || !jobId) return;
     streamAbortRef.current?.abort();
     const controller = new AbortController();
     streamAbortRef.current = controller;
-    setStreaming(true);
 
     try {
       await streamPageClip({
@@ -233,7 +205,7 @@ const Movies = () => {
         jobId,
         signal: controller.signal,
         onEvent: (_type, payload) => {
-          if (payload?.job) handleJobUpdate(payload.job);
+          if (!controller.signal.aborted && payload?.job) handleJobUpdate(payload.job);
         },
       });
     } catch (streamError) {
@@ -245,73 +217,35 @@ const Movies = () => {
         });
       }
     } finally {
-      if (streamAbortRef.current === controller) streamAbortRef.current = null;
-      setStreaming(false);
+      if (streamAbortRef.current === controller) {
+        streamAbortRef.current = null;
+      }
     }
   }, [handleJobUpdate, toast]);
 
-  const loadJobs = useCallback(async (bookId) => {
-    if (!bookId) {
-      setJobs([]);
-      setSelectedJob(null);
-      return;
-    }
-
-    setLoadingJobs(true);
+  useEffect(() => {
+    let active = true;
+    setJobs([]);
     setError('');
-    try {
-      const nextJobs = await listPageClipsForBook(bookId);
-      setJobs(nextJobs);
+    if (!selectedBookId) return;
+    setLoadingJobs(true);
+    listPageClipsForBook(selectedBookId).then(nextJobs => {
+      if (active) setJobs(nextJobs);
+    }).catch(loadError => {
+      if (active) setError(normalizeVideoErrorMessage(loadError.message, 'Could not load movie clips.'));
+    }).finally(() => {
+      if (active) setLoadingJobs(false);
+    });
+    return () => { active = false; };
+  }, [selectedBookId]);
 
-      const preferredJob = nextJobs.find((job) => job.jobId === requestedJobId)
-        || nextJobs.find((job) => requestedPageId && job.pageId === requestedPageId)
-        || nextJobs[0]
-        || null;
-
-      setSelectedJobId(preferredJob?.jobId || '');
-      setSelectedJob(preferredJob);
-      if (preferredJob) {
-        setSelectedChapterId(preferredJob.chapterId || requestedChapterId || '');
-        setSelectedPageId(preferredJob.pageId || requestedPageId || '');
-      }
-    } catch (loadError) {
-      setJobs([]);
-      setSelectedJob(null);
-      setError(normalizeVideoErrorMessage(loadError.message, 'Could not load page clip jobs for this book.'));
-    } finally {
-      setLoadingJobs(false);
-    }
-  }, [requestedChapterId, requestedJobId, requestedPageId]);
-
-  const loadMovieSummaries = useCallback(async () => {
-    if (!books.length) {
-      setMovieSummaries({});
-      return;
-    }
-
-    setLoadingSummaries(true);
-    try {
-      const entries = await Promise.all(books.map(async (book) => {
-        try {
-          const bookJobs = await listPageClipsForBook(book.bookId);
-          return [book.bookId, summarizeJobs(bookJobs)];
-        } catch (summaryError) {
-          console.warn('Could not load movie summary:', book.bookId, summaryError);
-          return [book.bookId, summarizeJobs([])];
-        }
-      }));
-      setMovieSummaries(Object.fromEntries(entries));
-    } finally {
-      setLoadingSummaries(false);
-    }
-  }, [books]);
-
-  const loadBookStructure = useCallback(async (bookId) => {
+  const loadBookStructure = useCallback(async (bookId, signal) => {
     if (!bookId) {
       setBookStructure([]);
       return;
     }
 
+    setBookStructure([]);
     setLoadingStructure(true);
     setStructureError('');
     try {
@@ -346,12 +280,13 @@ const Movies = () => {
         };
       }));
 
-      setBookStructure(chapters);
+      if (!signal.aborted) setBookStructure(chapters);
     } catch (loadError) {
+      if (signal.aborted) return;
       setBookStructure([]);
       setStructureError(loadError.message || 'Could not load pages for this book.');
     } finally {
-      setLoadingStructure(false);
+      if (!signal.aborted) setLoadingStructure(false);
     }
   }, []);
 
@@ -361,33 +296,34 @@ const Movies = () => {
       setBookStructure([]);
       return;
     }
-    loadJobs(selectedBookId);
-    loadBookStructure(selectedBookId);
-  }, [selectedBookId, loadBookStructure, loadJobs]);
+    const controller = new AbortController();
+    loadBookStructure(selectedBookId, controller.signal);
+    return () => controller.abort();
+  }, [selectedBookId, loadBookStructure]);
 
-  useEffect(() => {
-    loadMovieSummaries();
-  }, [loadMovieSummaries]);
 
   useEffect(() => {
     if (!bookStructure.length) return;
     const hasSelectedPage = selectedPageId
       && bookStructure.some((chapter) => chapter.pages.some((page) => page.id === selectedPageId));
     if (hasSelectedPage) return;
-    if (bookStructure[0]?.pages[0]) {
-      setSelectedChapterId(bookStructure[0].id);
-      setSelectedPageId(bookStructure[0].pages[0].id);
+    const firstChapter = bookStructure.find(chapter => chapter.pages.length);
+    if (firstChapter) {
+      setSelectedChapterId(firstChapter.id);
+      setSelectedPageId(firstChapter.pages[0].id);
     }
   }, [bookStructure, selectedPageId]);
 
   useEffect(() => {
-    if (!selectedJobId) {
-      setSelectedJob(null);
-      return;
+    const matchingJob = jobs.find(job => job.jobId === selectedJobId)
+      || jobByPageId.get(selectedPageId) || null;
+    if (requestedJobId && !requestedPageId && matchingJob) {
+      setSelectedPageId(matchingJob.pageId);
+      setSelectedChapterId(matchingJob.chapterId);
     }
-    const matchingJob = jobs.find((job) => job.jobId === selectedJobId) || null;
+    if (matchingJob && !selectedJobId) setSelectedJobId(matchingJob.jobId);
     setSelectedJob(matchingJob);
-  }, [jobs, selectedJobId]);
+  }, [jobs, selectedJobId, jobByPageId, selectedPageId, requestedJobId, requestedPageId]);
 
   useEffect(() => {
     if (selectedJob?.previewUrl) {
@@ -395,15 +331,19 @@ const Movies = () => {
     }
   }, [selectedJob?.jobId, selectedJob?.previewUrl]);
 
+  const renderingJobId = jobs.find(job => job.status === 'RENDERING' && job.jobId === selectedJobId)?.jobId
+    || jobs.find(job => job.status === 'RENDERING')?.jobId;
+
   useEffect(() => {
-    if (selectedJob?.status === 'RENDERING' && selectedBookId && selectedJobId) {
-      startStream(selectedBookId, selectedJobId);
+    if (renderingJobId && selectedBookId) {
+      startStream(selectedBookId, renderingJobId);
       return;
     }
     streamAbortRef.current?.abort();
-  }, [selectedBookId, selectedJob?.status, selectedJobId, startStream]);
+  }, [selectedBookId, renderingJobId, startStream]);
 
   const handleSelectPage = (chapterId, pageId) => {
+    window.scrollTo({ top: 0 });
     const pageJob = jobByPageId.get(pageId) || null;
     setSelectedChapterId(chapterId);
     setSelectedPageId(pageId);
@@ -412,7 +352,7 @@ const Movies = () => {
     setRevisionInstruction('');
     setPromptHistory([]);
     setActiveEditorTab('movie');
-    setInspectorOpen(!pageJob?.previewUrl);
+    setInspectorOpen(true);
     setActiveInspectorTab('prompt');
     setSearchParams({
       bookId: selectedBookId,
@@ -422,9 +362,15 @@ const Movies = () => {
     }, { replace: true });
   };
 
-  const openMovieWorkspace = (bookId) => {
+  const openMovieWorkspace = (bookId, mode) => {
     if (!bookId) return;
-    setSearchParams({ bookId }, { replace: false });
+    setInspectorOpen(mode === 'edit');
+    setActiveInspectorTab('prompt');
+    setActiveEditorTab('movie');
+    setRevisionInstruction('');
+    setPromptHistory([]);
+    playMovieId.current = mode === 'play' ? bookId : null;
+    setSearchParams({ bookId, ...(mode ? { mode } : {}) });
   };
 
   const handleOpenCreateModal = () => {
@@ -546,7 +492,6 @@ const Movies = () => {
         title: 'Render started',
         description: 'The Manim runner is building the latest page clip now.',
       });
-      startStream(selectedBookId, selectedJobId);
     } catch (renderError) {
       toast({
         title: 'Render failed',
@@ -557,6 +502,9 @@ const Movies = () => {
       setSubmitting(false);
     }
   };
+
+  const editing = Boolean(requestedPageId || requestedJobId || searchParams.get('mode') === 'edit');
+  const renderedCount = pages.filter(page => jobByPageId.get(page.id)?.previewUrl).length;
 
   if (appLoading) return <AppLoader />;
 
@@ -590,9 +538,9 @@ const Movies = () => {
         <div className="mx-auto max-w-7xl space-y-8" data-testid="movies-landing-shell">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="text-[28px] font-semibold leading-tight text-app-gray-900">Movies</h1>
+              <h1 className="text-[28px] font-semibold leading-tight text-app-gray-900">Movie library</h1>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-app-gray-600">
-                Create book movies, review page clips, and continue rendering where you left off.
+                {books.length} {books.length === 1 ? 'movie' : 'movies'}
               </p>
             </div>
             <Button
@@ -606,67 +554,10 @@ const Movies = () => {
             </Button>
           </header>
 
-          <div className="grid gap-4 md:grid-cols-3">
-            <StatCard label="Movie workspaces" value={books.length} helper="One workspace per book" icon={Library} />
-            <StatCard label="Generated clips" value={aggregateSummary.clipCount} helper={loadingSummaries ? 'Loading clip counts' : 'Across all movies'} icon={Film} />
-            <StatCard label="Active renders" value={aggregateSummary.activeCount} helper={aggregateSummary.renderingCount ? `${aggregateSummary.renderingCount} rendering now` : 'No clips rendering'} icon={Sparkles} />
-          </div>
-
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl font-semibold text-app-gray-900">Movie library</h2>
-              <p className="text-xs text-app-gray-600">Showing {books.length} {books.length === 1 ? 'movie' : 'movies'}</p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {books.map((book) => {
-                const summary = movieSummaries[book.bookId] || summarizeJobs([]);
-                const latestJob = summary.latestJob;
-                return (
-                  <button
-                    key={book.bookId}
-                    type="button"
-                    data-testid={`movies-book-card-${book.bookId}`}
-                    onClick={() => openMovieWorkspace(book.bookId)}
-                    className="movies-card movies-selectable-card overflow-hidden rounded-2xl border border-app-gray-100 bg-white text-left shadow-appSoft transition-all hover:border-app-iris/30 hover:shadow-appCard"
-                  >
-                    <div className="relative aspect-[16/9] bg-app-gray-100">
-                      {book.coverImage ? (
-                        <img src={book.coverImage} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-app-iris">
-                          <Clapperboard className="h-12 w-12" />
-                        </div>
-                      )}
-                      <span className="matrix-surface-soft absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-app-iris/20 bg-app-gray-50/90 px-2.5 py-1 text-[11px] font-semibold text-app-iris shadow-sm backdrop-blur-sm">
-                        <CheckCircle2 className="h-3.5 w-3.5 text-app-iris" />
-                        Movie workspace
-                      </span>
-                    </div>
-                    <div className="space-y-3 p-4">
-                      <div>
-                        <h3 className="truncate text-base font-semibold text-app-gray-900">{book.title}</h3>
-                        <p className="mt-1 text-xs text-app-gray-600">
-                          {summary.clipCount} clip{summary.clipCount === 1 ? '' : 's'} · {summary.completedCount} rendered
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        {latestJob ? (
-                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusClasses(latestJob.status)}`}>
-                            {latestJob.status}
-                          </span>
-                        ) : (
-                          <span className="movies-status-pill inline-flex rounded-full border border-app-gray-200 bg-app-gray-50 px-2.5 py-1 text-[11px] font-medium text-app-gray-600">
-                            Ready to create
-                          </span>
-                        )}
-                        <span className="text-xs text-app-gray-600">{formatDate(latestJob?.updatedAt || latestJob?.createdAt)}</span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+          <section aria-label="Movies" className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {books.map(book => (
+              <MovieLibraryCard key={book.bookId} book={book} onOpen={openMovieWorkspace} />
+            ))}
           </section>
         </div>
 
@@ -729,42 +620,24 @@ const Movies = () => {
         <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-preview-panel">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedJob ? (
-                  <span data-testid="movies-job-status" className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusClasses(selectedJob.status)}`}>
-                    {selectedJob.status}
-                  </span>
-                ) : (
-                  <span className="movies-status-pill inline-flex rounded-full border border-app-gray-200 bg-app-gray-50 px-2.5 py-1 text-[11px] font-medium text-app-gray-600">
-                    Page planning
-                  </span>
-                )}
-                {streaming ? (
-                  <span className="movies-status-pill inline-flex items-center gap-2 rounded-full border border-app-iris/20 bg-app-iris/5 px-3 py-1 text-[11px] font-medium text-app-iris">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Live
-                  </span>
-                ) : null}
-                {selectedJob?.renderReady ? (
-                  <span className="movies-status-pill inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-                    Render-ready
-                  </span>
-                ) : null}
-              </div>
-              <h1 className="mt-3 text-2xl font-semibold text-app-gray-900">
-                {movieWorkspaceTitle}
+              <button onClick={handleBackToLibrary} className="inline-flex items-center gap-1 text-xs font-medium text-app-gray-600 hover:text-app-iris"><ChevronLeft size={14} />Movie library</button>
+              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-app-gray-900 sm:text-3xl">
+                {editing ? movieWorkspaceTitle : selectedBook?.title || 'Movie'}
               </h1>
+              <p className="mt-1 text-sm text-app-gray-600">{editing ? `Clip editor · ${selectedBook?.title || 'Book movie'}` : `${renderedCount} of ${pages.length} clips rendered`}</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={handleBackToLibrary}>All movies</Button>
+            <div className="flex flex-wrap gap-2" data-testid="movies-editor-tabs">
+              {editing ? <Button variant="outline" data-testid="movies-tab-movie" onClick={() => setSearchParams({ bookId: selectedBookId })}><Film className="mr-2 h-4 w-4" />Movie preview</Button>
+                : <Button variant="appPrimary" data-testid="movies-tab-prompt" disabled={!pages.length || loadingJobs} onClick={() => handleSelectPage(pages[0].chapterId, pages[0].id)}><PencilLine className="mr-2 h-4 w-4" />Edit clips</Button>}
             </div>
           </div>
 
           {error ? <div className="movies-feedback-error mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
-          {selectedJob?.latestError ? <div className="movies-feedback-error mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{selectedJob.latestError}</div> : null}
-          {latestWarning ? <div className="movies-feedback-warning mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">{latestWarning}</div> : null}
+          {editing && selectedJob?.latestError ? <div className="movies-feedback-error mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{selectedJob.latestError}</div> : null}
+          {editing && latestWarning ? <div className="movies-feedback-warning mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">{latestWarning}</div> : null}
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3" data-testid="movies-editor-tabs">
+          {!editing ? <div className="mt-5"><MoviePreview key={selectedBookId} startPlaying={searchParams.get('mode') === 'play' && playMovieId.current === selectedBookId} pages={pages} jobsByPage={jobByPageId} cover={selectedBook?.coverImage} loading={loadingJobs || loadingStructure} onEdit={handleSelectPage} /></div> : <>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <Button
               variant={inspectorOpen && activeInspectorTab === 'prompt' ? 'appPrimary' : 'outline'}
               onClick={() => {
@@ -774,12 +647,12 @@ const Movies = () => {
               data-testid="movies-tab-prompt"
             >
               <MessageSquare className="mr-2 h-4 w-4" />
-              Prompt box
+              Clip settings
             </Button>
             <div className="flex rounded-2xl border border-app-gray-100 bg-app-gray-50 p-1">
               {[
-                { id: 'movie', label: 'Movie', icon: Film },
-                { id: 'page', label: 'Page', icon: BookOpen },
+                { id: 'movie', label: 'Clip', icon: Film },
+                { id: 'page', label: 'Source page', icon: BookOpen },
               ].map((tab) => {
                 const Icon = tab.icon;
                 const active = activeEditorTab === tab.id;
@@ -787,7 +660,7 @@ const Movies = () => {
                   <button
                     key={tab.id}
                     type="button"
-                    data-testid={`movies-tab-${tab.id}`}
+                    data-testid={`movies-editor-${tab.id}`}
                     onClick={() => setActiveEditorTab(tab.id)}
                     className={[
                       'inline-flex min-w-[112px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all',
@@ -816,7 +689,7 @@ const Movies = () => {
                     </div>
                     <p className="mt-4 text-sm font-medium text-app-gray-900">{selectedJob?.status === 'RENDERING' ? 'Rendering is in progress' : 'No preview yet'}</p>
                     <p className="mt-2 text-xs text-app-gray-600">
-                      {selectedJob ? 'Use Render clip on the right to build the updated video.' : 'Open Prompt box to generate the first clip for this page.'}
+                      {selectedJob ? 'Use Render clip on the right to build the updated video.' : 'Open Clip settings to generate the first draft for this page.'}
                     </p>
                   </div>
                 )
@@ -850,7 +723,7 @@ const Movies = () => {
               <aside className="movies-card-soft overflow-hidden rounded-[24px] border border-app-gray-100 bg-app-gray-50 shadow-appSoft" data-testid="movies-right-inspector">
                 <div className="flex items-center gap-1 border-b border-app-gray-100 p-2">
                   {[
-                    { id: 'prompt', label: 'Prompt box', icon: MessageSquare },
+                    { id: 'prompt', label: 'Edit draft', icon: MessageSquare },
                     { id: 'render', label: 'Render clip', icon: PlayCircle },
                   ].map((tab) => {
                     const Icon = tab.icon;
@@ -917,12 +790,12 @@ const Movies = () => {
                       data-testid="movies-revision-input"
                     />
                     {selectedJob ? (
-                      <Button variant="appPrimary" onClick={handleRevise} disabled={submitting || !revisionInstruction.trim()} data-testid="movies-revision-submit" className="mt-3 w-full">
+                      <Button variant="appPrimary" onClick={handleRevise} disabled={submitting || selectedJob.status === 'RENDERING' || !revisionInstruction.trim()} data-testid="movies-revision-submit" className="mt-3 w-full">
                         {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
                         Update clip draft
                       </Button>
                     ) : (
-                      <Button variant="appPrimary" onClick={handleCreateClip} disabled={submitting || !selectedBookId || !selectedChapterId || !selectedPageId} data-testid="movies-generate-page-clip" className="mt-3 w-full">
+                      <Button variant="appPrimary" onClick={handleCreateClip} disabled={loadingJobs || submitting || !selectedBookId || !selectedChapterId || !selectedPageId} data-testid="movies-generate-page-clip" className="mt-3 w-full">
                         {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Clapperboard className="mr-2 h-4 w-4" />}
                         Generate page clip
                       </Button>
@@ -941,13 +814,13 @@ const Movies = () => {
                     <div className="mt-4 rounded-2xl border border-app-gray-100 bg-white p-3">
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-app-gray-500">Current draft</p>
                       <div className="mt-2 flex items-center justify-between gap-3">
-                        <span className="text-sm font-medium text-app-gray-900">{selectedJob ? 'Ready to render' : 'No clip draft yet'}</span>
+                        <span className="text-sm font-medium text-app-gray-900">{selectedJob ? 'Clip status' : 'No clip draft yet'}</span>
                         {selectedJob ? <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusClasses(selectedJob.status)}`}>{selectedJob.status}</span> : null}
                       </div>
                     </div>
                     <Button variant="appPrimary" onClick={handleRender} disabled={submitting || !selectedJobId || selectedJob?.status === 'RENDERING'} data-testid="movies-render-button" className="mt-4 w-full">
-                      {selectedJob?.status === 'RENDERING' || streaming ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlayCircle className="mr-2 h-4 w-4" />}
-                      {selectedJob?.status === 'RENDERING' ? 'Rendering clip…' : 'Render clip'}
+                      {selectedJob?.status === 'RENDERING' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlayCircle className="mr-2 h-4 w-4" />}
+                      {selectedJob?.status === 'RENDERING' ? 'Rendering clip…' : selectedJob?.previewUrl ? 'Re-render clip' : 'Render clip'}
                     </Button>
                     {selectedJob?.previewUrl ? <p className="mt-3 text-center text-xs text-emerald-700">A rendered preview is available in the movie player.</p> : null}
                   </div>
@@ -955,9 +828,63 @@ const Movies = () => {
               </aside>
             ) : null}
           </div>
+          </>}
         </section>
 
-        <section className="grid gap-4 lg:grid-cols-2">
+        <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-4 shadow-appSoft" data-testid="movies-page-strip" aria-busy={loadingJobs || loadingStructure}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Film className="h-4 w-4 text-app-iris" />
+              <h2 className="text-sm font-semibold text-app-gray-900">Clip sequence</h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" onClick={() => scrollPageStrip(-1)} aria-label="Scroll pages left" data-testid="movies-pages-left">
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button variant="outline" size="icon" onClick={() => scrollPageStrip(1)} aria-label="Scroll pages right" data-testid="movies-pages-right">
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          {structureError ? <div className="movies-feedback-error mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{structureError}</div> : null}
+          <div ref={pageStripRef} className="mt-4 flex gap-3 overflow-x-auto pb-2">
+            {pages.map((page, pageIndex) => {
+              const chapter = page.chapter;
+              const pageJob = jobByPageId.get(page.id);
+              const active = editing && page.id === selectedPageId;
+              return (
+                <button
+                  key={`${chapter.id}-${page.id}`}
+                  type="button"
+                  aria-label={`Edit clip ${pageIndex + 1}, ${page.title}`}
+                  aria-pressed={active}
+                  onClick={() => handleSelectPage(chapter.id, page.id)}
+                  className={[
+                    'movies-selectable-card w-48 shrink-0 overflow-hidden rounded-xl border p-2 text-left transition-all',
+                    active ? 'movies-selectable-card-active border-app-iris bg-app-iris/5' : 'border-app-gray-100 bg-white hover:border-app-iris/20 hover:bg-app-gray-50',
+                  ].join(' ')}
+                >
+                  <div className="relative mb-2 flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-[#242438] to-[#514767] text-violet-200">
+                    {pageJob?.previewUrl ? <PlayCircle size={22} /> : <Clapperboard size={22} />}
+                    <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-white">{String(pageIndex + 1).padStart(2, '0')}</span>
+                  </div>
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-app-gray-600">{chapter.title}</p>
+                  <p className="mt-2 truncate text-sm font-semibold text-app-gray-900">{page.title || `Page ${pageIndex + 1}`}</p>
+                  <p className="mt-1 text-xs text-app-gray-600">{pageJob?.previewUrl ? 'Rendered preview' : pageJob ? 'Clip draft' : 'Awaiting draft'}</p>
+                  {pageJob ? <span className={`mt-3 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusClasses(pageJob.status)}`}>{pageJob.status}</span> : null}
+                </button>
+              );
+            })}
+            {pages.length === 0 && !loadingStructure ? (
+              <div className="movies-empty-panel min-w-full rounded-2xl border border-dashed border-app-gray-200 bg-app-gray-50 px-4 py-8 text-center text-sm text-app-gray-600">
+                No saved pages were found for this book.
+              </div>
+            ) : null}
+          </div>
+          <div className="mt-3 flex items-center gap-3 rounded-lg border border-dashed border-app-gray-200 px-3 py-2 text-xs text-app-gray-600"><Music2 size={16} /><span className="font-medium">Audio track</span><span className="ml-auto">Coming later</span></div>
+        </section>
+
+        {editing && <section className="grid gap-4 lg:grid-cols-2">
           <div className="movies-card-soft rounded-2xl border border-app-gray-100 bg-app-gray-50 p-4">
             <div className="flex items-center gap-2">
               <Layers3 className="h-4 w-4 text-app-iris" />
@@ -989,52 +916,7 @@ const Movies = () => {
               )) : <p className="text-sm text-app-gray-600">Render-safety review notes will appear after code generation.</p>}
             </div>
           </div>
-        </section>
-
-        <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-4 shadow-appSoft" data-testid="movies-page-strip">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-app-iris" />
-              <h2 className="text-sm font-semibold text-app-gray-900">Book pages</h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" onClick={() => scrollPageStrip(-1)} aria-label="Scroll pages left" data-testid="movies-pages-left">
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button variant="outline" size="icon" onClick={() => scrollPageStrip(1)} aria-label="Scroll pages right" data-testid="movies-pages-right">
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-          {structureError ? <div className="movies-feedback-error mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{structureError}</div> : null}
-          <div ref={pageStripRef} className="mt-4 flex gap-3 overflow-x-auto pb-2">
-            {bookStructure.flatMap((chapter) => chapter.pages.map((page, pageIndex) => {
-              const pageJob = jobByPageId.get(page.id);
-              const active = page.id === selectedPageId;
-              return (
-                <button
-                  key={`${chapter.id}-${page.id}`}
-                  type="button"
-                  onClick={() => handleSelectPage(chapter.id, page.id)}
-                  className={[
-                    'movies-selectable-card min-w-[220px] rounded-2xl border px-4 py-3 text-left transition-all',
-                    active ? 'movies-selectable-card-active border-app-iris bg-app-iris/5' : 'border-app-gray-100 bg-white hover:border-app-iris/20 hover:bg-app-gray-50',
-                  ].join(' ')}
-                >
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-app-gray-600">{chapter.title}</p>
-                  <p className="mt-2 truncate text-sm font-semibold text-app-gray-900">{page.title || `Page ${pageIndex + 1}`}</p>
-                  <p className="mt-1 text-xs text-app-gray-600">{pageJob ? 'Clip draft available' : 'No clip yet'}</p>
-                  {pageJob ? <span className={`mt-3 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusClasses(pageJob.status)}`}>{pageJob.status}</span> : null}
-                </button>
-              );
-            }))}
-            {bookStructure.length === 0 && !loadingStructure ? (
-              <div className="movies-empty-panel min-w-full rounded-2xl border border-dashed border-app-gray-200 bg-app-gray-50 px-4 py-8 text-center text-sm text-app-gray-600">
-                No saved pages were found for this book.
-              </div>
-            ) : null}
-          </div>
-        </section>
+        </section>}
       </div>
     </div>
   );

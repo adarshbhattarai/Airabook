@@ -2,12 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import GenerateChapterContent from '@/components/GenerateChapterContent';
-import { Sparkles, Lightbulb, MessageSquare, X, ArrowUp } from 'lucide-react';
+import { Sparkles, Lightbulb, MessageSquare, X, ArrowUp, Globe2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import WritingContextPicker from '@/components/chat/WritingContextPicker';
 import { useWritingAssistantContext } from '@/hooks/useWritingAssistantContext';
 import { streamAirabookAI } from '@/lib/aiStream';
+import { streamWebResearch, WEB_RESEARCH_ENABLED, WEB_RESEARCH_QUERY_LIMIT } from '@/lib/webResearch';
 import MessageContent from '@/components/chat/MessageContent';
+import ResearchResult from '@/components/chat/ResearchResult';
 import {
   extractConversationId,
   extractUiCards,
@@ -35,6 +37,9 @@ const ChatPanel = ({
   const launcherRef = useRef(null);
   const endRef = useRef(null);
   const [input, setInput] = useState('');
+  const [researchMode, setResearchMode] = useState(false);
+  const [researchQuery, setResearchQuery] = useState('');
+  const researchPending = useRef(false);
   const [draftFiles, setDraftFiles] = useState([]);
   const [fileUploadKey, setFileUploadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -157,6 +162,37 @@ const ChatPanel = ({
           : msg
       )));
     } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResearch = async () => {
+    const query = researchQuery.trim();
+    if (!query || isLoading || researchPending.current) return;
+
+    researchPending.current = true;
+    const assistantId = globalThis.crypto?.randomUUID?.() || `research-${Date.now()}`;
+    const updateResult = (fields) => setMessages((previous) => previous.map((message) =>
+      message.id === assistantId ? { ...message, ...fields } : message
+    ));
+    setMessages((previous) => [
+      ...previous,
+      { role: 'user', content: query, contextLabel: 'Online research' },
+      { id: assistantId, role: 'assistant', content: '', isStreaming: true, isResearch: true },
+    ]);
+    setIsLoading(true);
+    try {
+      const { content, research, conversationId: resolvedConversationId } = await streamWebResearch(
+        query, conversationIdRef.current,
+      );
+      updateResult({ content: content || '', research, isStreaming: false });
+      if (research) {
+        if (resolvedConversationId) setConversationId(resolvedConversationId);
+        setResearchMode(false);
+        setResearchQuery('');
+      }
+    } finally {
+      researchPending.current = false;
       setIsLoading(false);
     }
   };
@@ -448,7 +484,11 @@ const ChatPanel = ({
     endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [messages, tab]);
 
-  const choosePrompt = (prompt) => { setInput(prompt); setTab('chat'); };
+  const choosePrompt = (prompt) => {
+    setResearchMode(false);
+    setInput(prompt);
+    setTab('chat');
+  };
   const closeAssistant = () => { setIsMinimized(true); requestAnimationFrame(() => launcherRef.current?.focus()); };
 
   if (isMinimized) {
@@ -509,7 +549,13 @@ const ChatPanel = ({
           <div key={msg.id || i} className={`book-assistant-message book-assistant-message-${msg.role}`}>
             {msg.role === 'user' && msg.contextLabel && <p className="book-assistant-message-context">{msg.contextLabel}</p>}
             <div className={msg.role === 'user' ? 'book-assistant-user-text' : 'book-assistant-answer'}>
-              {msg.role === 'user' ? <p className="whitespace-pre-wrap">{msg.content}</p> : (msg.streamingContent || msg.content) ? <ReactMarkdown>{msg.isStreaming ? (msg.streamingContent || msg.content) : msg.content}</ReactMarkdown> : <MessageContent isStreaming={msg.isStreaming} />}
+              {msg.role === 'user' ? (
+                <p className="whitespace-pre-wrap">{msg.content}</p>
+              ) : msg.isResearch ? (
+                msg.research ? <ResearchResult result={msg.research} /> : <p role="status">{msg.isStreaming ? 'Searching the web…' : msg.content}</p>
+              ) : (msg.streamingContent || msg.content) ? (
+                <ReactMarkdown>{msg.isStreaming ? (msg.streamingContent || msg.content) : msg.content}</ReactMarkdown>
+              ) : <MessageContent isStreaming={msg.isStreaming} />}
               {msg.role === 'user' && msg.attachments?.length > 0 && <><div className="mt-2 flex flex-wrap gap-1.5">{msg.attachments.map((file) => <span key={file.id} className="rounded-md border border-border/40 bg-background/50 px-2 py-1 text-xs">📄 {file.name || file.fileName}</span>)}</div><p className="mt-1 text-[10px] opacity-70">Saved for future processing. Aira has not read these files.</p></>}
               {msg.sources && msg.sources.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20 text-xs opacity-80">
@@ -557,13 +603,63 @@ const ChatPanel = ({
         <div ref={endRef} />
         </>}
       </div>
-      {tab === 'chat' && <form className="book-assistant-composer" onSubmit={(event) => { event.preventDefault(); handleSend(); }}>
-        <div className="book-assistant-input-wrap">
-          <div className="flex items-center gap-2 px-2 pt-1"><FileUploadControl key={fileUploadKey} accountId={uploadAccountId} scope="conversation" onChange={setDraftFiles} compact disabled={isLoading} label="Attach files" />{draftFiles.length > 0 && <span className="text-[10px] text-muted-foreground">Saved for later · not yet readable by Aira</span>}</div>
-          <Textarea ref={inputRef} value={input} onChange={event => setInput(event.target.value)} aria-label="Message writing assistant" placeholder={`Ask about this ${context.scope}…`} className="book-assistant-input" rows={2} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); handleSend(); } }} disabled={isLoading} />
-          <div className="flex items-center justify-between px-3 pb-2"><span className="text-[10px] text-muted-foreground">{isLoading ? 'Thinking…' : 'Shift + Enter for a new line'}</span><Button type="submit" size="icon" variant="appPrimary" className="h-8 w-8 rounded-lg" aria-label="Send message" disabled={isLoading || !input.trim()}><ArrowUp className="h-4 w-4" /></Button></div>
-        </div>
-      </form>}
+      {tab === 'chat' && (
+        <form className="book-assistant-composer" onSubmit={(event) => {
+          event.preventDefault();
+          if (researchMode) handleResearch();
+          else handleSend();
+        }}>
+          <div className="book-assistant-input-wrap">
+            <div className="flex items-center gap-2 px-2 pt-1">
+              <div className={researchMode ? 'hidden' : 'contents'}>
+                <FileUploadControl key={fileUploadKey} accountId={uploadAccountId} scope="conversation"
+                  onChange={setDraftFiles} compact disabled={isLoading || researchMode} label="Attach files" />
+              </div>
+              {WEB_RESEARCH_ENABLED && (
+                <Button type="button" variant={researchMode ? 'appOutline' : 'ghost'} size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs" aria-pressed={researchMode} disabled={isLoading}
+                  onClick={() => { setResearchMode(!researchMode); inputRef.current?.focus(); }}>
+                  <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Research online
+                </Button>
+              )}
+              {!researchMode && draftFiles.length > 0 && (
+                <span className="text-[10px] text-muted-foreground">Saved for later · not yet readable by Aira</span>
+              )}
+            </div>
+            <Textarea ref={inputRef} value={researchMode ? researchQuery : input}
+              onChange={(event) => (researchMode ? setResearchQuery : setInput)(event.target.value)}
+              aria-label={researchMode ? 'Public search query' : 'Message writing assistant'}
+              aria-describedby={researchMode ? 'assistant-research-privacy' : undefined}
+              placeholder={researchMode ? 'What would you like to look up?' : `Ask about this ${context.scope}…`}
+              maxLength={researchMode ? WEB_RESEARCH_QUERY_LIMIT : undefined}
+              className="book-assistant-input" rows={2}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              disabled={isLoading}
+            />
+            <div className="flex items-center justify-between gap-2 px-3 pb-2">
+              {researchMode ? (
+                <span id="assistant-research-privacy" className="text-[10px] text-muted-foreground">
+                  Only this query is sent to Google.
+                </span>
+              ) : (
+                <span className="text-[10px] text-muted-foreground">{isLoading ? 'Thinking…' : 'Shift + Enter for a new line'}</span>
+              )}
+              <Button type="submit" size={researchMode ? 'sm' : 'icon'} variant="appPrimary"
+                className={researchMode ? 'h-8 shrink-0 rounded-lg' : 'h-8 w-8 rounded-lg'}
+                aria-label={researchMode ? 'Search web' : 'Send message'}
+                disabled={isLoading || !(researchMode ? researchQuery : input).trim()}>
+                {researchMode ? 'Search web' : <ArrowUp className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+        </form>
+      )}
     </aside>
   );
 };

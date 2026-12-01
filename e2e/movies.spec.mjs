@@ -44,7 +44,13 @@ test.describe('Movies workspace smoke', () => {
     await expect(page.getByRole('button', { name: /open movie workspace/i })).toBeVisible();
   });
 
-  test('opens a movie card into the tabbed editor workspace', async ({ page }) => {
+  test('opens playback and editing from a library that defers clip lookup', async ({ page }) => {
+    const clipLookupRequests = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.includes('/api/v1/videos/books/')) {
+        clipLookupRequests.push(request.url());
+      }
+    });
     await page.goto('/movies');
 
     const emptyState = page.getByTestId('movies-empty-state');
@@ -53,12 +59,13 @@ test.describe('Movies workspace smoke', () => {
     const firstMovieCard = page.locator('[data-testid^="movies-book-card-"]').first();
     test.skip(!(await firstMovieCard.count()), 'No movie card was available for Movies workspace coverage.');
 
+    await expect(firstMovieCard).toBeEnabled();
+    expect(clipLookupRequests).toHaveLength(0);
+    await expect(page.getByTestId('movies-landing-shell').locator('video')).toHaveCount(0);
     await firstMovieCard.click();
-    await expect(page.getByTestId('movies-preview-panel')).toBeVisible();
-    await expect(page.getByTestId('movies-editor-tabs')).toBeVisible();
-    await expect(page.getByTestId('movies-tab-movie')).toBeVisible();
-    await expect(page.getByTestId('movies-tab-prompt')).toBeVisible();
-    await page.getByTestId('movies-tab-prompt').click();
+    await expect(page.getByTestId('movies-sequence-player')).toBeVisible();
+    await page.getByRole('button', { name: 'Movie library', exact: true }).click();
+    await firstMovieCard.locator('xpath=ancestor::article').getByRole('button', { name: /^Edit movie/ }).click();
     await expect(page.getByTestId('movies-right-inspector')).toBeVisible();
     await expect(page.getByTestId('movies-inspector-prompt')).toBeVisible();
     await expect(page.getByTestId('movies-inspector-render')).toBeVisible();
@@ -66,6 +73,8 @@ test.describe('Movies workspace smoke', () => {
     await expect(page.getByTestId('movies-page-strip')).toBeVisible();
     await expect(page.getByTestId('movies-pages-left')).toBeVisible();
     await expect(page.getByTestId('movies-pages-right')).toBeVisible();
+    await page.getByRole('button', { name: 'Movie preview' }).click();
+    await expect(page.getByTestId('movies-sequence-player')).toBeVisible();
   });
 
   test('shows the page-level create video entry when a book page is open', async ({ page }) => {
