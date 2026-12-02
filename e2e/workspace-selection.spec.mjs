@@ -845,16 +845,23 @@ test.describe('knowledge base folder tree on touch screens', () => {
   });
 });
 
-test('knowledge base waits for access, supports retry, and rejects an unauthorized workspace', async ({ page }) => {
+test('knowledge base waits for workspace access and supports retry', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one', failMe: true });
   await expect(page.getByRole('button', { name: 'Retry workspace access' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New collection', exact: true })).toHaveCount(0);
   state.failMe = false;
   await page.getByRole('button', { name: 'Retry workspace access' }).click();
   await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toBeVisible();
-  await fixture(page, { signedIn: true, accounts: [personal], initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
-  await expect(page.getByRole('heading', { name: 'Choose a workspace' })).toBeVisible();
+});
+
+test('knowledge base rejects an unauthorized workspace before loading its data', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, accounts: [personal], initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Dashboard page', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Knowledge Base', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'New collection', exact: true })).toHaveCount(0);
+  expect(state.knowledgeRequests ?? []).toEqual([]);
+  expect(state.knowledgeFiles.reads).toEqual([]);
 });
 
 test('knowledge base preview resets when switching organizations and stays out of Personal navigation', async ({ page }) => {

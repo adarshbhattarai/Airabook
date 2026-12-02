@@ -55,15 +55,16 @@ test.describe('Airabook critical path', () => {
 
     const draftPage = page.locator('[data-page-id^="temp_"]').last();
     await expect(draftPage).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('.editor-save-btn').last()).toBeVisible();
+    const saveDraft = draftPage.locator('.editor-save-btn').last();
+    await expect(saveDraft).toBeVisible();
 
     // The empty BlockNote document still has an editable block. Add content so
     // the createPage payload and the sidebar summary have meaningful data.
-    const editor = page.locator('[contenteditable="true"]').last();
+    const editor = draftPage.locator('[contenteditable="true"]').last();
     await editor.click();
     const savedText = `Critical path page ${Date.now()}`;
     await editor.fill(savedText);
-    await page.locator('.editor-save-btn').last().click();
+    await saveDraft.click();
 
     await expect(page.locator('[data-page-id^="temp_"]')).toHaveCount(0, { timeout: 15_000 });
     const savedPage = page.locator('[data-page-id]').filter({ hasText: savedText }).first();
@@ -72,7 +73,7 @@ test.describe('Airabook critical path', () => {
     expect(pageId).toBeTruthy();
 
     const updatedPageName = `Updated E2E page ${Date.now()}`;
-    const pageRow = page.locator('.chapter-page-row').last();
+    const pageRow = page.locator('.chapter-page-row').filter({ hasText: savedText });
     await expect(pageRow).toBeVisible({ timeout: 10_000 });
     await pageRow.dblclick();
     const pageNameInput = page.locator('input[placeholder="Page name"]');

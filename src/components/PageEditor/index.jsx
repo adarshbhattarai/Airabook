@@ -2541,7 +2541,8 @@ const PageEditor = forwardRef(({
                           key={page.id}
                           ref={quillRef}
                           initialBlocks={draft?.blocks}
-                          initialContent={page.note || ""}
+                          savedContent={page.note || ""}
+                          hasUnsavedChanges={draft != null}
                           onBlocksChange={handleBlocksChange}
                           onSave={handleSave}
                           onFocus={() => {
