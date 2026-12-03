@@ -3,10 +3,17 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-BACKEND_ROOT="${AIRA_BACKEND_ROOT:-/Users/adeshbhattarai/code/AiraAI/Agent}"
+BACKEND_ROOT="${AIRA_BACKEND_ROOT:-../Agent}"
+BACKEND_LABEL='../Agent'
+if [[ -n "${AIRA_BACKEND_ROOT:-}" ]]; then
+  BACKEND_LABEL='$AIRA_BACKEND_ROOT'
+fi
+if [[ "${BACKEND_ROOT}" != /* ]]; then
+  BACKEND_ROOT="${REPO_ROOT}/${BACKEND_ROOT}"
+fi
 REPORT_DIR="${REPO_ROOT}/generated"
 REPORT_FILE="${REPORT_DIR}/frontend-context-report.md"
-MEMORY_FILE="${CODEX_FE_MEMORY_FILE:-/Users/adeshbhattarai/.codex/memories/airabook-frontend.md}"
+MEMORY_FILE="${CODEX_FE_MEMORY_FILE:-${HOME}/.codex/memories/airabook-frontend.md}"
 
 mkdir -p "${REPORT_DIR}"
 mkdir -p "$(dirname "${MEMORY_FILE}")"
@@ -18,7 +25,7 @@ recent_commits="$(git -C "${REPO_ROOT}" log --date=short --pretty='- %ad %h %s' 
 status_lines="$(git -C "${REPO_ROOT}" status --short --untracked-files=all 2>/dev/null || true)"
 backend_branch="$(git -C "${BACKEND_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 backend_head="$(git -C "${BACKEND_ROOT}" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-backend_status="$(git -C "${BACKEND_ROOT}" status --short --untracked-files=all 2>/dev/null || true)"
+backend_status="$(git -C "${BACKEND_ROOT}" status --short --untracked-files=all 2>/dev/null || echo 'Backend checkout unavailable.')"
 
 if [[ -z "${recent_commits}" ]]; then
   recent_commits="- No commit history available."
@@ -36,17 +43,17 @@ cat > "${REPORT_FILE}" <<EOF2
 Generated: ${timestamp}
 
 ## Frontend Repo Snapshot
-- Workspace: ${REPO_ROOT}
+- Workspace: .
 - Branch: ${branch}
 - HEAD: ${head_sha}
-- Backend repo: ${BACKEND_ROOT}
+- Backend repo: ${BACKEND_LABEL}
 
 ## Read First
-- ${REPO_ROOT}/AGENTS.md
-- ${REPO_ROOT}/ARCHITECTURE.md
-- ${REPO_ROOT}/README.md
-- ${REPO_ROOT}/SELF_UPDATE_WORKFLOW.md
-- ${BACKEND_ROOT}/AGENTS.md
+- AGENTS.md
+- ARCHITECTURE.md
+- README.md
+- SELF_UPDATE_WORKFLOW.md
+- ${BACKEND_LABEL}/AGENTS.md
 
 ## Frontend Working Tree
 
@@ -66,13 +73,13 @@ ${backend_status}
 ${recent_commits}
 
 ## High-Signal Paths
-- ${REPO_ROOT}/src/App.jsx
-- ${REPO_ROOT}/src/config/serviceEndpoints.js
-- ${REPO_ROOT}/src/services/ApiService.js
-- ${REPO_ROOT}/functions/index.js
-- ${REPO_ROOT}/functions/airabookaiStream.js
-- ${BACKEND_ROOT}/agent/src/main/java/com/ethela/agent/service/UnifiedChatStreamService.java
-- ${BACKEND_ROOT}/agent/src/main/java/com/ethela/agent/service/planner/PlannerAgentGraphService.java
+- src/App.jsx
+- src/config/serviceEndpoints.js
+- src/services/ApiService.js
+- functions/index.js
+- functions/airabookaiStream.js
+- ${BACKEND_LABEL}/agent/src/main/java/com/ethela/agent/service/UnifiedChatStreamService.java
+- ${BACKEND_LABEL}/agent/src/main/java/com/ethela/agent/service/planner/PlannerAgentGraphService.java
 EOF2
 
 perl -0pi -e 's/^txt$/```text/mg; $count=0; s/```text\n([^`]*?)\n\n(?=##|\z)/```text\n$1\n```\n\n/msg' "${REPORT_FILE}"
