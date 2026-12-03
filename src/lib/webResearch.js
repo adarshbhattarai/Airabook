@@ -1,8 +1,7 @@
 import { streamAirabookAI } from '@/lib/aiStream';
 import { extractConversationId } from '@/lib/chatUiEvents';
 
-export const WEB_RESEARCH_ENABLED = import.meta.env.MODE === 'localemulator'
-  || import.meta.env.VITE_RESEARCH_ENABLED === 'true';
+export const WEB_RESEARCH_ENABLED = import.meta.env.VITE_RESEARCH_ENABLED !== 'false';
 export const WEB_RESEARCH_QUERY_LIMIT = 1000;
 
 export async function streamWebResearch(query, conversationId) {

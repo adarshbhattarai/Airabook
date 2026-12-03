@@ -10,16 +10,19 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/use-toast';
 import { WRITING_GUIDE_TARGETS } from '@/hooks/useWritingPreferences';
+import PageClipMenu from '@/components/PageEditor/PageClipMenu';
 
 export default function WritingPageHeader({
   page, chapterId, chapterTitle, pageIndex, totalPages, stats, hasDraft, readOnly,
   isSaving, onSave, onNewPage, onDelete, canCreateVideo, creatingVideoJob, onCreateVideo,
+  clipPreviewUrl, clipStatus, clipJobStatus,
   aiBusy, aiStyle, onAiStyleChange, onRewrite, lengthGuideTarget, onLengthGuideTargetChange,
   onPageNameChange,
 }) {
   const [aiToolsOpen, setAiToolsOpen] = useState(false);
   const { toast } = useToast();
-  const isDraft = page.id.startsWith('temp_') || hasDraft;
+  const isNewPage = page.id.startsWith('temp_');
+  const isDraft = isNewPage || hasDraft;
   const overGuide = lengthGuideTarget > 0 && stats.words > lengthGuideTarget;
   const copyPageLink = async () => {
     try {
@@ -41,6 +44,15 @@ export default function WritingPageHeader({
           <span className="truncate">{chapterTitle || 'Notes'}</span>
           <span className="shrink-0 opacity-50" aria-hidden="true">/</span>
           <span className="shrink-0">Page {pageIndex + 1} of {totalPages}</span>
+          <PageClipMenu
+            pageNumber={pageIndex + 1}
+            previewUrl={clipPreviewUrl}
+            status={isNewPage ? 'success' : clipStatus}
+            jobStatus={clipJobStatus}
+            canGenerate={!readOnly && canCreateVideo}
+            generateDisabled={creatingVideoJob || isSaving || isNewPage}
+            onGenerate={onCreateVideo}
+          />
         </div>
         <div className="writing-page-actions">
           {!readOnly && (
@@ -67,7 +79,7 @@ export default function WritingPageHeader({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="writing-page-menu w-56 rounded-xl p-1.5">
               <DropdownMenuLabel>Page options</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={copyPageLink} disabled={page.id.startsWith('temp_')}>
+              <DropdownMenuItem onSelect={copyPageLink} disabled={isNewPage}>
                 <Link2 className="mr-2 h-4 w-4" />Copy page link
               </DropdownMenuItem>
               {!readOnly && (

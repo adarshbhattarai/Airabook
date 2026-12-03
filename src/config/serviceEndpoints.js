@@ -37,6 +37,8 @@ export const SERVICE_ENDPOINTS = {
         import.meta.env.VITE_SPRING_CONVERSATION_BY_ID_ENDPOINT || 'api/v1/conversations/{conversationId}',
       videoPageClipsCreate:
         import.meta.env.VITE_SPRING_VIDEO_PAGE_CLIPS_CREATE_ENDPOINT || 'api/v1/videos/page-clips',
+      videoModels:
+        import.meta.env.VITE_SPRING_VIDEO_MODELS_ENDPOINT || 'api/v1/videos/models',
       videoPageClipsRevise:
         import.meta.env.VITE_SPRING_VIDEO_PAGE_CLIPS_REVISE_ENDPOINT || 'api/v1/videos/page-clips/{jobId}/revise',
       videoPageClipsRender:
