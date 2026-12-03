@@ -20,8 +20,8 @@ Both surfaces use the Spring `ASSISTANT` research request contract. Ordinary das
 continue using `DASHBOARD`. Research turns live in the open conversation and are transient.
 Dashboard conversation history continues to use Spring's persisted ordinary chat.
 
-The button is available with Vite's isolated local-emulator profile. Set `VITE_RESEARCH_ENABLED=true`
-before starting or building other frontend profiles. Spring also needs
+The button is enabled by default in every frontend profile. Set `VITE_RESEARCH_ENABLED=false`
+to hide it. Spring also needs
 `AIRABOOK_RESEARCH_ENABLED=true` and Vertex AI credentials.
 
 `e2e/writing-assistant-research.spec.mjs` tests sign-in against Firebase emulators, the authenticated

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   doc, getDoc, collection, getDocs, deleteDoc, updateDoc, writeBatch, query, orderBy, where, limit, onSnapshot
@@ -37,7 +38,7 @@ import {
 } from '@/lib/pageUtils';
 import { pageTemplates } from '@/constants/pageTemplates';
 import { collabApi, getCallableErrorMessage } from '@/services/collabApi';
-import { createPageClip } from '@/services/videoJobsService';
+import { createPageClip, listPageClipsForBook } from '@/services/videoJobsService';
 import ManimVideoDialog from '@/components/ManimVideoDialog';
 
 // react-beautiful-dnd is not fully StrictMode-safe in React 18 dev.
@@ -1669,6 +1670,37 @@ const BookDetail = () => {
   const hasPageDrafts = pages.some((page) => pageDrafts[page.id] != null);
   const currentVideoPageId = activePageId || selectedPageId || '';
   const canCreateVideo = !isForcedReadRoute && !!selectedChapterId && (isOwner || collaborationPermissions.canManageMedia);
+  const hasWritingPages = (book?.layoutMode ?? 'standard') === 'standard'
+    && pages.some((page) => !page.id.startsWith('temp_') && !pageTemplates[page.type]);
+  const pageClipsQuery = useQuery({
+    queryKey: ['book-page-clips', user?.uid, bookId],
+    queryFn: ({ signal }) => listPageClipsForBook(bookId, { signal }),
+    enabled: viewMode === 'pages' && !!(user?.uid && bookId && hasWritingPages),
+    staleTime: 0,
+    refetchInterval: ({ state }) => state.data?.some((job) =>
+      ['QUEUED', 'GENERATING', 'DRAFTING', 'RENDERING'].includes(job.status)) ? 5000 : false,
+  });
+  const clipsByPage = useMemo(() => {
+    const clips = new Map();
+    // Spring returns the most recently updated jobs first. A saved preview can
+    // still be played while the same job is being revised or rendered again.
+    for (const job of pageClipsQuery.data ?? []) {
+      if (!job.chapterId || !job.pageId || !job.previewUrl) continue;
+      const key = `${job.chapterId}/${job.pageId}`;
+      if (!clips.has(key)) clips.set(key, job.previewUrl);
+    }
+    return clips;
+  }, [pageClipsQuery.data]);
+
+  const directClipStatusByPage = useMemo(() => {
+    const statuses = new Map();
+    for (const job of pageClipsQuery.data ?? []) {
+      if (!job.model || job.model === 'manim' || !job.chapterId || !job.pageId) continue;
+      const key = `${job.chapterId}/${job.pageId}`;
+      if (!statuses.has(key)) statuses.set(key, job.status);
+    }
+    return statuses;
+  }, [pageClipsQuery.data]);
 
   // Scrolling can focus a different page from the URL selection. Save every
   // dirty entry before a navigation can unmount its editor.
@@ -1728,16 +1760,15 @@ const BookDetail = () => {
 
     const defaultInstruction = typeof instruction === 'string' && instruction.trim()
       ? instruction.trim()
-      : `Create a silent page clip for "${targetPage?.shortNote || stripHtml(targetPage?.note || '') || 'this page'}".`;
+      : '';
 
     setVideoDialogContext({ pageId: targetPageId, instruction: defaultInstruction });
     setVideoDialogOpen(true);
   }, [currentVideoPageId, pages, selectedChapterId, toast]);
 
   // Step 2: User confirms in dialog → save page silently then create job
-  const handleConfirmVideoDialog = useCallback(async ({ instruction, quality }) => {
+  const handleConfirmVideoDialog = useCallback(async ({ instruction, quality, model, preset, planningModel }) => {
     const { pageId: targetPageId } = videoDialogContext;
-    const targetPage = pages.find((p) => p.id === targetPageId) || null;
 
     setCreatingVideoJob(true);
     try {
@@ -1753,8 +1784,11 @@ const BookDetail = () => {
         chapterId: selectedChapterId,
         pageId: targetPageId,
         threadId: `movies-${bookId}-${selectedChapterId}-${targetPageId}`,
-        instruction: instruction || `Create a silent page clip for "${targetPage?.shortNote || stripHtml(targetPage?.note || '') || 'this page'}".`,
-        quality,
+        model,
+        ...(instruction && { instruction }),
+        ...(quality && { quality }),
+        ...(preset && { preset }),
+        ...(planningModel && { planningModel }),
       });
 
       setVideoDialogOpen(false);
@@ -1762,8 +1796,8 @@ const BookDetail = () => {
         `/movies?bookId=${encodeURIComponent(bookId)}&chapterId=${encodeURIComponent(selectedChapterId)}&pageId=${encodeURIComponent(targetPageId)}&jobId=${encodeURIComponent(createdJob.jobId)}`,
       );
       toast({
-        title: 'Page clip created',
-        description: 'The new video draft is ready in Movies for review and render.',
+        title: 'Page clip started',
+        description: 'Follow its progress in Movies.',
       });
     } catch (error) {
       console.error('Failed to create page clip:', error);
@@ -1775,7 +1809,7 @@ const BookDetail = () => {
     } finally {
       setCreatingVideoJob(false);
     }
-  }, [bookId, navigate, pages, selectedChapterId, toast, videoDialogContext]);
+  }, [bookId, navigate, selectedChapterId, toast, videoDialogContext]);
 
   const requestSelectPage = useCallback(async (chapterId, pageId) => {
     if (chapterId === selectedChapterId && pageId === selectedPageId && pageId === activePageId) {
@@ -2929,6 +2963,9 @@ const BookDetail = () => {
                                   onReplacePageId={handleReplacePageId}
                                   onRequestPageDelete={(page, pageIndex) => openDeleteModal('page', { ...page, chapterId: selectedChapterId, pageId: page.id, pageIndex })}
                                   onCreateVideo={handleCreateVideo}
+                                  clipPreviewUrl={clipsByPage.get(`${p.chapterId || selectedChapterId}/${p.id}`)}
+                                  clipStatus={pageClipsQuery.status}
+                                  clipJobStatus={directClipStatusByPage.get(`${p.chapterId || selectedChapterId}/${p.id}`)}
                                   pages={pages}
                                   layoutMode={book?.layoutMode}
                                   pageAlign={pageAlign}

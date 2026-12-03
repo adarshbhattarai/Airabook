@@ -125,7 +125,7 @@ const normalizeTransportError = (error, fallbackMessage) => {
   return error;
 };
 
-const request = async (url, { method = 'GET', body } = {}) => {
+const request = async (url, { method = 'GET', body, signal, headers = {} } = {}) => {
   const token = await apiService.getAuthToken();
   let response;
   try {
@@ -133,11 +133,14 @@ const request = async (url, { method = 'GET', body } = {}) => {
       method,
       headers: {
         'Content-Type': 'application/json',
+        ...headers,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body == null ? undefined : JSON.stringify(body),
+      signal,
     });
   } catch (error) {
+    if (signal?.aborted) throw error;
     throw normalizeTransportError(error);
   }
 
@@ -148,13 +151,50 @@ const request = async (url, { method = 'GET', body } = {}) => {
   return response;
 };
 
+const pageClipAttempts = new Map();
+
 export const createPageClip = async (payload) => {
+  const fingerprint = JSON.stringify(payload);
+  const now = Date.now();
+  for (const [request, attempt] of pageClipAttempts) {
+    if (attempt.expiresAt <= now) pageClipAttempts.delete(request);
+  }
+  const attempt = pageClipAttempts.get(fingerprint)
+    ?? { key: crypto.randomUUID(), expiresAt: now + 20 * 60 * 1000 };
+  pageClipAttempts.set(fingerprint, attempt);
+
   const response = await request(
     springUrl(SERVICE_ENDPOINTS.spring.paths.videoPageClipsCreate),
-    { method: 'POST', body: payload }
+    { method: 'POST', body: payload, headers: { 'Idempotency-Key': attempt.key } },
   );
-  const json = await response.json();
-  return normalizeJobPayload(json);
+  const job = normalizeJobPayload(await response.json());
+  if (job?.jobId) pageClipAttempts.delete(fingerprint);
+  return job;
+};
+
+export const MANIM_VIDEO_MODEL = {
+  id: 'manim',
+  label: 'Manim',
+  kind: 'video',
+  presets: ['summarize', 'animated_shapes'],
+  supportsRenderQuality: true,
+};
+
+export const listVideoModels = async ({ signal } = {}) => {
+  const response = await request(
+    springUrl(SERVICE_ENDPOINTS.spring.paths.videoModels, {}, { details: true }),
+    { signal },
+  );
+  const models = unwrapResponse(await response.json());
+  if (!Array.isArray(models)) throw new Error('The video service did not return a model list.');
+
+  return models.map((model) => {
+    if (model === MANIM_VIDEO_MODEL.id) return MANIM_VIDEO_MODEL;
+    if (typeof model === 'string') {
+      return { id: model, label: model, kind: 'video', presets: ['summarize'] };
+    }
+    return model;
+  }).filter((model) => model?.id && model.label && ['video', 'planning'].includes(model.kind));
 };
 
 export const revisePageClip = async ({ bookId, jobId, instruction }) => {
@@ -196,24 +236,26 @@ export const updatePageClipCode = async ({ bookId, jobId, manimCode }) => {
   return normalizeJobPayload(json);
 };
 
-export const getPageClip = async ({ bookId, jobId }) => {
+export const getPageClip = async ({ bookId, jobId, signal }) => {
   const response = await request(
     springUrl(
       SERVICE_ENDPOINTS.spring.paths.videoPageClipsById,
       { jobId },
       { bookId }
-    )
+    ),
+    { signal },
   );
   const json = await response.json();
   return normalizeJobPayload(json);
 };
 
-export const listPageClipsForBook = async (bookId) => {
+export const listPageClipsForBook = async (bookId, { signal } = {}) => {
   const response = await request(
     springUrl(
       SERVICE_ENDPOINTS.spring.paths.videoPageClipsByBook,
       { bookId }
-    )
+    ),
+    { signal }
   );
   const json = await response.json();
   return unwrapResponse(json)?.jobs || [];

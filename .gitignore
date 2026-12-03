@@ -21,3 +21,4 @@ dist/
 # Debug / throwaway e2e test files
 e2e/debug-*.spec.mjs
 test-results/
+/generated/frontend-context-report.md
