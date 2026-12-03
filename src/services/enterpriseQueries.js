@@ -3,9 +3,19 @@ import {
   getCurrentEnterpriseUser, getEnterpriseMembers, getEnterpriseAccountInvitations,
   getMyEnterpriseRequests, getReceivedEnterpriseInvitations,
 } from '@/services/enterpriseOnboardingService';
+import { listKnowledgeGroups } from '@/services/knowledgeGroupsService';
+import { listKnowledgeFiles } from '@/services/accountFilesService';
 
 export const workspaceAccessKey = (uid) => ['workspace-access', uid];
 export const administrationKey = (uid, accountId) => ['enterprise-administration', uid, String(accountId)];
+export const knowledgeCollectionsOptions = (uid, accountId) => queryOptions({
+  queryKey: ['enterprise-knowledge-collections', uid, String(accountId)],
+  queryFn: ({ signal }) => listKnowledgeGroups({ accountId, signal }),
+});
+export const knowledgeFilesOptions = (uid, accountId) => queryOptions({
+  queryKey: ['enterprise-knowledge-files', uid, String(accountId)],
+  queryFn: ({ signal }) => listKnowledgeFiles({ accountId, signal }),
+});
 export const workspaceAccessOptions = (uid) => queryOptions({
   queryKey: workspaceAccessKey(uid),
   queryFn: ({ signal }) => getCurrentEnterpriseUser({ signal }),

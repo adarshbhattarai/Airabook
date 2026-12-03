@@ -53,8 +53,13 @@ export const WorkspaceProvider = ({ children }) => {
     const denied = [401, 403].includes(access.error?.status);
     client.removeQueries({ predicate: (query) => {
       const [type, uid, id, role] = query.queryKey;
-      return type === 'enterprise-administration' && uid === user?.uid
-        && (denied || authorized.get(id) !== role);
+      if (uid !== user?.uid) return false;
+      if (type === 'enterprise-administration') return denied || authorized.get(id) !== role;
+      return [
+        'enterprise-knowledge-collections', 'enterprise-knowledge-files',
+        'enterprise-knowledge-group-deletion', 'enterprise-knowledge-file-indexing',
+      ].includes(type)
+        && (denied || !authorized.has(id));
     } });
   }, [profile, access.error, client, user?.uid]);
 

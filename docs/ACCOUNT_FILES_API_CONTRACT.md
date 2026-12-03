@@ -8,7 +8,7 @@ This contract describes the Spring APIs required by the current Airabook file UI
 - Every request requires `Authorization: Bearer <Firebase ID token>`. Spring verifies the token and resolves the application user from the verified Firebase UID.
 - `{accountId}` is the authorized PostgreSQL workspace account UUID. Never trust a client-supplied role or uploader ID.
 - Keep files private in backend-managed storage. Do not return public Firebase URLs or expose internal object keys.
-- The frontend currently limits files to **10 MiB** and accepts `.pdf`, `.md`, `.markdown`, and `.docx`. Spring must enforce the same size limit and validate extension, MIME type, and file content; do not trust the browser MIME type alone.
+- My files and Spring accept files up to **10 MiB**. The Knowledge Base picker limits files to **5 MiB**. Both pickers accept `.pdf`, `.md`, `.markdown`, and `.docx`. Spring validates the extension, MIME type, and contents.
 - Document types: `PDF`, `MARKDOWN`, `DOCX`. A completed upload is stored and attachable; it has not been indexed for AI search. DOCX preview is readable text and does not preserve Word layout.
 - Return JSON errors with a useful `message`, for example `{ "message": "Files must be 10 MiB or smaller." }`. The frontend surfaces that message.
 
@@ -16,7 +16,7 @@ This contract describes the Spring APIs required by the current Airabook file UI
 
 | Operation | Method and path | Request | Success |
 | --- | --- | --- | --- |
-| Upload original bytes | `POST /api/v1/accounts/{accountId}/upload` | Multipart fields `file` and `scope` | `201 Created`, one file record |
+| Upload original bytes | `POST /api/v1/accounts/{accountId}/upload` | Multipart fields `file`, `scope`, and optional `groupId` | `201 Created`, one file record |
 | List account files | `GET /api/v1/accounts/{accountId}/files` | Pagination, sorting, and optional filters | `200 OK`, page envelope with file records |
 | Get file metadata | `GET /api/v1/accounts/{accountId}/files/{fileId}` | No body | `200 OK`, one file record with references and `canDelete` |
 | Read PDF/Markdown/DOCX | `GET /api/v1/accounts/{accountId}/files/{fileId}/content` | No body | `200 OK`, private inline content response |
@@ -44,12 +44,14 @@ Multipart fields:
 | --- | --- | --- | --- |
 | `file` | Binary file | Yes | PDF, Markdown, or DOCX; maximum 10 MiB |
 | `scope` | String | Yes | `library`, `conversation`, or `page` |
+| `groupId` | String (UUID) | For Knowledge Base | Destination collection in the same account. Requires `scope=library`. |
 
 Example form fields (the browser creates the multipart boundary):
 
 ```text
 file: research-notes.pdf
-scope: conversation
+scope: library
+groupId: 2e5fd85c-b2d8-4df9-bc1a-85c8e2d54980
 ```
 
 The current frontend does not send a conversation ID, page ID, storage path, uploader ID, or idempotency header in this request. Link the file to a specific conversation or page with the reference route after upload. Do not require an idempotency header unless the frontend contract is extended.
@@ -62,12 +64,13 @@ Return the canonical file record directly with `201 Created`:
 {
   "id": "file_01J...",
   "accountId": "8b163c99-6b96-4ccc-a386-765ae5809a4b",
+  "groupId": "2e5fd85c-b2d8-4df9-bc1a-85c8e2d54980",
   "name": "research-notes.pdf",
   "mimeType": "application/pdf",
   "documentType": "PDF",
   "sizeBytes": 184320,
   "status": "READY",
-  "scope": "conversation",
+  "scope": "library",
   "references": [],
   "createdAt": "2026-11-15T16:20:00Z"
 }
@@ -80,7 +83,8 @@ Return the canonical file record directly with `201 Created`:
 - `400 Bad Request`: missing fields, malformed filename, unsupported type, or invalid scope.
 - `401 Unauthorized`: missing or invalid Firebase token / application user.
 - `403 Forbidden`: inactive account/member or insufficient upload permission.
-- `404 Not Found`: account is missing or not visible to the caller.
+- `404 Not Found`: account or requested collection is missing or unavailable to the caller.
+- `409 Conflict`: the requested collection is being deleted.
 - `413 Content Too Large`: file exceeds 10 MiB.
 - `415 Unsupported Media Type`: content does not match PDF, Markdown, or DOCX.
 
@@ -111,6 +115,8 @@ Authorization: Bearer <Firebase ID token>
 
 `location=conversation` and `location=page` match the corresponding original upload scope or a current reference of that type. `location=unlinked` returns records without references or convenience target IDs. Reject invalid sort fields, directions, negative sizes, or inverted size/date ranges with `400 Bad Request`; never interpolate arbitrary sort input into SQL.
 
+Knowledge Base reads each account file page and matches `groupId` to the account’s collections.
+
 ### Success response
 
 Return `200 OK` with a page envelope, including the full `references` array for each returned file. Use a stable ID tie-breaker after the requested sort so records do not move between pages when their sort values match.
@@ -133,6 +139,7 @@ Each `items` record must use this response contract:
 | --- | --- | --- | --- |
 | `id` | String | Yes | Stable file ID used in reference routes |
 | `accountId` | String (UUID) | Yes | Owning account ID |
+| `groupId` | String (UUID) or `null` | Yes | Owning knowledge collection ID, or `null` for an ungrouped file |
 | `name` | String | Yes | Sanitized display filename |
 | `mimeType` | String | Yes | Detected/normalized MIME type |
 | `documentType` | String | Yes | `PDF`, `MARKDOWN`, or `DOCX` |
@@ -157,6 +164,7 @@ If a file has no reference, return `references: []` and `null` for all four conv
     {
     "id": "file_01J...",
     "accountId": "8b163c99-6b96-4ccc-a386-765ae5809a4b",
+    "groupId": null,
     "name": "research-notes.pdf",
     "mimeType": "application/pdf",
     "documentType": "PDF",
@@ -275,6 +283,20 @@ retry on the backend schedule; `503 Service Unavailable` may report that cleanup
 repeated delete requests safe. Return a safe `404` for unavailable files and `403` for insufficient
 permission.
 
+My Files and Knowledge Base share the permanent-delete confirmation. When the API confirms deletion
+or explicitly reports that cleanup is pending, the Knowledge Base updates its file list and
+collection counts and closes any preview for that file. Other failures stay in the confirmation
+dialog so the user can retry or cancel.
+
+### Knowledge Base collection cleanup
+
+An owner or admin requests permanent deletion through
+`DELETE /api/v1/accounts/{accountId}/knowledge-groups/{groupId}`. Spring returns `202 Accepted`
+with a cleanup job covering every file assigned to the collection. The frontend reads progress
+from `GET /api/v1/accounts/{accountId}/knowledge-groups/{groupId}/deletion`. The job can be
+`QUEUED`, `DELETING`, `COMPLETED`, or `FAILED`. A failed job can be restarted with the same
+DELETE route. Other collections and their files remain available.
+
 ## 6. Execute a PDF into a book
 
 The My files table exposes **Execute** for PDF files. This is an explicit, asynchronous action. It converts the selected PDF into book content and either creates a new book or appends a new chapter to an existing book. It does not overwrite existing chapters, and it does not delete or replace the source file.
@@ -357,7 +379,7 @@ The frontend fetches this route with the Firebase bearer token. It creates an in
 
 - Enforce active Firebase identity, active application user, active account, and active account membership on every operation. Use the backend's workspace authorization service; the account ID in the URL is context, not proof of access.
 - Personal workspaces require the Personal owner. Enterprise uploads and listing must follow the product's workspace role policy. Page references additionally require the page-level permission described above.
-- The upload request currently has `scope` but no destination IDs. If non-admin co-authors need to upload page attachments, allow them to stage an account file and enforce page permission when the reference is created; otherwise the upload contract must add the target page IDs before upload.
+- Knowledge Base collection IDs are scoped to the authorized account. Page and conversation destinations are associated through the separate references API.
 - Allow browser origin `http://localhost:5173`; the local dev frontend runs there. CORS must allow `GET`, `POST`, `DELETE`, `OPTIONS` and headers including `Authorization` and `Content-Type`. Handle preflight `OPTIONS` before Firebase authentication; preflight does not carry the bearer token.
 
 ## Upload processing boundary
@@ -375,12 +397,11 @@ The frontend fetches this route with the Firebase bearer token. It creates an in
 - `VITE_SPRING_ACCOUNT_FILE_DELETE_ENDPOINT` defaults to `api/v1/accounts/{accountId}/files/{fileId}`.
 
 
-## My files: Vectorize and PDF destinations (frontend implemented; backend required)
+## Account file indexing and book destinations
 
-My files now separates a one-way **Vectorize** switch (PDF and Markdown) from **Create book from PDF**.
-The Spring source inspected on 2026-11-15 does not implement either file action route yet.
-Existing knowledge extraction reads the legacy `knowledge-uploads`/Firestore source registry;
-it must not be called with an `account_file` ID until a trusted adapter exists.
+My Files and Knowledge Base document rows expose a one-way **Read** switch for saved PDF and Markdown
+files. Knowledge Base previews also offer **Index for AI search**. Both screens use Spring’s
+account-file vectorization API.
 
 ### Vectorize
 
@@ -394,6 +415,10 @@ Unsupported types return 415; invalid access returns 403/404. Errors should cont
 Each file in GET list/detail must include `vectorization: { enabled, status, errorCode?, message? }`.
 After a successful enable request the switch is checked and locked on; users cannot disable it.
 Persist `enabled: true` even after processing failure. A separate Retry action retries failed jobs.
+In Knowledge Base, retry calls
+`POST /api/v1/accounts/{accountId}/files/{fileId}/vectorize/retry` with JSON `{}`.
+While indexing is active, the frontend checks `GET /api/v1/accounts/{accountId}/files/{fileId}`
+and updates the list and preview from `vectorization`.
 Network/rejected requests leave the switch off and show an error; they do not indicate enablement.
 Statuses: `NOT_STARTED`, `QUEUED`, `EXTRACTING`, `INDEXING`, `READY`, `FAILED`.
 Do not reuse the upload `status: READY` to mean vectorized. Refresh/reload reads the server status;

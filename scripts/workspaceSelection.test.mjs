@@ -45,7 +45,7 @@ test('Enterprise choice resumes only a matching account deep link', () => {
 });
 
 test('shared pages and Administration resume inside the selected Enterprise account', () => {
-  for (const pathname of ['/books', '/book/example', '/media', '/v2/enterprise-home/administration']) {
+  for (const pathname of ['/books', '/book/example', '/media', '/v2/enterprise-home/administration', '/v2/enterprise-home/knowledge-base']) {
     const from = { pathname, search: '?accountId=team%20%2F%202&sort=recent', hash: '#saved' };
     assert.deepEqual(getSelectedWorkspaceDestination(enterprise, from), from);
     assert.equal(getSelectedWorkspaceDestination(enterprise, { ...from, search: '?accountId=other' }).pathname, '/v2/enterprise-home');

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useImperativeHandle, forwardRef, useCallback, useMemo } from "react";
+import React, { useEffect, useRef, useImperativeHandle, forwardRef, useCallback, useMemo } from "react";
 import "@blocknote/core/fonts/inter.css";
 import { useCreateBlockNote, SuggestionMenuController, getDefaultReactSlashMenuItems } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
@@ -81,8 +81,9 @@ const NotionSuggestionMenu = ({ items, selectedIndex, onItemClick, loadingState 
 const BlockEditor = forwardRef(
   (
     {
-      initialContent,
+      savedContent = "",
       initialBlocks,
+      hasUnsavedChanges = false,
       onChange, // legacy: emits HTML
       onBlocksChange,
       onSave,
@@ -98,7 +99,7 @@ const BlockEditor = forwardRef(
       initialContent: undefined, // We'll handle initial content manually
     });
 
-    const [isLoaded, setIsLoaded] = useState(false);
+    const appliedSavedContentRef = useRef(null);
 
     // Store the onMediaRequest callback in a ref so we can access it
     const onMediaRequestRef = useRef(onMediaRequest);
@@ -273,14 +274,14 @@ const BlockEditor = forwardRef(
     const suppressChangeRef = useRef(false);
     const pendingUnsuppressRef = useRef(null);
 
-    const unsuppressSoon = () => {
+    const unsuppressSoon = useCallback(() => {
       if (pendingUnsuppressRef.current) {
         clearTimeout(pendingUnsuppressRef.current);
       }
       pendingUnsuppressRef.current = setTimeout(() => {
         suppressChangeRef.current = false;
       }, 0);
-    };
+    }, []);
 
     const cloneBlocks = (blocks) => {
       // BlockNote blocks are JSON-ish; structuredClone is safest when available.
@@ -602,35 +603,31 @@ const BlockEditor = forwardRef(
       },
     }));
 
-    // Initialize content
+    // A Firestore snapshot can refresh the saved note after the editor mounts.
     useEffect(() => {
-      if (editor && !isLoaded) {
-        const loadContent = async () => {
-          // Prefer blocks if provided, fallback to HTML.
-          if (Array.isArray(initialBlocks)) {
-            suppressChangeRef.current = true;
-            // Ensure at least one empty paragraph block exists for the editor to be interactive
-            const cleanedInitialBlocks = sanitizeBlocks(initialBlocks);
-            const blocksToLoad = cleanedInitialBlocks.length > 0 ? cleanedInitialBlocks : [{ type: "paragraph", content: [] }];
-            editor.replaceBlocks(editor.document, blocksToLoad);
-            unsuppressSoon();
-          } else if (initialContent) {
-            const blocks = sanitizeBlocks(await editor.tryParseHTMLToBlocks(initialContent));
-            suppressChangeRef.current = true;
-            // Ensure at least one empty paragraph block exists
-            const blocksToLoad = blocks.length > 0 ? blocks : [{ type: "paragraph", content: [] }];
-            editor.replaceBlocks(editor.document, blocksToLoad);
-            unsuppressSoon();
-          }
-          setIsLoaded(true);
-        };
-        loadContent();
+      if (!editor) return;
+      const isInitialLoad = appliedSavedContentRef.current === null;
+      if (!isInitialLoad && (hasUnsavedChanges || appliedSavedContentRef.current === savedContent)) return;
+
+      appliedSavedContentRef.current = savedContent;
+      let blocks;
+      if (isInitialLoad && Array.isArray(initialBlocks)) {
+        blocks = sanitizeBlocks(initialBlocks);
+      } else {
+        if (isInitialLoad && !savedContent) return;
+        // An acknowledged local save already matches the editor. Keep its caret and undo history.
+        if (!isInitialLoad && editor.blocksToFullHTML(sanitizeBlocks(editor.document)) === savedContent) return;
+        blocks = savedContent ? sanitizeBlocks(editor.tryParseHTMLToBlocks(savedContent)) : [];
       }
-    }, [editor, initialContent, initialBlocks, isLoaded, sanitizeBlocks]);
+
+      suppressChangeRef.current = true;
+      editor.replaceBlocks(editor.document, blocks.length > 0 ? blocks : [{ type: "paragraph", content: [] }]);
+      unsuppressSoon();
+    }, [editor, savedContent, initialBlocks, hasUnsavedChanges, sanitizeBlocks, unsuppressSoon]);
 
     // Handle changes
     const handleChange = async () => {
-      if (!editor || !isLoaded) return;
+      if (!editor || appliedSavedContentRef.current === null) return;
       if (suppressChangeRef.current) return;
       const safeBlocks = sanitizeBlocks(editor.document);
 

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FileText, FolderOpen, Loader2, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { FileText, FolderOpen, Loader2, RefreshCw, Search } from 'lucide-react';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import ReactMarkdown from 'react-markdown';
 import FileRowActions from '@/components/files/FileRowActions';
+import AccountFileDeleteDialog from '@/components/files/AccountFileDeleteDialog';
+import { AccountFileTablePagination, SortableFileHeader } from '@/components/files/AccountFileTableControls';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,14 +14,13 @@ import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import FileUploadControl from '@/components/files/FileUploadControl';
 import { useToast } from '@/components/ui/use-toast';
-import { deleteAccountFile, executeAccountFile, formatFileSize, getAccountFileContent, listAccountFilesPage, vectorizeAccountFile } from '@/services/accountFilesService';
+import { deleteAccountFile, executeAccountFile, formatFileSize, getAccountFileContent, isAccountFileCleanupPending, listAccountFilesPage, vectorizeAccountFile } from '@/services/accountFilesService';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'conversation', label: 'Conversations' },
   { id: 'page', label: 'Books/pages' },
 ];
-const PAGE_SIZES = [10, 25, 50, 100];
 
 const formatDate = (value) => {
   if (!value) return 'Recently uploaded';
@@ -62,22 +63,6 @@ const MARKDOWN_COMPONENTS = {
   a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" className="text-app-iris underline underline-offset-2">{children}</a>,
   hr: () => <hr className="my-6 border-app-gray-200" />,
   img: ({ alt }) => <span className="text-sm italic text-muted-foreground">[Image preview unavailable{alt ? `: ${alt}` : ''}]</span>,
-};
-
-const SortableHeader = ({ label, sortKey, sortBy, direction, onSort, className = '' }) => {
-  const active = sortBy === sortKey;
-  const Icon = active ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
-  const ariaSort = active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none';
-  return <TableHead aria-sort={ariaSort} className={className}>
-    <button
-      type="button"
-      onClick={() => onSort(sortKey)}
-      aria-label={active ? `Sort by ${label}, ${direction === 'asc' ? 'ascending' : 'descending'}` : `Sort by ${label}`}
-      className="inline-flex items-center gap-1.5 rounded-sm text-left hover:text-app-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-iris"
-    >
-      {label}<Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-    </button>
-  </TableHead>;
 };
 
 const MyFiles = () => {
@@ -341,7 +326,7 @@ const MyFiles = () => {
       if (files.length === 1 && page > 0) setPage((current) => Math.max(0, current - 1));
       else await load();
     } catch (err) {
-      if (err?.status === 503 && /pending cleanup/i.test(err?.message || '')) {
+      if (isAccountFileCleanupPending(err)) {
         if (previewFile?.id === fileToDelete.id) closePreview();
         setFileToDelete(null);
         toast({
@@ -397,8 +382,6 @@ const MyFiles = () => {
 
   const hasActiveFilters = filter !== 'all' || !!documentType || !!search || minSizeMb !== '' || maxSizeMb !== '';
   const totalItems = pageInfo.totalItems || 0;
-  const firstItem = totalItems === 0 ? 0 : pageInfo.page * pageInfo.size + 1;
-  const lastItem = Math.min((pageInfo.page + 1) * pageInfo.size, totalItems);
 
   return <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
     <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
@@ -453,10 +436,10 @@ const MyFiles = () => {
               </colgroup>
               <TableHeader className="bg-app-gray-50">
                 <TableRow className="border-app-gray-200 hover:bg-transparent">
-                  <SortableHeader label="File" sortKey="name" sortBy={sortBy} direction={direction} onSort={changeSort} className="px-5 text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
-                  <SortableHeader label="Type" sortKey="documentType" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
-                  <SortableHeader label="Size" sortKey="sizeBytes" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
-                  <SortableHeader label="Uploaded" sortKey="createdAt" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
+                  <SortableFileHeader label="File" sortKey="name" sortBy={sortBy} direction={direction} onSort={changeSort} className="px-5 text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
+                  <SortableFileHeader label="Type" sortKey="documentType" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
+                  <SortableFileHeader label="Size" sortKey="sizeBytes" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
+                  <SortableFileHeader label="Uploaded" sortKey="createdAt" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
                   <TableHead className="text-xs font-semibold uppercase tracking-wide text-app-gray-500">Location</TableHead>
                   <TableHead className="px-5 text-xs font-semibold uppercase tracking-wide text-app-gray-500">Processing</TableHead>
                   <TableHead className="sticky right-0 z-20 border-l border-app-gray-200 bg-app-gray-50 px-3 text-xs font-semibold uppercase tracking-wide text-app-gray-500 shadow-[-8px_0_12px_-10px_rgba(0,0,0,0.3)]"><span className="sr-only">File actions</span></TableHead>
@@ -486,18 +469,8 @@ const MyFiles = () => {
                 </TableRow>)}
               </TableBody>
             </Table>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-app-gray-100 px-4 py-3">
-              <p className="text-sm text-app-gray-600">Showing {firstItem}–{lastItem} of {totalItems}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <label htmlFor="my-files-page-size" className="text-sm text-app-gray-600">Rows</label>
-                <select id="my-files-page-size" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }} className="h-9 rounded-md border border-app-gray-200 bg-white px-2 text-sm text-app-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-iris">
-                  {PAGE_SIZES.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-                <Button type="button" variant="appOutline" size="sm" disabled={!pageInfo.hasPrevious || loading} onClick={() => setPage((current) => Math.max(0, current - 1))} aria-label="Previous page"><ChevronLeft className="h-4 w-4" /><span className="sr-only">Previous page</span></Button>
-                <span className="min-w-[88px] text-center text-sm text-app-gray-600">Page {pageInfo.totalPages === 0 ? 0 : pageInfo.page + 1} of {pageInfo.totalPages}</span>
-                <Button type="button" variant="appOutline" size="sm" disabled={!pageInfo.hasNext || loading} onClick={() => setPage((current) => current + 1)} aria-label="Next page"><ChevronRight className="h-4 w-4" /><span className="sr-only">Next page</span></Button>
-              </div>
-            </div>
+            <AccountFileTablePagination pageInfo={pageInfo} pageSize={pageSize} loading={loading}
+              onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }} />
           </div>}
     <Dialog open={!!previewFile} onOpenChange={(open) => { if (!open) closePreview(); }}>
       <DialogContent className="flex h-[92vh] max-h-[92vh] max-w-6xl flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-card p-4 text-foreground shadow-appCard sm:p-6">
@@ -515,23 +488,11 @@ const MyFiles = () => {
         <div className="flex shrink-0 justify-end"><Button type="button" variant="outline" onClick={closePreview}>Close preview</Button></div>
       </DialogContent>
     </Dialog>
-    <Dialog open={!!fileToDelete} onOpenChange={(open) => { if (!open && !deleting) { setFileToDelete(null); setDeleteError(''); } }}>
-      <DialogContent className="max-w-lg rounded-2xl border border-border bg-card p-6 text-foreground shadow-appCard">
-        <DialogHeader>
-          <DialogTitle>Delete this file permanently?</DialogTitle>
-          <DialogDescription className="break-words">
-            Delete “{fileToDelete?.name}” from My files and remove its links from conversations and pages. This cannot be undone.
-          </DialogDescription>
-        </DialogHeader>
-        {deleteError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{deleteError}</p>}
-        <DialogFooter className="mt-5 gap-2">
-          <Button type="button" variant="outline" disabled={deleting} onClick={() => { setFileToDelete(null); setDeleteError(''); }}>Cancel</Button>
-          <Button type="button" variant="destructive" disabled={deleting || !fileToDelete} onClick={() => void confirmDeleteFile()}>
-            {deleting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Deleting…</> : <><Trash2 className="mr-2 h-4 w-4" />Delete file</>}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <AccountFileDeleteDialog
+      file={fileToDelete} deleting={deleting} error={deleteError}
+      onCancel={() => { setFileToDelete(null); setDeleteError(''); }}
+      onConfirm={confirmDeleteFile}
+    />
     <Dialog open={!!executeFile} onOpenChange={(open) => { if (!open && !executing) { setExecuteFile(null); setExecuteError(''); } }}>
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground shadow-appCard">
         <DialogHeader>
