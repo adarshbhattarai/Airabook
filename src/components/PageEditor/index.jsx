@@ -59,6 +59,9 @@ const PageEditor = forwardRef(({
   onReplacePageId,
   onRequestPageDelete,
   onCreateVideo,
+  clipPreviewUrl,
+  clipStatus,
+  clipJobStatus,
   layoutMode = 'standard',
   standardPageHeightPx,
   lengthGuideTarget = 400,
@@ -2114,6 +2117,9 @@ const PageEditor = forwardRef(({
                 canCreateVideo={canCreateVideo}
                 creatingVideoJob={creatingVideoJob}
                 onCreateVideo={handleCreateVideoAction}
+                clipPreviewUrl={clipPreviewUrl}
+                clipStatus={clipStatus}
+                clipJobStatus={clipJobStatus}
                 aiBusy={aiBusy}
                 aiStyle={aiStyle}
                 onAiStyleChange={setAiStyle}

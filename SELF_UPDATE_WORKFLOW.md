@@ -10,8 +10,10 @@ scripts/refresh_frontend_context.sh
 ```
 
 This updates:
-- `generated/frontend-context-report.md`
-- `/Users/adeshbhattarai/.codex/memories/airabook-frontend.md`
+- `generated/frontend-context-report.md`, a local report ignored by Git. Its frontend paths are relative to the repository root.
+- `$HOME/.codex/memories/airabook-frontend.md`, a local memory file. Override its path with `CODEX_FE_MEMORY_FILE`.
+
+The script looks for the Spring checkout at `../Agent` by default. Set `AIRA_BACKEND_ROOT` if yours lives elsewhere. A relative override is resolved from the frontend repository root.
 
 ## When To Run It
 Run the refresh after changes to:
@@ -32,4 +34,4 @@ Run the refresh after changes to:
 - stable files to read first
 
 ## Cross-Repo Rule
-If a change depends on `/Users/adeshbhattarai/code/AiraAI/Agent`, update the relevant FE docs so future sessions know where the backend behavior lives.
+If a change depends on the Spring backend, update the relevant frontend docs with the backend files or API routes involved.

@@ -37,19 +37,33 @@ import { useAuth } from '@/context/AuthContext';
 import { firestore } from '@/lib/firebase';
 import {
   createPageClip,
+  getPageClip,
   listPageClipsForBook,
   renderPageClip,
   revisePageClip,
   streamPageClip,
+  updatePageClipCode,
 } from '@/services/videoJobsService';
 
 const STATUS_STYLES = {
+  QUEUED: 'bg-amber-50 text-amber-700 border-amber-200',
+  GENERATING: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   DRAFTING: 'bg-amber-50 text-amber-700 border-amber-200',
   READY_REVIEW: 'bg-sky-50 text-sky-700 border-sky-200',
   READY_RENDER: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   RENDERING: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   COMPLETED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   FAILED: 'bg-rose-50 text-rose-700 border-rose-200',
+};
+
+const activeClipStatus = (status) => ['QUEUED', 'GENERATING', 'DRAFTING', 'RENDERING'].includes(status);
+const isDirectClip = (job) => Boolean(job?.model && job.model !== 'manim');
+
+const directClipTitles = {
+  QUEUED: 'Video queued',
+  GENERATING: 'Generating your video',
+  COMPLETED: 'Video ready',
+  FAILED: 'Video generation failed',
 };
 
 const stripHtml = (value = '') => String(value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -145,6 +159,7 @@ const Movies = () => {
   const [createBookId, setCreateBookId] = useState('');
   const [moviePrompt, setMoviePrompt] = useState('');
   const [revisionInstruction, setRevisionInstruction] = useState('');
+  const [manimCode, setManimCode] = useState('');
   const [promptHistory, setPromptHistory] = useState([]);
   const [promptHelpOpen, setPromptHelpOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(Boolean(requestedPageId || requestedJobId || searchParams.get('mode') === 'edit'));
@@ -161,6 +176,7 @@ const Movies = () => {
     [bookStructure],
   );
   const selectedPage = pages.find((page) => page.id === selectedPageId) || null;
+  const directClip = isDirectClip(selectedJob);
   const storyboardScenes = selectedJob?.storyboard?.scenes || [];
   const reviewNotes = selectedJob?.reviewNotes || [];
   const latestWarning = selectedJob?.warnings?.[0] || '';
@@ -200,14 +216,21 @@ const Movies = () => {
     streamAbortRef.current = controller;
 
     try {
-      await streamPageClip({
-        bookId,
-        jobId,
-        signal: controller.signal,
-        onEvent: (_type, payload) => {
-          if (!controller.signal.aborted && payload?.job) handleJobUpdate(payload.job);
-        },
-      });
+      const onEvent = (_type, payload) => {
+        if (!controller.signal.aborted && payload?.job) handleJobUpdate(payload.job);
+      };
+      let job;
+      try {
+        job = await streamPageClip({ bookId, jobId, signal: controller.signal, onEvent });
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+      }
+      while (!controller.signal.aborted && (!job || activeClipStatus(job.status))) {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        if (controller.signal.aborted) break;
+        job = await getPageClip({ bookId, jobId, signal: controller.signal });
+        if (!controller.signal.aborted) handleJobUpdate(job);
+      }
     } catch (streamError) {
       if (streamError?.name !== 'AbortError') {
         toast({
@@ -331,16 +354,20 @@ const Movies = () => {
     }
   }, [selectedJob?.jobId, selectedJob?.previewUrl]);
 
-  const renderingJobId = jobs.find(job => job.status === 'RENDERING' && job.jobId === selectedJobId)?.jobId
-    || jobs.find(job => job.status === 'RENDERING')?.jobId;
+  useEffect(() => {
+    setManimCode(selectedJob?.manimCode || '');
+  }, [selectedJob?.jobId, selectedJob?.currentRevisionId, selectedJob?.manimCode]);
+
+  const activeJobId = jobs.find(job => activeClipStatus(job.status) && job.jobId === selectedJobId)?.jobId
+    || jobs.find(job => activeClipStatus(job.status))?.jobId;
 
   useEffect(() => {
-    if (renderingJobId && selectedBookId) {
-      startStream(selectedBookId, renderingJobId);
+    if (activeJobId && selectedBookId) {
+      startStream(selectedBookId, activeJobId);
       return;
     }
     streamAbortRef.current?.abort();
-  }, [selectedBookId, renderingJobId, startStream]);
+  }, [selectedBookId, activeJobId, startStream]);
 
   const handleSelectPage = (chapterId, pageId) => {
     window.scrollTo({ top: 0 });
@@ -433,7 +460,7 @@ const Movies = () => {
       }, { replace: true });
       toast({
         title: 'Page clip created',
-        description: 'The new clip draft is ready for review and render.',
+        description: 'The clip draft will be ready for review and render shortly.',
       });
     } catch (createError) {
       toast({
@@ -447,7 +474,7 @@ const Movies = () => {
   };
 
   const handleRevise = async () => {
-    if (!selectedBookId || !selectedJobId || !revisionInstruction.trim()) return;
+    if (directClip || !selectedBookId || !selectedJobId || !revisionInstruction.trim()) return;
 
     const submittedInstruction = revisionInstruction.trim();
     setSubmitting(true);
@@ -464,7 +491,7 @@ const Movies = () => {
       setActiveInspectorTab('render');
       toast({
         title: 'Clip revised',
-        description: 'The storyboard and Manim draft were updated for this page.',
+        description: 'The Manim draft is being updated.',
       });
     } catch (reviseError) {
       toast({
@@ -477,15 +504,39 @@ const Movies = () => {
     }
   };
 
+  const handleSaveCode = async () => {
+    if (directClip || !selectedJob?.manimCode || !manimCode.trim()) return;
+
+    setSubmitting(true);
+    try {
+      const revisedJob = await updatePageClipCode({
+        bookId: selectedBookId,
+        jobId: selectedJob.jobId,
+        manimCode,
+      });
+      handleJobUpdate(revisedJob);
+      setActiveInspectorTab('render');
+      toast({ title: 'Manim code saved', description: 'Render the updated draft to generate a preview.' });
+    } catch (saveError) {
+      toast({
+        title: 'Could not save the Manim code',
+        description: normalizeVideoErrorMessage(saveError.message, 'Try saving the code again.'),
+        variant: 'destructive',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleRender = async () => {
-    if (!selectedBookId || !selectedJobId) return;
+    if (directClip || !selectedBookId || !selectedJobId) return;
 
     setSubmitting(true);
     try {
       const renderingJob = await renderPageClip({
         bookId: selectedBookId,
         jobId: selectedJobId,
-        quality: 'medium',
+        quality: selectedJob?.lastRenderQuality || 'medium',
       });
       handleJobUpdate(renderingJob);
       toast({
@@ -685,12 +736,16 @@ const Movies = () => {
                 ) : (
                   <div className="movies-empty-panel rounded-[24px] border border-dashed border-app-gray-200 bg-app-gray-50 px-6 py-16 text-center">
                     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-app-iris/10 text-app-iris">
-                      {selectedJob?.status === 'RENDERING' ? <Loader2 className="h-6 w-6 animate-spin" /> : <Film className="h-6 w-6" />}
+                      {activeClipStatus(selectedJob?.status) ? <Loader2 className="h-6 w-6 animate-spin" /> : <Film className="h-6 w-6" />}
                     </div>
-                    <p className="mt-4 text-sm font-medium text-app-gray-900">{selectedJob?.status === 'RENDERING' ? 'Rendering is in progress' : 'No preview yet'}</p>
-                    <p className="mt-2 text-xs text-app-gray-600">
-                      {selectedJob ? 'Use Render clip on the right to build the updated video.' : 'Open Clip settings to generate the first draft for this page.'}
+                    <p className="mt-4 text-sm font-medium text-app-gray-900" role="status">
+                      {directClip ? directClipTitles[selectedJob.status] : selectedJob?.status === 'RENDERING' ? 'Rendering is in progress' : 'No preview yet'}
                     </p>
+                    {!directClip && (
+                      <p className="mt-2 text-xs text-app-gray-600">
+                        {selectedJob ? 'Use Render clip on the right to build the updated video.' : 'Open Clip settings to generate the first draft for this page.'}
+                      </p>
+                    )}
                   </div>
                 )
               ) : selectedPage ? (
@@ -719,11 +774,25 @@ const Movies = () => {
               )}
             </div>
 
-            {inspectorOpen ? (
+            {inspectorOpen && directClip ? (
+              <aside className="movies-card-soft rounded-[24px] border border-app-gray-100 bg-app-gray-50 p-4" data-testid="movies-direct-clip">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold text-app-gray-900">{selectedJob.model === 'veo' ? 'Google Veo' : selectedJob.model}</h2>
+                  <span className={`rounded-full border px-2 py-1 text-xs ${statusClasses(selectedJob.status)}`}>
+                    {directClipTitles[selectedJob.status]}
+                  </span>
+                </div>
+                {selectedJob.instruction && <p className="mt-3 text-sm text-app-gray-600">{selectedJob.instruction}</p>}
+                <Button variant="ghost" onClick={() => navigate(buildPagePath({ bookId: selectedBookId, chapterId: selectedChapterId, pageId: selectedPageId }))} className="mt-3 w-full">
+                  Open page in book
+                </Button>
+              </aside>
+            ) : inspectorOpen ? (
               <aside className="movies-card-soft overflow-hidden rounded-[24px] border border-app-gray-100 bg-app-gray-50 shadow-appSoft" data-testid="movies-right-inspector">
                 <div className="flex items-center gap-1 border-b border-app-gray-100 p-2">
                   {[
                     { id: 'prompt', label: 'Edit draft', icon: MessageSquare },
+                    ...(selectedJob?.manimCode ? [{ id: 'code', label: 'Code', icon: PencilLine }] : []),
                     { id: 'render', label: 'Render clip', icon: PlayCircle },
                   ].map((tab) => {
                     const Icon = tab.icon;
@@ -749,7 +818,23 @@ const Movies = () => {
                   </button>
                 </div>
 
-                {activeInspectorTab === 'prompt' ? (
+                {activeInspectorTab === 'code' && selectedJob?.manimCode ? (
+                  <div className="p-4">
+                    <Label htmlFor="movies-manim-code">Manim Python code</Label>
+                    <Textarea
+                      id="movies-manim-code"
+                      value={manimCode}
+                      onChange={(event) => setManimCode(event.target.value)}
+                      className="movies-input mt-3 min-h-[320px] resize-y font-mono text-xs"
+                      maxLength={60000}
+                      spellCheck={false}
+                    />
+                    <Button variant="appPrimary" onClick={handleSaveCode} className="mt-3 w-full"
+                      disabled={submitting || activeClipStatus(selectedJob.status) || !manimCode.trim() || manimCode === selectedJob.manimCode}>
+                      Save code
+                    </Button>
+                  </div>
+                ) : activeInspectorTab === 'prompt' ? (
                   <div className="p-4">
                     <div className="flex items-center gap-2">
                       <h2 className="text-sm font-semibold text-app-gray-900">What would you like to update?</h2>
@@ -790,7 +875,7 @@ const Movies = () => {
                       data-testid="movies-revision-input"
                     />
                     {selectedJob ? (
-                      <Button variant="appPrimary" onClick={handleRevise} disabled={submitting || selectedJob.status === 'RENDERING' || !revisionInstruction.trim()} data-testid="movies-revision-submit" className="mt-3 w-full">
+                      <Button variant="appPrimary" onClick={handleRevise} disabled={submitting || activeClipStatus(selectedJob.status) || !revisionInstruction.trim()} data-testid="movies-revision-submit" className="mt-3 w-full">
                         {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
                         Update clip draft
                       </Button>
@@ -818,7 +903,7 @@ const Movies = () => {
                         {selectedJob ? <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusClasses(selectedJob.status)}`}>{selectedJob.status}</span> : null}
                       </div>
                     </div>
-                    <Button variant="appPrimary" onClick={handleRender} disabled={submitting || !selectedJobId || selectedJob?.status === 'RENDERING'} data-testid="movies-render-button" className="mt-4 w-full">
+                    <Button variant="appPrimary" onClick={handleRender} disabled={submitting || !selectedJobId || activeClipStatus(selectedJob?.status)} data-testid="movies-render-button" className="mt-4 w-full">
                       {selectedJob?.status === 'RENDERING' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlayCircle className="mr-2 h-4 w-4" />}
                       {selectedJob?.status === 'RENDERING' ? 'Rendering clip…' : selectedJob?.previewUrl ? 'Re-render clip' : 'Render clip'}
                     </Button>
@@ -870,7 +955,7 @@ const Movies = () => {
                   </div>
                   <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-app-gray-600">{chapter.title}</p>
                   <p className="mt-2 truncate text-sm font-semibold text-app-gray-900">{page.title || `Page ${pageIndex + 1}`}</p>
-                  <p className="mt-1 text-xs text-app-gray-600">{pageJob?.previewUrl ? 'Rendered preview' : pageJob ? 'Clip draft' : 'Awaiting draft'}</p>
+                  <p className="mt-1 text-xs text-app-gray-600">{pageJob?.previewUrl ? 'Rendered preview' : isDirectClip(pageJob) ? directClipTitles[pageJob.status] : pageJob ? 'Clip draft' : 'Awaiting draft'}</p>
                   {pageJob ? <span className={`mt-3 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${statusClasses(pageJob.status)}`}>{pageJob.status}</span> : null}
                 </button>
               );
@@ -884,7 +969,7 @@ const Movies = () => {
           <div className="mt-3 flex items-center gap-3 rounded-lg border border-dashed border-app-gray-200 px-3 py-2 text-xs text-app-gray-600"><Music2 size={16} /><span className="font-medium">Audio track</span><span className="ml-auto">Coming later</span></div>
         </section>
 
-        {editing && <section className="grid gap-4 lg:grid-cols-2">
+        {editing && !directClip && <section className="grid gap-4 lg:grid-cols-2">
           <div className="movies-card-soft rounded-2xl border border-app-gray-100 bg-app-gray-50 p-4">
             <div className="flex items-center gap-2">
               <Layers3 className="h-4 w-4 text-app-iris" />
