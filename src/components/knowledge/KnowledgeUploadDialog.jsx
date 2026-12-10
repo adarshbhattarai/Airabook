@@ -22,7 +22,7 @@ const validate = (file) => {
 };
 const sizeLabel = (bytes) => bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(2)} MiB` : `${Math.max(1, Math.ceil(bytes / 1024))} KiB`;
 
-export default function KnowledgeUploadDialog({ collections, collectionId = '', onUploadFile, triggerLabel = 'Upload files', onCloseAutoFocus }) {
+export default function KnowledgeUploadDialog({ collections, collectionId = '', onUploadFile, triggerLabel = 'Upload files', triggerSize, onCloseAutoFocus }) {
   const [open, setOpen] = useState(false);
   const [destination, setDestination] = useState(collectionId);
   const [items, setItems] = useState([]);
@@ -95,7 +95,7 @@ export default function KnowledgeUploadDialog({ collections, collectionId = '', 
   const statusLabels = { invalid: 'Needs attention', selected: 'Ready to upload', uploading: 'Uploading…', uploaded: 'Uploaded', failed: 'Upload failed' };
 
   return <Dialog open={open} onOpenChange={changeOpen}>
-    <DialogTrigger asChild><Button type="button" className="gap-2" disabled={!collections.length} title={!collections.length ? 'Create a collection before adding files' : undefined}><Upload aria-hidden="true" className="h-4 w-4" />{triggerLabel}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" size={triggerSize} className="gap-2" disabled={!collections.length} title={!collections.length ? 'Create a collection before adding files' : undefined}><Upload aria-hidden="true" className="h-4 w-4" />{triggerLabel}</Button></DialogTrigger>
     <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground shadow-2xl sm:p-8" onCloseAutoFocus={onCloseAutoFocus}>
       <DialogHeader className="pr-8 !text-left">
         <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Upload aria-hidden="true" className="h-6 w-6" /></span>

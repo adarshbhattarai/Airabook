@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { workspaceAccessKey } from '@/services/enterpriseQueries';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { workspaceAccessOptions } from '@/services/enterpriseQueries';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { getCurrentEnterpriseUser } from '@/services/enterpriseOnboardingService';
@@ -15,38 +15,25 @@ export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount 
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [open, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(null);
-  const [error, setError] = useState('');
-  const requestVersion = useRef(0);
+  const [selectionError, setSelectionError] = useState(null);
+  const selectionRequest = useRef(null);
+  const accessOptions = workspaceAccessOptions(user?.uid);
+  const access = useQuery({ ...accessOptions, enabled: open && !!user?.uid });
+  const accessDenied = [access.error, selectionError].some((error) => [401, 403, 404].includes(error?.status));
+  const profile = accessDenied ? null : access.data;
 
-  useEffect(() => {
-    requestVersion.current += 1;
-    setProfile(null);
-    setBusy(null);
-    setLoading(false);
-    setError('');
-    return () => { requestVersion.current += 1; };
-  }, [user?.uid]);
+  useEffect(() => () => selectionRequest.current?.abort(), [user?.uid]);
 
-  const load = async () => {
-    const version = ++requestVersion.current;
-    setLoading(true);
-    setError('');
-    try {
-      const me = await getCurrentEnterpriseUser();
-      if (version !== requestVersion.current) return null;
-      client.setQueryData(workspaceAccessKey(user?.uid), me);
-      setProfile(me);
-      return me;
-    } catch (loadError) {
-      if (version === requestVersion.current) {
-        setProfile(null);
-        setError(loadError.message || 'Unable to load workspace access. Please try again.');
-      }
-      return null;
-    } finally { if (version === requestVersion.current) setLoading(false); }
+  const setOpen = (next) => {
+    if (next) setSelectionError(null);
+    setMenuOpen(next);
+  };
+
+  const retry = () => {
+    setSelectionError(null);
+    void access.refetch();
   };
 
   const accounts = getActiveWorkspaces(profile);
@@ -60,12 +47,18 @@ export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount 
     ? 'Personal account' : current?.name || account?.name || 'Enterprise workspace';
 
   const select = async (id, onSelected) => {
-    if (busy) return;
+    if (!user?.uid || selectionRequest.current) return;
+    const request = new AbortController();
+    selectionRequest.current = request;
     setBusy(id);
-    const version = requestVersion.current + 1;
+    setSelectionError(null);
     try {
-      const me = await load();
-      if (!me || version !== requestVersion.current) return;
+      const me = await getCurrentEnterpriseUser({ signal: request.signal });
+      if (request.signal.aborted) return;
+      // An earlier background refresh could overwrite the selection's permission check.
+      await client.cancelQueries({ queryKey: accessOptions.queryKey, exact: true });
+      if (request.signal.aborted) return;
+      client.setQueryData(accessOptions.queryKey, me);
       if (id === 'system-admin') {
         if (!hasSystemAdminDestination(me)) throw new Error('Your System Admin access is no longer available.');
         onSelected?.();
@@ -78,8 +71,11 @@ export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount 
         if (String(selectedId) !== String(authorized.id)) navigate(getWorkspacePath(authorized), { state: { account: authorized } });
       }
     } catch (selectionError) {
-      if (version === requestVersion.current) setError(selectionError.message || 'Unable to switch workspace.');
-    } finally { if (version === requestVersion.current) setBusy(null); }
+      if (!request.signal.aborted) setSelectionError(selectionError);
+    } finally {
+      selectionRequest.current = null;
+      if (!request.signal.aborted) setBusy(null);
+    }
   };
 
   const destinations = [
@@ -87,5 +83,10 @@ export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount 
     ...accounts.filter((item) => item.type === 'PERSONAL').map((item) => ({ id: item.id, label: 'Personal account', type: 'PERSONAL' })),
     ...(hasSystemAdminDestination(profile) ? [{ id: 'system-admin', label: 'Admin dashboard', type: 'ADMIN' }] : []),
   ];
-  return { load, select, loading, busy, error, destinations, selectedId, currentLabel };
+  const error = selectionError || access.error;
+  return {
+    open, setOpen, retry, select, busy, destinations, selectedId, currentLabel,
+    loading: access.isPending,
+    error: error && (error.message || 'Unable to load workspace access. Please try again.'),
+  };
 };

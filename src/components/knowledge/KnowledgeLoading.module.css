@@ -1,0 +1,20 @@
+.block {
+  position: relative;
+  overflow: hidden;
+  background-color: hsl(var(--muted));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: linear-gradient(100deg, transparent 20%, hsl(var(--primary) / 0.18) 50%, transparent 80%);
+    animation: shimmer 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}

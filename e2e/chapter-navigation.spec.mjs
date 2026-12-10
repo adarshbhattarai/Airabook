@@ -132,8 +132,20 @@ test('chapter navigation keeps the selected chapter and its pages in sync', asyn
         const draftPage = page.locator('[data-page-id^="temp_"]').last();
         await expect(draftPage).toBeVisible();
         await draftPage.locator('[contenteditable="true"]').last().fill(content);
-        await draftPage.locator('.editor-save-btn').last().click();
+        const [saveResponse] = await Promise.all([
+          page.waitForResponse((response) => {
+            const request = response.request();
+            if (request.method() !== 'POST' || !new URL(response.url()).pathname.endsWith('/createPage')) return false;
+            const data = request.postDataJSON()?.data;
+            return data?.bookId === bookId && data?.chapterId === chapterId;
+          }, { timeout: 30_000 }),
+          draftPage.locator('.editor-save-btn').last().click(),
+        ]);
+        expect(saveResponse.ok(), `Firebase createPage returned HTTP ${saveResponse.status()}`).toBe(true);
+        const { result } = await saveResponse.json();
+        expect(result).toMatchObject({ success: true, page: { id: expect.any(String) } });
         await expect(draftPage).toHaveCount(0);
+        await expect(page.locator(`[data-page-id="${result.page.id}"]`)).toContainText(content);
 
         const chapterGroup = chapterRow.locator('..');
         await expect(chapterGroup.locator('.chapter-page-row')).toHaveCount(pageIndex + 1);

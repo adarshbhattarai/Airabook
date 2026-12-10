@@ -176,6 +176,52 @@ test('knowledge base Spring collections distinguish loading, failure and empty r
   expect(state.crashes).toEqual([]);
 });
 
+test('knowledge base collection shimmers during initial loading and respects reduced motion', async ({ page }) => {
+  let releaseAccess, releaseCollections, releaseFiles;
+  const meGate = new Promise((resolve) => { releaseAccess = resolve; });
+  const collectionsGate = new Promise((resolve) => { releaseCollections = resolve; });
+  const filesGate = new Promise((resolve) => { releaseFiles = resolve; });
+  const state = await fixture(page, {
+    signedIn: true,
+    initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one&collectionId=sample-support',
+    meGate,
+  });
+  state.knowledgeGate = collectionsGate;
+  await page.route(/\/api\/v1\/accounts\/team-one\/files\?/, async (route) => {
+    await filesGate;
+    await route.fallback();
+  });
+
+  try {
+    const accessStatus = page.getByRole('status').filter({ hasText: 'Loading knowledge base…' });
+    await expect(accessStatus).toBeAttached();
+    const hasShimmer = () => accessStatus.locator('..').locator('[aria-hidden="true"] div').evaluateAll((blocks) => (
+      blocks.some((block) => getComputedStyle(block, '::after').animationName !== 'none')
+    ));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(hasShimmer).toBe(true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(hasShimmer).toBe(false);
+
+    releaseAccess();
+    await expect(page.getByRole('status').filter({ hasText: 'Loading collections…' })).toBeAttached();
+    await expect(accessStatus).toHaveCount(0);
+    releaseCollections();
+    await expect(page.getByRole('heading', { name: 'Customer support', exact: true })).toBeVisible();
+    const fileStatus = page.getByRole('status').filter({ hasText: 'Loading documents…' });
+    await expect(fileStatus).toBeAttached();
+    await expect(page.getByText('No documents yet', { exact: true })).toBeHidden();
+    releaseFiles();
+    await expect(page.getByRole('table', { name: 'Collection documents' })).toContainText('Customer FAQ.docx');
+    await expect(fileStatus).toHaveCount(0);
+  } finally {
+    releaseAccess();
+    releaseCollections();
+    releaseFiles();
+  }
+  expect(state.crashes).toEqual([]);
+});
+
 for (const status of [503, 403, 404]) {
   test(`knowledge base revalidates cached collections and handles HTTP ${status}`, async ({ page }) => {
     await page.clock.install();
@@ -969,6 +1015,13 @@ for (const theme of ['light', 'dark', 'matrix']) {
     await expect(page.getByRole('heading', { name: 'Customer support', exact: true })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Collection documents' }).getByRole('row')).toHaveCount(3);
     await expect(page.locator('html')).toHaveClass(new RegExp(`theme-${theme}`));
+    const upload = page.getByRole('button', { name: 'Upload files', exact: true });
+    const edit = page.getByRole('button', { name: 'Edit Customer support', exact: true });
+    const [uploadBox, editBox] = await Promise.all([upload.boundingBox(), edit.boundingBox()]);
+    expect(uploadBox.width).toBeCloseTo(editBox.width, 1);
+    expect(uploadBox.height).toBe(editBox.height);
+    expect(uploadBox.y).toBe(editBox.y);
+    await expect(upload).toHaveCSS('border-radius', await edit.evaluate((button) => getComputedStyle(button).borderRadius));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `/tmp/airabook-collection-detail-${theme}-mobile.png`, animations: 'disabled' });
     await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
@@ -1212,9 +1265,10 @@ test('knowledge base full screen covers the tab and restores details for stored 
     await expect(dialog.getByRole('heading', { name: 'Document information' })).toBeVisible();
     await expect(dialog.locator('dl')).toContainText(name.endsWith('.pdf') ? 'HR & company policies' : 'Product documentation');
     await expect(dialog.getByRole('button', { name: 'Close preview', exact: true })).toBeVisible();
-    await expect(dialog.getByRole('region', { name: 'Document preview' })).toBeVisible();
-    await expect(dialog.getByRole('region', { name: 'Document preview' })).toHaveCSS('height', '900px');
-    expect((await dialog.getByRole('region', { name: 'Document preview' }).boundingBox()).y).toBeCloseTo(0, 0);
+    const preview = dialog.getByRole('region', { name: 'Document preview' });
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveCSS('height', '900px');
+    await expect.poll(async () => (await preview.boundingBox())?.y).toBeCloseTo(0, 0);
     await page.screenshot({ path: '/tmp/airabook-document-full-screen.png', animations: 'disabled' });
     const bounds = await dialog.boundingBox();
     expect(bounds.x).toBeCloseTo(0, 0);
@@ -2453,19 +2507,19 @@ test('Invitations page keeps the mobile top bar and accessible navigation drawer
 });
 
 test('Invitations page retains its shell while loading and when the API fails', async ({ page }) => {
-  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard' });
   let release;
-  const pending = new Promise((resolve) => { release = resolve; });
-  await page.route('**/api/v1/me', async (route) => {
-    await pending;
-    await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Workspace service unavailable' }) });
+  const meGate = new Promise((resolve) => { release = resolve; });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard', failMe: true, meGate });
+  const activeWorkspaces = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Active workspaces', exact: true }),
   });
-  await page.getByRole('link', { name: 'Invitations & requests', exact: true }).click();
-  await expect(page.getByText('Loading workspace access…', { exact: true })).toBeVisible();
-  await expect(page.locator('aside')).toBeVisible();
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
-  release();
-  await expect(page.getByRole('alert')).toContainText('Workspace service unavailable');
+  try {
+    await page.getByRole('link', { name: 'Invitations & requests', exact: true }).click();
+    await expect(activeWorkspaces.getByText('Loading workspace access…', { exact: true })).toBeVisible();
+    await expect(page.locator('aside')).toBeVisible();
+    await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  } finally { release(); }
+  await expect(activeWorkspaces.getByRole('alert')).toContainText('Workspace service unavailable');
   await expect(page.locator('aside')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open profile menu' })).toBeVisible();
   expect(state.crashes).toEqual([]);
@@ -2548,16 +2602,62 @@ test('profile switching handles an API outage with in-menu retry', async ({ page
   await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
 });
 
-test('revoked workspace access stays in the profile menu without redirecting', async ({ page }) => {
+test('workspace menus reuse fresh data and recheck revoked access on selection', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard' });
+  const accessRequests = () => state.calls.filter((path) => path === '/api/v1/me').length;
+  const team = page.getByRole('menuitemradio', { name: 'Airabook Team' });
   await openProfileWorkspaces(page);
+  await expect(team).toBeVisible();
+  expect(accessRequests()).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  await page.locator('aside').getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await expect(team).toBeVisible();
+  await expect(page.getByText('Loading workspaces…', { exact: true })).toHaveCount(0);
+  expect(accessRequests()).toBe(1);
+  await page.keyboard.press('Escape');
+
   state.accounts = [personal];
-  await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
+  await openProfileWorkspaces(page);
+  await team.click();
   await expect(page.getByRole('alert')).toContainText('no longer available');
-  await expect(page.getByRole('menuitemradio', { name: 'Airabook Team' })).toHaveCount(0);
+  await expect(team).toHaveCount(0);
+  expect(accessRequests()).toBe(2);
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
+});
+
+test('workspace selection checks permissions while cached destinations refresh in the background', async ({ page }) => {
+  await page.clock.install();
+  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard' });
+  const accessRequests = () => state.calls.filter((path) => path === '/api/v1/me').length;
+  const team = page.getByRole('menuitemradio', { name: 'Airabook Team' });
+  await openProfileWorkspaces(page);
+  await expect(team).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(accessRequests()).toBe(1);
+
+  let release;
+  state.meGate = new Promise((resolve) => { release = resolve; });
+  try {
+    await page.clock.fastForward(61_000);
+    await openProfileWorkspaces(page);
+    await expect(team).toBeVisible();
+    await expect(page.getByText('Loading workspaces…', { exact: true })).toHaveCount(0);
+    await expect.poll(accessRequests).toBe(2);
+
+    state.meGate = undefined;
+    state.accounts = [personal];
+    await team.click();
+    await expect(page.getByRole('alert')).toContainText('no longer available');
+    await expect(team).toHaveCount(0);
+    expect(accessRequests()).toBe(3);
+    await expect(page).toHaveURL(/\/dashboard$/);
+  } finally { release(); }
+  expect(state.crashes).toEqual([]);
 });
 
 test('profile selection revalidates a removed System Admin role', async ({ page }) => {

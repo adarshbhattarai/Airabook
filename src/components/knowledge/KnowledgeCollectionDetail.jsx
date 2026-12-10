@@ -7,8 +7,9 @@ import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialo
 import KnowledgeCollectionSwitcher from '@/components/knowledge/KnowledgeCollectionSwitcher';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
+import { KnowledgeDocumentTableSkeleton } from '@/components/knowledge/KnowledgeLoading';
 
-export default function KnowledgeCollectionDetail({ collection, workspaceFiles, hasFileData, fileState, collectionPath, account, collections, heading, deletionAction, indexingFor, onDeleteFile, onUploadFile, onSaveCollection }) {
+export default function KnowledgeCollectionDetail({ collection, workspaceFiles, hasFileData, fileState, loadingFiles, collectionPath, account, collections, heading, deletionAction, indexingFor, onDeleteFile, onUploadFile, onSaveCollection }) {
   useEffect(() => { heading.current?.focus(); }, [collection?.id, heading]);
   const homePath = collectionPath(null);
   const files = workspaceFiles.filter((file) => file.groupId === collection?.id);
@@ -40,13 +41,16 @@ export default function KnowledgeCollectionDetail({ collection, workspaceFiles, 
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:max-w-sm sm:justify-end">
-          {onUploadFile && <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploadFile={onUploadFile} />}
-          {onSaveCollection && <CreateCollectionDialog collections={collections} collection={collection} onSave={onSaveCollection} />}
+          {(onUploadFile || onSaveCollection) && <div className="grid max-w-full auto-cols-fr gap-2 min-[360px]:grid-flow-col">
+            {onUploadFile && <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploadFile={onUploadFile} triggerSize="sm" />}
+            {onSaveCollection && <CreateCollectionDialog collections={collections} collection={collection} onSave={onSaveCollection} />}
+          </div>}
           {deletionAction}
         </div>
       </div>
       {fileState}
       {hasFileData && <KnowledgeFileSummary files={files} />}
+      {loadingFiles && <KnowledgeDocumentTableSkeleton />}
       {!!files.length && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
         indexingFor={indexingFor} onDeleteFile={onDeleteFile} tableLabel="Collection documents" hideCollection />}
       {/* Keep the upload dialog open through the first file's confirmation. */}

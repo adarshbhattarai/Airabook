@@ -18,7 +18,7 @@ const DestinationItems = ({ menu, onSelected, disabled = false }) => (
   <>
     {menu.loading && <div role="status" className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading workspaces…</div>}
     {menu.error && <div role="alert" className="px-3 py-2 text-sm !text-destructive">{menu.error}</div>}
-    {menu.error && <DropdownMenuItem className={itemClass} disabled={!!menu.busy || disabled} onSelect={(event) => { event.preventDefault(); menu.load(); }}>Try again</DropdownMenuItem>}
+    {menu.error && <DropdownMenuItem className={itemClass} disabled={!!menu.busy || disabled} onSelect={(event) => { event.preventDefault(); menu.retry(); }}>Try again</DropdownMenuItem>}
     {!menu.loading && menu.destinations.map((destination) => {
       const active = String(menu.selectedId) === String(destination.id);
       const Icon = destination.type === 'ENTERPRISE' ? Building2 : destination.type === 'ADMIN' ? ShieldCheck : User;
@@ -36,13 +36,12 @@ const DestinationItems = ({ menu, onSelected, disabled = false }) => (
 
 /** Standalone switch buttons use the same destinations as the profile submenu. */
 export const WorkspaceSwitcher = ({ mode, account, children, onSelected }) => {
-  const [open, setOpen] = useState(false);
   const menu = useWorkspaceMenu({ mode, account });
-  return <DropdownMenu open={open} onOpenChange={(next) => { setOpen(next); if (next && !menu.busy) menu.load(); }}>
+  return <DropdownMenu open={menu.open} onOpenChange={menu.setOpen}>
     <DropdownMenuTrigger asChild>{children || <Button type="button" variant="ghost" className="gap-2"><Building2 className="h-4 w-4" />Switch workspace</Button>}</DropdownMenuTrigger>
     <DropdownMenuContent className={menuClass} collisionPadding={12}>
       <DropdownMenuLabel className="text-sm text-muted-foreground">Switch workspace</DropdownMenuLabel>
-      <DestinationItems menu={menu} onSelected={() => { setOpen(false); onSelected?.(); }} />
+      <DestinationItems menu={menu} onSelected={() => { menu.setOpen(false); onSelected?.(); }} />
     </DropdownMenuContent>
   </DropdownMenu>;
 };
@@ -54,7 +53,6 @@ export const WorkspaceProfileMenu = ({ mode: suppliedMode, account }) => {
   const { user, appUser, logout } = useAuth();
   const navigate = useNavigate();
   const menu = useWorkspaceMenu({ mode, account });
-  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 639px)').matches);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -72,14 +70,14 @@ export const WorkspaceProfileMenu = ({ mode: suppliedMode, account }) => {
   const signOut = async () => {
     setLoggingOut(true);
     setLogoutError('');
-    try { await logout(); setOpen(false); navigate('/v2/personal-login', { replace: true }); }
+    try { await logout(); menu.setOpen(false); navigate('/v2/personal-login', { replace: true }); }
     catch (error) { setLogoutError(error.message || 'Unable to sign out. Please try again.'); }
     finally { setLoggingOut(false); }
   };
-  const close = () => setOpen(false);
+  const close = () => menu.setOpen(false);
 
-  return <DropdownMenu open={open} onOpenChange={(next) => {
-    setOpen(next); setExpanded(false); setLogoutError(''); if (next && !menu.busy) menu.load();
+  return <DropdownMenu open={menu.open} onOpenChange={(next) => {
+    menu.setOpen(next); setExpanded(false); setLogoutError('');
   }}>
     <DropdownMenuTrigger asChild>
       <button type="button" aria-label="Open profile menu" disabled={loggingOut}

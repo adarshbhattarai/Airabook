@@ -14,6 +14,7 @@ import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialo
 import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeCollectionDetail from '@/components/knowledge/KnowledgeCollectionDetail';
+import { KnowledgeCollectionsSkeleton, KnowledgeDocumentTableSkeleton, KnowledgeFileSummarySkeleton, KnowledgePageSkeleton } from '@/components/knowledge/KnowledgeLoading';
 import { KnowledgeCollectionDeleteDialog, KnowledgeCollectionDeletionAction } from '@/components/knowledge/KnowledgeCollectionDeletion';
 import useKnowledgeGroupDeletions from '@/hooks/useKnowledgeGroupDeletions';
 import useKnowledgeFileIndexing from '@/hooks/useKnowledgeFileIndexing';
@@ -258,7 +259,6 @@ function KnowledgeBaseWorkspace({ account }) {
     }}
   />;
 
-  const collectionLoading = <p role="status" className="p-5 text-base text-muted-foreground">Loading collections…</p>;
   const collectionError = collectionsQuery.isError && (
     <Card className="p-5">
       <p role="alert" className="text-destructive">{hasCollectionData
@@ -267,7 +267,10 @@ function KnowledgeBaseWorkspace({ account }) {
       <Button variant="outline" className="mt-3" disabled={collectionsQuery.isFetching} onClick={() => void collectionsQuery.refetch()}>Retry collections</Button>
     </Card>
   );
-  const collectionState = !hasCollectionData && (collectionsQuery.isPending ? collectionLoading : collectionError);
+  const collectionState = !hasCollectionData && (collectionsQuery.isPending ? <>
+    <p role="status" className="sr-only">Loading collections…</p>
+    <KnowledgeCollectionsSkeleton listView={listView} />
+  </> : collectionError);
   const refreshNotice = hasCollectionData && collectionError;
   const fileError = filesQuery.isError && (
     <Card className="mb-5 p-5">
@@ -277,19 +280,22 @@ function KnowledgeBaseWorkspace({ account }) {
       <Button variant="outline" className="mt-3" disabled={filesQuery.isFetching} onClick={() => void filesQuery.refetch()}>Retry documents</Button>
     </Card>
   );
-  const fileState = filesQuery.isPending
-    ? <p role="status" className="mb-5 text-base text-muted-foreground">Loading documents…</p>
-    : fileError;
+  const loadingFiles = collectionsQuery.isPending || (hasCollectionData && filesQuery.isPending);
+  const fileState = loadingFiles ? <>
+    {hasCollectionData && <p role="status" className="sr-only">Loading documents…</p>}
+    <KnowledgeFileSummarySkeleton />
+  </> : fileError;
 
   if (collectionId !== null) {
     const collection = collections.find((item) => item.id === collectionId);
-    if (collectionState || (!collection && collectionsQuery.isFetching)) {
-      return <div className="p-6">{collectionState || collectionLoading}</div>;
+    if (!hasCollectionData && collectionError) return <div className="p-6">{collectionError}</div>;
+    if (collectionsQuery.isPending || (!collection && collectionsQuery.isFetching)) {
+      return <KnowledgePageSkeleton detail label="Loading collections…" />;
     }
     return <>
       {refreshNotice && <div className="px-6 pt-6">{refreshNotice}</div>}
       <KnowledgeCollectionDetail key={collectionId} collection={collection}
-        workspaceFiles={files} hasFileData={hasFileData} fileState={fileState}
+        workspaceFiles={files} hasFileData={hasFileData} fileState={fileState} loadingFiles={loadingFiles}
         collectionPath={collectionPath} account={account} collections={collections} heading={heading}
         deletionAction={collection && collectionDeletionAction(collection)} indexingFor={indexingFor}
         onDeleteFile={requestFileDeletion}
@@ -314,11 +320,12 @@ function KnowledgeBaseWorkspace({ account }) {
 
       <p role="status" className="sr-only">{announcement}</p>
 
-      {hasCollectionData && <>{fileState}{hasFileData && <KnowledgeFileSummary files={files} />}</>}
+      {(hasCollectionData || loadingFiles) && fileState}
+      {hasFileData && <KnowledgeFileSummary files={files} />}
 
       <section aria-labelledby="knowledge-collections-heading">
         <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <h2 id="knowledge-collections-heading" className="text-lg font-semibold text-foreground">Collections <span className="ml-1 text-sm font-normal text-muted-foreground">({collections.length})</span></h2>
+          <h2 id="knowledge-collections-heading" className="text-lg font-semibold text-foreground">Collections {hasCollectionData && <span className="ml-1 text-sm font-normal text-muted-foreground">({collections.length})</span>}</h2>
           <div className="flex flex-wrap items-center gap-3">
             <div role="group" aria-label="Collection view" className="inline-flex overflow-hidden rounded-full border border-border bg-background">
               {[['list', 'List view', List], ['grid', 'Grid view', LayoutGrid]].map(([value, label, Icon]) => (
@@ -386,6 +393,7 @@ function KnowledgeBaseWorkspace({ account }) {
           </>}
         </Card>
       </section>
+      {loadingFiles && <KnowledgeDocumentTableSkeleton />}
       {hasFileData && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
         indexingFor={indexingFor} onDeleteFile={requestFileDeletion} />}
       {deleteDialog}
@@ -397,7 +405,8 @@ function KnowledgeBaseWorkspace({ account }) {
 export default function KnowledgeBase() {
   const { user } = useAuth();
   const workspace = useWorkspace();
-  if (workspace.loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading knowledge base…</p>;
+  const [params] = useSearchParams();
+  if (workspace.loading) return <KnowledgePageSkeleton detail={params.has('collectionId')} label="Loading knowledge base…" />;
   if (workspace.error) return null; // The shared shell provides the access error and retry.
   if (workspace.account?.type !== 'ENTERPRISE') return <Navigate to="/v2/chooseWorkspace" replace />;
   return <KnowledgeBaseWorkspace key={`${user?.uid}:${workspace.account.id}`} account={workspace.account} />;
