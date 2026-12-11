@@ -161,6 +161,7 @@ const main = async () => {
       'e2e/manim-video-dialog.spec.mjs',
       'e2e/workspace-selection.spec.mjs',
       'e2e/enterprise-team.spec.mjs',
+      'e2e/website-agent.spec.mjs',
     ];
   const playwrightArgs = ['playwright', 'test', ...testFiles, '--workers=1', '--reporter=line'];
   run(npxCommand, playwrightArgs, {

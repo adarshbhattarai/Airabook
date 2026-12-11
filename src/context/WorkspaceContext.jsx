@@ -55,6 +55,7 @@ export const WorkspaceProvider = ({ children }) => {
       const [type, uid, id, role] = query.queryKey;
       if (uid !== user?.uid) return false;
       if (type === 'enterprise-administration') return denied || authorized.get(id) !== role;
+      if (type === 'enterprise-website-agent') return denied || !['OWNER', 'ADMIN'].includes(authorized.get(id));
       return [
         'enterprise-knowledge-collections', 'enterprise-knowledge-files',
         'enterprise-knowledge-group-deletion', 'enterprise-knowledge-file-indexing',

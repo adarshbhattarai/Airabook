@@ -22,6 +22,7 @@ import Notifications from '@/pages/Notifications';
 import AssetRegistry from '@/pages/Media';
 import MyFiles from '@/pages/MyFiles';
 import KnowledgeBase from '@/pages/KnowledgeBase';
+import WebsiteAgent from '@/pages/WebsiteAgent';
 import Notes from '@/pages/Notes';
 import CreateBook from '@/pages/CreateBook';
 import BabyJournalPreview from '@/pages/BabyJournalPreview';
@@ -131,6 +132,10 @@ function App() {
             <Route
               path="/v2/enterprise-home/knowledge-base"
               element={<PrivateRoute loginPath="/v2/personal-login"><ThemedAppShell><KnowledgeBase /></ThemedAppShell></PrivateRoute>}
+            />
+            <Route
+              path="/v2/enterprise-home/our-agent"
+              element={<PrivateRoute loginPath="/v2/personal-login"><ThemedAppShell><WebsiteAgent /></ThemedAppShell></PrivateRoute>}
             />
             <Route
               path="/v2/workspaces"

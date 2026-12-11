@@ -76,6 +76,7 @@ export const SERVICE_ENDPOINTS = {
       enterpriseOnboardingAdminRequest:
         import.meta.env.VITE_SPRING_ENTERPRISE_ONBOARDING_ADMIN_REQUEST_ENDPOINT || 'api/v1/admin/enterpriseOnboardingRequest/{requestId}',
       knowledgeGroups: import.meta.env.VITE_SPRING_KNOWLEDGE_GROUPS_ENDPOINT || 'api/v1/accounts/{accountId}/knowledge-groups',
+      websiteAgent: import.meta.env.VITE_SPRING_WEBSITE_AGENT_ENDPOINT || 'api/v1/accounts/{accountId}/website-agent',
       accountFileUpload: import.meta.env.VITE_SPRING_ACCOUNT_FILE_UPLOAD_ENDPOINT || 'api/v1/accounts/{accountId}/upload',
       accountFiles: import.meta.env.VITE_SPRING_ACCOUNT_FILES_ENDPOINT || 'api/v1/accounts/{accountId}/files',
       accountFile: import.meta.env.VITE_SPRING_ACCOUNT_FILE_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}',
