@@ -2,6 +2,8 @@
 
 The page video modal loads its model choices from Spring and submits the selected renderer, an optional planning model, and an editable instruction. Spring owns provider selection, permission checks, billing, and job state. The existing clip list and player keep reading the completed preview from `books/{bookId}/movieJobs/{jobId}`.
 
+The renderer picker shows Google Veo as unavailable when the connected Spring server omits `veo` from `GET /api/v1/videos/models`. To make it selectable, use a Spring environment with `AIRABOOK_VIDEO_MODELS=manim,veo`, Veo and Cloud Tasks settings, and Google credentials. See the Spring repository's `docs/PAGE_VIDEO_ROLLOUT.md` for the full configuration.
+
 The current backend already has `GET /api/v1/videos/models`, the `model` field on `POST /api/v1/videos/page-clips`, and a Firestore job field for the model. The catalog currently accepts only `manim` and the draft and render workflow dispatches through an in-process future. The steps below extend that flow to external providers and durable background work.
 
 ## Model catalog and credentials

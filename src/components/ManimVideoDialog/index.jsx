@@ -9,9 +9,12 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
-import { listVideoModels, MANIM_VIDEO_MODEL } from '@/services/videoJobsService';
-import { Clapperboard, Loader2 } from 'lucide-react';
+import { listVideoModels, MANIM_VIDEO_MODEL, VEO_VIDEO_MODEL } from '@/services/videoJobsService';
+import { ChevronDown, Clapperboard, Loader2, Shapes, Sparkles, Video } from 'lucide-react';
 
 const QUALITY_OPTIONS = [
   { value: 'low', label: 'Low', description: 'Fast preview' },
@@ -34,6 +37,24 @@ const PRESETS = [
 
 const selectClasses = 'h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
+const modelPresentation = {
+  manim: { icon: Shapes, description: 'Diagrams, labels, and animated shapes' },
+  veo: { icon: Sparkles, description: 'AI video from page content or an instruction' },
+};
+
+function ModelLabel({ model, description }) {
+  const { icon: Icon = Video, description: defaultDescription } = modelPresentation[model.id] ?? {};
+  return <>
+    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+      <Icon aria-hidden="true" className="size-4" />
+    </span>
+    <span className="min-w-0 text-left">
+      <span className="block text-sm font-medium">{model.label}</span>
+      {(description || defaultDescription) && <span className="block text-xs font-normal text-muted-foreground">{description || defaultDescription}</span>}
+    </span>
+  </>;
+}
+
 export default function ManimVideoDialog({
   open,
   onOpenChange,
@@ -51,10 +72,11 @@ export default function ManimVideoDialog({
     queryFn: ({ signal }) => listVideoModels({ signal }),
     enabled: open,
   });
-  const models = catalog.data ?? [MANIM_VIDEO_MODEL];
+  const models = catalog.data ?? (catalog.isError ? [MANIM_VIDEO_MODEL] : []);
   const videoModels = models.filter((model) => model.kind === 'video');
   const planningModels = models.filter((model) => model.kind === 'planning');
   const selectedModel = videoModels.find((model) => model.id === modelId) ?? videoModels[0];
+  const showUnavailableVeo = !videoModels.some((model) => model.id === VEO_VIDEO_MODEL.id);
 
   const getPresetModel = (presetId) => {
     const compatible = videoModels.filter((model) => model.presets?.includes(presetId));
@@ -103,16 +125,36 @@ export default function ManimVideoDialog({
 
         <div className="mt-6 space-y-5">
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="page-video-model">Video model</label>
-            <select id="page-video-model" className={selectClasses} value={selectedModel?.id ?? ''}
-              disabled={loading || !videoModels.length} onChange={(event) => {
-                setModelId(event.target.value);
-                if (!videoModels.find((model) => model.id === event.target.value)?.presets?.includes(preset)) setPreset('');
-              }}>
-              {!videoModels.length && <option value="">No video models available</option>}
-              {videoModels.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-            </select>
-            {catalog.isError && <p className="text-xs text-muted-foreground">Couldn’t refresh video models.</p>}
+            <span id="page-video-model-label" className="text-sm font-medium">Video model</span>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" aria-labelledby="page-video-model-label page-video-model-value"
+                  disabled={loading || catalog.isPending}
+                  className="h-auto min-h-12 w-full justify-between gap-3 rounded-lg bg-background px-3 py-2 text-foreground">
+                  <span id="page-video-model-value" className="flex min-w-0 items-center gap-3">
+                    {selectedModel ? <ModelLabel model={selectedModel} /> : catalog.isPending ? 'Checking video models…' : 'No video models available'}
+                  </span>
+                  <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="z-[60] w-[var(--radix-dropdown-menu-trigger-width)] rounded-lg p-1">
+                <DropdownMenuRadioGroup value={selectedModel?.id ?? ''} onValueChange={(id) => {
+                  setModelId(id);
+                  if (!videoModels.find((model) => model.id === id)?.presets?.includes(preset)) setPreset('');
+                }}>
+                  {videoModels.map((model) => <DropdownMenuRadioItem key={model.id} value={model.id} className="gap-3 py-2">
+                    <ModelLabel model={model} />
+                  </DropdownMenuRadioItem>)}
+                  {showUnavailableVeo && <DropdownMenuRadioItem value={VEO_VIDEO_MODEL.id} disabled className="gap-3 py-2">
+                    <ModelLabel model={VEO_VIDEO_MODEL} description={catalog.isError ? 'Availability could not be checked' : 'Unavailable on this server'} />
+                  </DropdownMenuRadioItem>}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {catalog.isError && <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <p role="status">Couldn’t refresh video models.</p>
+              <Button type="button" variant="ghost" size="sm" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Retry</Button>
+            </div>}
           </div>
           {planningModels.length > 0 && (
             <div className="space-y-2">
