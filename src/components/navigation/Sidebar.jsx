@@ -22,6 +22,7 @@ import {
   Users,
   ShieldCheck,
   Library,
+  Bot,
 } from 'lucide-react';
 
 const baseSections = [
@@ -62,6 +63,7 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
   const isAdmin = mode === 'admin';
   const workspace = useWorkspace();
   const isEnterprise = mode === 'enterprise';
+  const canManageWebsiteAgent = isEnterprise && ['OWNER', 'ADMIN'].includes(workspace?.account?.role);
   const pathFor = workspace?.pathFor || ((path) => path);
   const homePath = isAdmin ? '/admin/enterprise-approvals' : isEnterprise ? '/v2/enterprise-home' : '/dashboard';
   const { user, appUser, billing } = useAuth();
@@ -89,13 +91,14 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
     if (isEnterprise) sections.push({
       label: 'Enterprise',
       items: [
+        ...(canManageWebsiteAgent ? [{ name: 'Agent', icon: Bot, to: '/v2/enterprise-home/our-agent', testId: 'our-agent-sidebar-link' }] : []),
         { name: 'Knowledge Base', icon: Library, to: '/v2/enterprise-home/knowledge-base' },
         { name: 'Administration', icon: ShieldCheck, to: '/v2/enterprise-home/administration' },
       ],
     });
 
     return sections;
-  }, [hasBooks, isAdmin, isEnterprise]);
+  }, [canManageWebsiteAgent, hasBooks, isAdmin, isEnterprise]);
 
   const openUsageDialog = async () => {
     setUsageDialogOpen(true);

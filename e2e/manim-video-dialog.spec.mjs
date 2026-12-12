@@ -38,6 +38,14 @@ test.describe('Manim video dialog', () => {
 
     await clickGenerateBtn(page, generateBtn);
     await expect(page.getByTestId('manim-video-dialog')).toBeVisible({ timeout: 5000 });
+    const model = page.getByRole('button', { name: /^Video model Manim/ });
+    await model.click();
+    await expect(page.getByRole('menuitemradio', { name: /^Manim/ })).toHaveAttribute('aria-checked', 'true');
+    const veo = page.getByRole('menuitemradio', { name: /^Google Veo/ });
+    await expect(veo).toBeDisabled();
+    await expect(veo).toContainText('Unavailable on this server');
+    await page.keyboard.press('Escape');
+    await expect(model).toBeFocused();
   });
 
   test('page header opens the generation prompt while clip status is still loading', async ({ page }) => {
@@ -106,7 +114,7 @@ test.describe('Manim video dialog', () => {
     const generateBtn = await openBookAndGetGenerateBtn(page);
 
     await clickGenerateBtn(page, generateBtn);
-    await expect(page.getByLabel('Video model')).toHaveValue('manim');
+    await expect(page.getByRole('button', { name: /^Video model Manim/ })).toBeVisible();
     await expect(page.getByTestId('manim-video-instruction')).toBeVisible();
     await expect(page.getByTestId('manim-video-quality-selector')).toBeVisible();
     await expect(page.getByTestId('manim-quality-low')).toBeVisible();
@@ -155,18 +163,27 @@ test.describe('Manim video dialog', () => {
     }));
     await clickGenerateBtn(page, await openBookAndGetGenerateBtn(page));
 
-    const model = page.getByLabel('Video model');
+    const model = page.getByRole('button', { name: /^Video model/ });
     const planningModel = page.getByLabel('Planning model');
     const instruction = page.getByTestId('manim-video-instruction');
-    await expect(model.getByRole('option')).toHaveText(['Manim', 'Google Veo']);
     await expect(planningModel.getByRole('option')).toHaveText(['Automatic', 'GPT-6 Luna', 'Claude Sonnet']);
+    await model.press('Enter');
+    await expect(page.getByRole('menuitemradio', { name: /^Manim/ })).toBeVisible();
+    const veoOption = page.getByRole('menuitemradio', { name: /^Google Veo/ });
+    await expect(veoOption).toBeEnabled();
+    await expect(veoOption).toContainText('AI video from page content or an instruction');
+    await page.keyboard.press('End');
+    await expect(veoOption).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(model).toContainText('Google Veo');
+    await expect(page.getByTestId('manim-video-quality-selector')).toBeHidden();
 
     await page.getByRole('button', { name: 'Summarize as a video' }).click();
-    await expect(model).toHaveValue('veo');
+    await expect(model).toContainText('Google Veo');
     await expect(instruction).toHaveValue(/summarize the main ideas/i);
     await expect(page.getByTestId('manim-video-quality-selector')).toBeHidden();
     await page.getByRole('button', { name: 'Animate shapes' }).click();
-    await expect(model).toHaveValue('manim');
+    await expect(model).toContainText('Manim');
     await expect(instruction).toHaveValue(/shapes, labels, and motion/i);
     await expect(page.getByTestId('manim-video-quality-selector')).toBeVisible();
 

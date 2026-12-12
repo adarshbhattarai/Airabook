@@ -180,6 +180,14 @@ export const MANIM_VIDEO_MODEL = {
   supportsRenderQuality: true,
 };
 
+export const VEO_VIDEO_MODEL = {
+  id: 'veo',
+  label: 'Google Veo',
+  kind: 'video',
+  presets: ['summarize'],
+  supportsRenderQuality: false,
+};
+
 export const listVideoModels = async ({ signal } = {}) => {
   const response = await request(
     springUrl(SERVICE_ENDPOINTS.spring.paths.videoModels, {}, { details: true }),
@@ -190,6 +198,7 @@ export const listVideoModels = async ({ signal } = {}) => {
 
   return models.map((model) => {
     if (model === MANIM_VIDEO_MODEL.id) return MANIM_VIDEO_MODEL;
+    if (model === VEO_VIDEO_MODEL.id) return VEO_VIDEO_MODEL;
     if (typeof model === 'string') {
       return { id: model, label: model, kind: 'video', presets: ['summarize'] };
     }
