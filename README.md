@@ -59,7 +59,7 @@ This repository is the Airabook web app.
 
 - **Frontend:** React 18, Vite, React Router, Tailwind CSS, Radix UI (shadcn)
 - **Platform:** Firebase Auth, Firestore, Storage, Hosting and Cloud Functions
-- **Testing:** Vitest and Playwright
+- **Testing:** Node test runner and Playwright
 
 The AI agent, voice and video services run in a separate backend service.
 
