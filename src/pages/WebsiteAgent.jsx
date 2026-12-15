@@ -17,7 +17,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Check, ChevronDown, Loader2, MessageCircle, Palette, Settings2 } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, FileText, Loader2, MessageCircle, Palette, RefreshCw, Settings2 } from 'lucide-react';
 
 const ACCESS_ROLES = new Set(['OWNER', 'ADMIN']);
 const ACCENTS = [
@@ -55,6 +55,23 @@ const requestConfiguration = (configuration) => ({
 });
 
 const errorBody = (error) => error?.response?.error || error?.response?.data?.error || {};
+
+// Loading saved settings must never fall back to defaults: publishing defaults would overwrite the live chatbot.
+export const describeLoadError = (error) => {
+  const body = errorBody(error);
+  const status = error?.status;
+  const requestId = body.requestId || error?.response?.requestId || '';
+  if (status === 404 && body.code === 'WEBSITE_AGENT_WORKSPACE_NOT_FOUND') {
+    return { title: 'Chatbots aren’t available for this workspace', detail: body.message || 'Only Enterprise workspaces can publish a website chatbot.', retry: false, requestId };
+  }
+  if (status === 404 || status === 502 || status === 503 || status === 504 || !status) {
+    return { title: 'Couldn’t load your chatbot settings', detail: 'The Airabook backend didn’t respond as expected. It may be updating; try again in a minute.', retry: true, requestId };
+  }
+  if (status === 401 || status === 403) {
+    return { title: 'You don’t have access to these chatbot settings', detail: body.message || 'Ask a workspace owner or admin for access.', retry: false, requestId };
+  }
+  return { title: 'Couldn’t load your chatbot settings', detail: body.message || error?.message || 'Something went wrong.', retry: true, requestId };
+};
 
 function WebsiteAgentEditor({ account }) {
   const { user } = useAuth();
@@ -209,10 +226,29 @@ function WebsiteAgentEditor({ account }) {
   }));
 
   if (agentQuery.isPending) {
-    return <div role="status" className="flex min-h-[28rem] items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Loading your agent settings…</div>;
+    return <div role="status" className="flex min-h-[28rem] items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Loading your chatbot settings…</div>;
   }
   if (agentQuery.isError) {
-    return <div className="p-6"><div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{agentQuery.error?.message || 'Unable to load your agent settings.'}</div><Button variant="outline" className="mt-4" onClick={() => void agentQuery.refetch()}>Retry</Button></div>;
+    const problem = describeLoadError(agentQuery.error);
+    return (
+      <div className="flex min-h-[28rem] items-center justify-center p-6">
+        <div role="alert" data-testid="website-agent-load-error" className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-appSoft">
+          <div className="flex items-start gap-3">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-foreground">{problem.title}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{problem.detail}</p>
+              {(agentQuery.error?.status || problem.requestId) && <p className="mt-3 font-mono text-xs text-muted-foreground">
+                {agentQuery.error?.status ? `HTTP ${agentQuery.error.status}` : ''}{problem.requestId ? ` · request ${problem.requestId}` : ''}
+              </p>}
+            </div>
+          </div>
+          {problem.retry && <Button variant="outline" className="mt-5 gap-2" disabled={agentQuery.isFetching} onClick={() => void agentQuery.refetch()}>
+            <RefreshCw aria-hidden="true" className={`h-4 w-4 ${agentQuery.isFetching ? 'animate-spin' : ''}`} />Retry
+          </Button>}
+        </div>
+      </div>
+    );
   }
 
   const accent = ACCENTS.find((item) => item.value === configuration.style.primaryColor) || ACCENTS[0];
@@ -222,15 +258,15 @@ function WebsiteAgentEditor({ account }) {
       <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-medium text-muted-foreground">Website chatbot · {account.name}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Agent</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Configure the answers and appearance visitors will see on your website.</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Chatbots</h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">Answers come only from the Knowledge Base collections you choose, and each answer cites the file and page it used.</p>
         </div>
         {publishedAt && <p className="text-xs text-muted-foreground">Last published {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(publishedAt))}</p>}
       </header>
 
       <div className="grid min-h-0 flex-1 gap-5 xl:grid-cols-[minmax(20rem,0.9fr)_minmax(24rem,1.1fr)]">
-        <Card as="section" aria-label="Agent settings" className="flex min-h-[34rem] flex-col overflow-hidden">
-          <div role="tablist" aria-label="Agent settings sections" className="flex border-b border-border px-3 pt-3 sm:px-5">
+        <Card as="section" aria-label="Chatbot settings" className="flex min-h-[34rem] flex-col overflow-hidden">
+          <div role="tablist" aria-label="Chatbot settings sections" className="flex border-b border-border px-3 pt-3 sm:px-5">
             <button type="button" role="tab" id="agent-configure-tab" aria-controls="agent-configure-panel" aria-selected={activeTab === 'configure'} onClick={() => setActiveTab('configure')}
               className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium ${activeTab === 'configure' ? 'border-app-iris text-app-iris' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
               <Settings2 aria-hidden="true" className="h-4 w-4" />Configure
@@ -244,8 +280,8 @@ function WebsiteAgentEditor({ account }) {
           <div id="agent-configure-panel" role="tabpanel" aria-labelledby="agent-configure-tab" hidden={activeTab !== 'configure'} className={`${activeTab === 'configure' ? 'block' : 'hidden'} flex-1 space-y-5 overflow-y-auto p-4 sm:p-5`}>
             <div className="space-y-2">
               <Label htmlFor="agent-instructions">Instructions</Label>
-              <Textarea id="agent-instructions" aria-label="Agent instructions" maxLength={12000} rows={5} value={configuration.instructions}
-                onChange={(event) => updateConfiguration({ instructions: event.target.value })} placeholder="Describe how your agent should help website visitors…" />
+              <Textarea id="agent-instructions" aria-label="Chatbot instructions" maxLength={12000} rows={5} value={configuration.instructions}
+                onChange={(event) => updateConfiguration({ instructions: event.target.value })} placeholder="Describe how your chatbot should help website visitors…" />
               <p className="text-xs text-muted-foreground">Set the tone and guidance for visitor questions.</p>
               {fieldErrors.instructions && <p role="alert" className="text-xs text-destructive">{fieldErrors.instructions}</p>}
             </div>
@@ -253,6 +289,7 @@ function WebsiteAgentEditor({ account }) {
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Knowledge Base collections</legend>
               <p className="text-xs text-muted-foreground">Visitors can only get answers from approved content in these collections.</p>
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><FileText aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />Files must be processed and published in Knowledge Base before they can be cited as sources.</p>
               {collectionsQuery.isPending ? <p role="status" className="py-3 text-sm text-muted-foreground">Loading collections…</p>
                 : collectionsQuery.isError ? <div role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">Unable to load collections. <button type="button" className="underline" onClick={() => void collectionsQuery.refetch()}>Retry</button></div>
                   : collections.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No collections yet. Create one in Knowledge Base first.</p>
@@ -308,7 +345,7 @@ function WebsiteAgentEditor({ account }) {
 
         <Card as="section" aria-labelledby="agent-preview-heading" className="flex min-h-[34rem] flex-col overflow-hidden p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <div className="min-w-0"><div className="flex items-center gap-2"><MessageCircle aria-hidden="true" className="h-4 w-4 text-app-iris" /><h2 id="agent-preview-heading" className="text-base font-semibold">Chatbot Preview</h2></div><p className="mt-1 text-xs text-muted-foreground">Try a visitor question with the settings you’re editing.</p></div>
+            <div className="min-w-0"><div className="flex items-center gap-2"><MessageCircle aria-hidden="true" className="h-4 w-4 text-app-iris" /><h2 id="agent-preview-heading" className="text-base font-semibold">Chatbot Preview</h2></div><p className="mt-1 text-xs text-muted-foreground">Try a visitor question with the settings you’re editing. Sources appear under each answer.</p></div>
             <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">Preview</span>
           </div>
           <WebsiteAgentPreview configuration={configuration} onPreviewQuestion={previewQuestion} />
@@ -316,7 +353,7 @@ function WebsiteAgentEditor({ account }) {
       </div>
 
       <footer className="sticky bottom-0 z-20 -mx-4 mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-        <div className="min-w-0"><p role="status" className="text-sm text-muted-foreground">{announcement || (publicationId ? 'Publish to make these changes available to new website chats.' : 'Your website agent has not been published yet.')}</p></div>
+        <div className="min-w-0"><p role="status" className="text-sm text-muted-foreground">{announcement || (publicationId ? 'Publish to make these changes available to new website chats.' : 'Your website chatbot has not been published yet.')}</p></div>
         <Button type="button" onClick={() => void publish()} disabled={publishing || agentQuery.isPending} className="min-w-36 gap-2">
           {publishing && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}{publishing ? 'Publishing…' : pendingAttempt.current ? 'Retry Publish' : 'Publish'}
         </Button>
@@ -329,7 +366,7 @@ export default function WebsiteAgent() {
   const workspace = useWorkspace();
   if (workspace?.loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading workspace access…</p>;
   if (workspace?.error) return <div role="alert" className="m-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{workspace.error}</div>;
-  if (workspace?.mode !== 'enterprise' || !workspace.account) return <div role="alert" className="m-6 rounded-xl border border-border bg-card p-5 text-sm">Select an Enterprise workspace to open Agent.</div>;
-  if (!ACCESS_ROLES.has(workspace.account.role)) return <div className="m-6 max-w-xl rounded-2xl border border-border bg-card p-6 shadow-appSoft"><h1 className="text-xl font-semibold">Agent</h1><p role="alert" className="mt-2 text-sm text-muted-foreground">Only workspace owners and admins can configure the website agent.</p></div>;
+  if (workspace?.mode !== 'enterprise' || !workspace.account) return <div role="alert" className="m-6 rounded-xl border border-border bg-card p-5 text-sm">Select an Enterprise workspace to open Chatbots.</div>;
+  if (!ACCESS_ROLES.has(workspace.account.role)) return <div className="m-6 max-w-xl rounded-2xl border border-border bg-card p-6 shadow-appSoft"><h1 className="text-xl font-semibold">Chatbots</h1><p role="alert" className="mt-2 text-sm text-muted-foreground">Only workspace owners and admins can configure the website chatbot.</p></div>;
   return <WebsiteAgentEditor key={workspace.account.id} account={workspace.account} />;
 }

@@ -91,7 +91,7 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
     if (isEnterprise) sections.push({
       label: 'Enterprise',
       items: [
-        ...(canManageWebsiteAgent ? [{ name: 'Agent', icon: Bot, to: '/v2/enterprise-home/our-agent', testId: 'our-agent-sidebar-link' }] : []),
+        ...(canManageWebsiteAgent ? [{ name: 'Chatbots', icon: Bot, to: '/v2/enterprise-home/our-agent', testId: 'our-agent-sidebar-link' }] : []),
         { name: 'Knowledge Base', icon: Library, to: '/v2/enterprise-home/knowledge-base' },
         { name: 'Administration', icon: ShieldCheck, to: '/v2/enterprise-home/administration' },
       ],
