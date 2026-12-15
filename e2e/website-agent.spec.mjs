@@ -78,9 +78,10 @@ function previewFrameHtml() {
   </script></body></html>`;
 }
 
-async function fixture(page, { role = 'OWNER', direct = false } = {}) {
+async function fixture(page, { role = 'OWNER', direct = false, loadFailures = [] } = {}) {
   const state = {
     role,
+    loadFailures: [...loadFailures],
     settings: initialSettings(),
     calls: [],
     previewRequests: [],
@@ -121,7 +122,11 @@ async function fixture(page, { role = 'OWNER', direct = false } = {}) {
     if (path === `/api/v1/accounts/${accountId}/knowledge-groups`) {
       return reply({ items: [{ id: 'collection-trekking', name: 'Trekking', description: 'Approved travel guides', createdAt: '2026-01-01T00:00:00Z' }], page: { number: 1, totalPages: 1 } });
     }
-    if (path === `/api/v1/accounts/${accountId}/website-agent` && method === 'GET') return reply(state.settings);
+    if (path === `/api/v1/accounts/${accountId}/website-agent` && method === 'GET') {
+      const failure = state.loadFailures.shift();
+      if (failure) return reply(failure.body, failure.status);
+      return reply(state.settings);
+    }
     if (path === `/api/v1/accounts/${accountId}/website-agent/preview` && method === 'POST') {
       state.previewRequests.push({ body, headers });
       if (state.previewMode === 'error') return reply({ error: { code: 'AGENT_PREVIEW_UNAVAILABLE', message: 'Preview service is unavailable.' } }, 503);
@@ -164,7 +169,7 @@ async function fixture(page, { role = 'OWNER', direct = false } = {}) {
   return { state, pageErrors };
 }
 
-const editorPath = (page) => page.getByRole('heading', { name: 'Agent', exact: true });
+const editorPath = (page) => page.getByRole('heading', { name: 'Chatbots', exact: true });
 const preview = (page) => page.frameLocator('iframe[title="Chatbot Preview"]');
 
 test('owners can configure both tabs and preview the current draft without opening a visitor session', async ({ page }) => {
@@ -173,10 +178,10 @@ test('owners can configure both tabs and preview the current draft without openi
   await page.getByTestId('our-agent-sidebar-link').click();
   await expect(editorPath(page)).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/v2/enterprise-home/our-agent\\?accountId=${accountId}`));
-  await expect(page.getByLabel('Agent instructions')).toHaveValue('Help visitors plan Gurkha trips.');
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Help visitors plan Gurkha trips.');
   await expect(page.getByLabel('Select Trekking')).toBeVisible();
 
-  await page.getByLabel('Agent instructions').fill('Use approved Gurkha travel guides and cite them.');
+  await page.getByLabel('Chatbot instructions').fill('Use approved Gurkha travel guides and cite them.');
   await page.getByLabel('Select Trekking').check();
   await page.getByLabel('Show contact when the chatbot can’t answer').click();
   await page.getByLabel('Public contact details').fill('travel@example.test');
@@ -196,7 +201,7 @@ test('owners can configure both tabs and preview the current draft without openi
   await expect(preview(page).locator('#preview-title')).toHaveText('Gurkha Travel Assistant');
   await expect(preview(page).locator('#preview-welcome')).toHaveText('Namaste! Ask about your trip.');
   await page.getByRole('tab', { name: 'Configure' }).click();
-  await expect(page.getByLabel('Agent instructions')).toHaveValue('Use approved Gurkha travel guides and cite them.');
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Use approved Gurkha travel guides and cite them.');
   await expect(page.getByLabel('Select Trekking')).toBeChecked();
   await expect(page.getByLabel('Public contact details')).toHaveValue('travel@example.test');
 
@@ -263,7 +268,7 @@ test('keeps the Agent Window usable on a narrow mobile viewport', async ({ page 
 test('publishes both tabs once with the previous version and reloads the normalized publication', async ({ page }) => {
   const { state } = await fixture(page, { direct: true });
   await expect(editorPath(page)).toBeVisible();
-  await page.getByLabel('Agent instructions').fill('Publish the approved travel guidance.');
+  await page.getByLabel('Chatbot instructions').fill('Publish the approved travel guidance.');
   await page.getByLabel('Select Trekking').check();
   await page.getByRole('tab', { name: 'Style' }).click();
   await page.getByLabel('Chatbot title').fill('Published Gurkha Agent');
@@ -288,7 +293,7 @@ test('publishes both tabs once with the previous version and reloads the normali
   await expect(page.locator('footer [role="status"]')).toContainText('Your website agent has been published.');
 
   await page.goto('/e2e/fixtures/websiteAgent.html?role=OWNER&direct=1');
-  await expect(page.getByLabel('Agent instructions')).toHaveValue('Publish the approved travel guidance.');
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Publish the approved travel guidance.');
   await page.getByRole('tab', { name: 'Style' }).click();
   await expect(page.getByLabel('Chatbot title')).toHaveValue('Published Gurkha Agent');
   expect(state.calls.filter(({ path, method }) => path.endsWith('/website-agent') && method === 'GET')).toHaveLength(2);
@@ -310,7 +315,7 @@ test('keeps draft values and focuses a server validation error on the correct fi
 test('retries a timed-out publication with the original body and idempotency key', async ({ page }) => {
   const { state } = await fixture(page, { direct: true });
   await expect(editorPath(page)).toBeVisible();
-  await page.getByLabel('Agent instructions').fill('Retry the same publication safely.');
+  await page.getByLabel('Chatbot instructions').fill('Retry the same publication safely.');
   state.publishMode = 'timeout-once';
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const retry = page.getByRole('button', { name: 'Retry Publish', exact: true });
@@ -325,14 +330,14 @@ test('retries a timed-out publication with the original body and idempotency key
 test('keeps edits visible on a stale publication conflict until the owner reloads', async ({ page }) => {
   const { state } = await fixture(page, { direct: true });
   await expect(editorPath(page)).toBeVisible();
-  await page.getByLabel('Agent instructions').fill('Keep this draft while the conflict is shown.');
+  await page.getByLabel('Chatbot instructions').fill('Keep this draft while the conflict is shown.');
   state.publishMode = 'conflict';
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const alert = page.getByRole('alert').filter({ hasText: 'Another version was published.' });
   await expect(alert).toBeVisible();
-  await expect(page.getByLabel('Agent instructions')).toHaveValue('Keep this draft while the conflict is shown.');
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Keep this draft while the conflict is shown.');
   await alert.getByRole('button', { name: 'Reload latest settings' }).click();
-  await expect(page.getByLabel('Agent instructions')).toHaveValue('Latest settings from another admin.');
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Latest settings from another admin.');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -340,7 +345,30 @@ test('hides Agent in the sidebar and denies direct editor access to a member', a
   await fixture(page, { role: 'MEMBER' });
   await expect(page.getByTestId('our-agent-sidebar-link')).toHaveCount(0);
   await page.goto('/e2e/fixtures/websiteAgent.html?role=MEMBER&direct=1');
-  await expect(page.getByRole('heading', { name: 'Agent', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chatbots', exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Only workspace owners and admins');
-  await expect(page.getByLabel('Agent instructions')).toHaveCount(0);
+  await expect(page.getByLabel('Chatbot instructions')).toHaveCount(0);
+});
+
+test('a failed settings load shows a clear error with Retry instead of default settings', async ({ page }) => {
+  const { state } = await fixture(page, { direct: true, loadFailures: [
+    { status: 404, body: { status: 404, error: 'Not Found', path: `/api/v1/accounts/${accountId}/website-agent` } },
+  ] });
+  const problem = page.getByTestId('website-agent-load-error');
+  await expect(problem).toContainText('Couldn’t load your chatbot settings');
+  await expect(problem).toContainText('HTTP 404');
+  await expect(page.getByLabel('Chatbot instructions')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+  await problem.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Help visitors plan Gurkha trips.');
+  expect(state.publishRequests).toHaveLength(0);
+});
+
+test('a workspace without chatbot support is told so without a Retry button', async ({ page }) => {
+  await fixture(page, { direct: true, loadFailures: [
+    { status: 404, body: { error: { code: 'WEBSITE_AGENT_WORKSPACE_NOT_FOUND', message: 'This workspace does not support a website agent.' } } },
+  ] });
+  const problem = page.getByTestId('website-agent-load-error');
+  await expect(problem).toContainText('Chatbots aren’t available for this workspace');
+  await expect(problem.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 });
