@@ -184,9 +184,9 @@ function KnowledgeBaseWorkspace({ account }) {
     }
   };
 
-  const collectionDeletionAction = (collection) => <KnowledgeCollectionDeletionAction
+  const collectionDeletionAction = (collection, asMenu = false) => <KnowledgeCollectionDeletionAction
     collection={collection} check={statusByGroup.get(collection.id)} tracked={trackedIds.includes(collection.id)}
-    canManage={canManageCollections} onDelete={openCollectionDeletion}
+    canManage={canManageCollections} onDelete={openCollectionDeletion} asMenu={asMenu}
   />;
   const collectionDeleteDialog = <KnowledgeCollectionDeleteDialog
     target={collectionToDelete} submitting={submittingCollectionDeletion} error={collectionDeleteError}
@@ -291,7 +291,7 @@ function KnowledgeBaseWorkspace({ account }) {
       <KnowledgeCollectionDetail key={collectionId} collection={collection}
         workspaceFiles={files} hasFileData={hasFileData} fileState={fileState}
         collectionPath={collectionPath} account={account} collections={collections} heading={heading}
-        deletionAction={collection && collectionDeletionAction(collection)} indexingFor={indexingFor}
+        deletionAction={collection && collectionDeletionAction(collection, true)} indexingFor={indexingFor}
         onDeleteFile={requestFileDeletion}
         onUploadFile={fileAccessDenied || collectionLocked(collectionId) ? undefined : uploadFile}
         onSaveCollection={canManageCollections && !collectionLocked(collectionId) ? saveCollection : undefined} />

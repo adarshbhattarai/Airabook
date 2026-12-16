@@ -1657,7 +1657,7 @@ test('System Admin gets three destinations and a separate Admin sidebar', async 
   await expect(page.getByTestId('admin-shell')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Platform administration' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Books', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText('Personal workspace', { exact: true })).toBeVisible();
@@ -1685,7 +1685,7 @@ test('Admin sidebar collapse persists through refresh and workspace switching', 
   await expect(navigation.getByRole('link', { name: 'Users & resources', exact: true })).not.toHaveAttribute('aria-current', 'page');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Personal account', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible();
@@ -1842,7 +1842,7 @@ test('Enterprise API key ignores a late response after switching workspaces', as
   await expect(page.getByRole('status')).toContainText('Loading API key');
   await expect.poll(() => Boolean(firstRequest)).toBe(true);
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Second Team', exact: true }).click();
   await page.getByRole('link', { name: 'Administration', exact: true }).click();
   await expect(page.getByText('Second Team · Manage your team and account access.')).toBeVisible();
@@ -2175,7 +2175,7 @@ test('Enterprise shares the creation landing page and content navigation, Person
   const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard', realDashboard: true, withBooks: true });
   await expect(page.getByRole('heading', { name: 'What do you want to create?' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Administration', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
   await expect(page.getByRole('heading', { name: 'What do you want to create?' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Enterprise navigation' });
@@ -2196,7 +2196,7 @@ test('Enterprise shares the creation landing page and content navigation, Person
   await expect(page.getByRole('heading', { name: 'Organization Overview' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Administration', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: '/tmp/airabook-enterprise-shared-administration.png' });
-  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'What do you want to create?' })).toBeVisible();
@@ -2370,8 +2370,7 @@ test('chooser supports keyboard selection and mobile Admin navigation', async ({
   await admin.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('admin-shell')).toBeVisible();
-  await page.getByRole('button', { name: 'Open admin navigation' }).click();
-  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
@@ -2513,7 +2512,7 @@ test('Enterprise profile switches organizations and persists the exact account',
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one', accounts: [personal, enterprise, second] });
   await expect(page.getByRole('navigation', { name: 'Enterprise navigation' })).toBeVisible();
   await expect(page.getByText('Airabook Team', { exact: true })).toBeVisible();
-  await expect(page.locator('header').getByRole('button', { name: 'Switch workspace', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Switch workspace', exact: true })).toHaveCount(0);
   await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Second Team' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard page' })).toBeVisible();
@@ -2534,13 +2533,40 @@ test('Enterprise ADMIN profile hides platform Admin and inactive memberships', a
   await expect(page.getByRole('menuitemradio', { name: 'Suspended Team' })).toHaveCount(0);
 });
 
-test('profile switching handles an API outage with in-menu retry', async ({ page }) => {
+test('profile switching uses cached workspaces during an API outage', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard' });
   await openProfileWorkspaces(page);
   state.failMe = true;
   await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
+  await expect(page).toHaveURL(/accountId=team-one$/);
+  await expect(page.getByRole('navigation', { name: 'Enterprise navigation' })).toBeVisible();
+  await expect(page.getByText('Retry workspace access', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
+  state.failMe = false;
+});
+
+test('profile switching shows the menu without a network round trip', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard' });
+  await expect(page.getByRole('button', { name: 'Open profile menu' })).toBeVisible();
+  await expect.poll(() => state.calls.filter((call) => call === '/api/v1/me').length).toBeGreaterThan(0);
+  const before = state.calls.filter((call) => call === '/api/v1/me').length;
+  let release;
+  state.meGate = new Promise((resolve) => { release = resolve; });
+  try {
+    await openProfileWorkspaces(page);
+    await expect(page.getByText('Loading workspaces…', { exact: true })).toHaveCount(0);
+    await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
+    await expect(page).toHaveURL(/accountId=team-one$/);
+  } finally { release(); }
+  await expect.poll(() => state.calls.filter((call) => call === '/api/v1/me').length).toBeGreaterThan(before);
+  expect(state.crashes).toEqual([]);
+});
+
+test('profile menu recovers from a cold-cache API outage with in-menu retry', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard', failMe: true });
+  await page.getByRole('button', { name: 'Open profile menu' }).click();
+  await page.getByRole('menuitem', { name: /Switch workspace/ }).click();
   await expect(page.getByRole('alert')).toContainText('Workspace service unavailable');
-  await expect(page).toHaveURL(/\/dashboard$/);
   state.failMe = false;
   await page.getByRole('menuitem', { name: 'Try again' }).click();
   await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
@@ -2548,26 +2574,27 @@ test('profile switching handles an API outage with in-menu retry', async ({ page
   await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
 });
 
-test('revoked workspace access stays in the profile menu without redirecting', async ({ page }) => {
+test('revoked workspace access is caught by background revalidation after switching', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard' });
   await openProfileWorkspaces(page);
   state.accounts = [personal];
   await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
-  await expect(page.getByRole('alert')).toContainText('no longer available');
-  await expect(page.getByRole('menuitemradio', { name: 'Airabook Team' })).toHaveCount(0);
+  // The cached switch is optimistic; the refreshed profile no longer includes the workspace.
   await expect(page).toHaveURL(/\/dashboard$/);
-  await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Enterprise navigation' })).toHaveCount(0);
+  await openProfileWorkspaces(page);
+  await expect(page.getByRole('menuitemradio', { name: 'Airabook Team' })).toHaveCount(0);
 });
 
-test('profile selection revalidates a removed System Admin role', async ({ page }) => {
+test('a removed System Admin role is caught by background revalidation', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, systemRole: 'SYSTEM_ADMIN', initialRoute: '/dashboard' });
   await openProfileWorkspaces(page);
   state.systemRole = 'USER';
   await page.getByRole('menuitemradio', { name: 'Admin dashboard' }).click();
-  await expect(page.getByRole('alert')).toContainText('System Admin access is no longer available');
-  await expect(page.getByRole('menuitemradio', { name: 'Admin dashboard' })).toHaveCount(0);
+  // AdminRoute sends the user back to the chooser once the refreshed role arrives.
+  await expect(page.getByTestId('workspace-chooser')).toBeVisible();
   await expect(page.getByTestId('admin-shell')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Admin dashboard' })).toHaveCount(0);
 });
 
 test('selecting the current workspace preserves the Personal deep link', async ({ page }) => {
@@ -2605,10 +2632,9 @@ test('desktop profile submenu supports keyboard entry, selection, and Escape foc
 });
 
 test('an errored profile submenu still dismisses with Escape and can reopen', async ({ page }) => {
-  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard' });
-  await openProfileWorkspaces(page);
-  state.failMe = true;
-  await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
+  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard', failMe: true });
+  await page.getByRole('button', { name: 'Open profile menu' }).click();
+  await page.getByRole('menuitem', { name: /Switch workspace/ }).click();
   await expect(page.getByRole('alert')).toContainText('Workspace service unavailable');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);

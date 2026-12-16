@@ -4,7 +4,6 @@ import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
-import { WorkspaceSwitcher } from '@/components/workspace/WorkspaceMenu';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -193,12 +192,6 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
 
       {/* Footer / User / Toggle */}
       <div className="p-3 border-t border-app-gray-300 space-y-2">
-        <WorkspaceSwitcher mode={mode} account={workspace?.account} onSelected={onNavigate}>
-          <button type="button" aria-label="Switch workspace" title={collapsed ? 'Switch workspace' : ''}
-            className={`flex w-full items-center gap-3 px-3 py-2 text-sm text-app-gray-600 hover:bg-app-gray-50 rounded-xl transition-colors ${collapsed ? 'justify-center' : ''}`}>
-            <Building2 className="h-4 w-4 min-w-[16px]" />{!collapsed && <span>Switch workspace</span>}
-          </button>
-        </WorkspaceSwitcher>
         {!isAdmin && <button
           type="button"
           onClick={openUsageDialog}
