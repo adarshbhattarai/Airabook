@@ -44,7 +44,10 @@ test.describe('Manim video dialog', () => {
     const veo = page.getByRole('menuitemradio', { name: /^Google Veo/ });
     await expect(veo).toBeDisabled();
     await expect(veo).toContainText('Unavailable on this server');
+    // Radix moves focus into the menu after it opens; pressing keys earlier is racy on slow CI runners.
+    await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
     await expect(model).toBeFocused();
   });
 
