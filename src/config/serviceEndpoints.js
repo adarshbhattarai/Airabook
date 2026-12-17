@@ -84,6 +84,8 @@ export const SERVICE_ENDPOINTS = {
       accountFileContent: import.meta.env.VITE_SPRING_ACCOUNT_FILE_CONTENT_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/content',
       accountFileReferences: import.meta.env.VITE_SPRING_ACCOUNT_FILE_REFERENCES_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/references',
       accountFileVectorize: import.meta.env.VITE_SPRING_ACCOUNT_FILE_VECTORIZE_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/vectorize',
+      accountFileImportUrl: import.meta.env.VITE_SPRING_ACCOUNT_FILE_IMPORT_URL_ENDPOINT || 'api/v1/accounts/{accountId}/files/import-url',
+      accountFileExecution: import.meta.env.VITE_SPRING_ACCOUNT_FILE_EXECUTION_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/executions/{executionId}',
       accountFileExecute: import.meta.env.VITE_SPRING_ACCOUNT_FILE_EXECUTE_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/execute',
     },
   },
