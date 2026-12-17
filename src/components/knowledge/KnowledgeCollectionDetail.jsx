@@ -40,7 +40,7 @@ export default function KnowledgeCollectionDetail({ collection, workspaceFiles, 
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:max-w-sm sm:justify-end">
-          {onUploadFile && <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploadFile={onUploadFile} />}
+          {onUploadFile && <KnowledgeUploadDialog collections={collections} collectionId={collection.id} onUploadFile={onUploadFile} triggerSize="sm" />}
           {onSaveCollection && <CreateCollectionDialog collections={collections} collection={collection} onSave={onSaveCollection} />}
           {deletionAction}
         </div>

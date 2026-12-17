@@ -1,6 +1,5 @@
 import { useWorkspace } from '@/context/WorkspaceContext';
 import React, { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { Building2, Check, Loader2, LogOut, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -33,19 +32,6 @@ const DestinationItems = ({ menu, onSelected, disabled = false }) => (
     {!menu.loading && !menu.error && !menu.destinations.length && <p className="px-3 py-3 text-sm text-muted-foreground">No active workspaces available.</p>}
   </>
 );
-
-/** Standalone switch buttons use the same destinations as the profile submenu. */
-export const WorkspaceSwitcher = ({ mode, account, children, onSelected }) => {
-  const [open, setOpen] = useState(false);
-  const menu = useWorkspaceMenu({ mode, account });
-  return <DropdownMenu open={open} onOpenChange={(next) => { setOpen(next); if (next && !menu.busy) menu.load(); }}>
-    <DropdownMenuTrigger asChild>{children || <Button type="button" variant="ghost" className="gap-2"><Building2 className="h-4 w-4" />Switch workspace</Button>}</DropdownMenuTrigger>
-    <DropdownMenuContent className={menuClass} collisionPadding={12}>
-      <DropdownMenuLabel className="text-sm text-muted-foreground">Switch workspace</DropdownMenuLabel>
-      <DestinationItems menu={menu} onSelected={() => { setOpen(false); onSelected?.(); }} />
-    </DropdownMenuContent>
-  </DropdownMenu>;
-};
 
 /** Shared profile menu across Personal, Enterprise, and platform administration. */
 export const WorkspaceProfileMenu = ({ mode: suppliedMode, account }) => {

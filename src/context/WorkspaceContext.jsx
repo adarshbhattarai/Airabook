@@ -26,6 +26,9 @@ export const WorkspaceProvider = ({ children }) => {
   const needsResolution = candidateId !== null || enterpriseRoute;
   const access = useQuery({ ...workspaceAccessOptions(user?.uid), enabled: !!user?.uid });
   const profile = access.data;
+  // A failed background refetch keeps showing cached access; only block on a cold
+  // cache or when the backend says the session is no longer authorized.
+  const blockingError = access.error && (!profile || [401, 403].includes(access.error.status)) ? access.error : null;
   const active = getActiveWorkspaces(profile);
   const personalAccount = active.find((item) => item.type === 'PERSONAL') || null;
   const enterprise = active.filter((item) => item.type === 'ENTERPRISE');
@@ -86,7 +89,7 @@ export const WorkspaceProvider = ({ children }) => {
   return <WorkspaceContext.Provider value={{
     account, personalAccount, actorUser: profile?.user, mode, pathFor,
     loading: needsResolution && access.isPending,
-    error: needsResolution ? access.error?.message : null,
+    error: needsResolution ? blockingError?.message ?? null : null,
     retry: () => access.refetch(),
     refreshAccess: () => access.refetch({ throwOnError: true }),
   }}>{children}</WorkspaceContext.Provider>;

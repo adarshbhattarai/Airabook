@@ -1,7 +1,8 @@
 import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Send, Sparkles, BookText, X, History, Plus, Loader2, Globe2 } from 'lucide-react';
+import { Send, Sparkles, BookText, X, History, Plus, Loader2, Globe2, Library, Check } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { streamAirabookAI } from '@/lib/aiStream';
@@ -18,6 +19,7 @@ import { executeChatUiAction } from '@/services/chatUiActionService';
 import StreamUiCards from '@/components/chat/StreamUiCards';
 import FileUploadControl from '@/components/files/FileUploadControl';
 import { linkAccountFile } from '@/services/accountFilesService';
+import { knowledgeCollectionsOptions } from '@/services/enterpriseQueries';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,7 +92,7 @@ const appendStreamingText = (currentText, nextText) => `${currentText || ''}${ne
 const Dashboard = () => {
   const workspace = useWorkspace();
   const location = useLocation();
-  const { appUser } = useAuth();
+  const { appUser, user } = useAuth();
   const [prompt, setPrompt] = useState('');
   const [researchMode, setResearchMode] = useState(false);
   const [draftFiles, setDraftFiles] = useState([]);
@@ -118,7 +120,24 @@ const Dashboard = () => {
   const messagesRef = useRef(messages);
   const conversationIdRef = useRef(conversationId);
   const uploadAccountId = workspace?.account?.id || workspace?.personalAccount?.id || '';
+  // Only enterprise workspaces have a knowledge base. Never fall back to the personal account here:
+  // the backend checks workspace access for this ID.
+  const knowledgeAccountId = workspace?.mode === 'enterprise' ? (workspace?.account?.id || '') : '';
+  const [selectedCollectionId, setSelectedCollectionId] = useState('');
+  const collectionsQuery = useQuery({
+    ...knowledgeCollectionsOptions(user?.uid, knowledgeAccountId),
+    enabled: Boolean(knowledgeAccountId && user?.uid),
+  });
+  const collections = collectionsQuery.data || [];
+  const selectedCollection = collections.find((item) => item.id === selectedCollectionId) || null;
+  const knowledgeRequest = knowledgeAccountId
+    ? { workspaceAccountId: knowledgeAccountId, workspaceGroupId: selectedCollection?.id }
+    : {};
   const historyPanelRef = useRef(null);
+
+  useEffect(() => {
+    setSelectedCollectionId('');
+  }, [knowledgeAccountId]);
   const composerDisabled = isSubmitting || Boolean(historySelectionLoadingId);
 
   const attachCardsToAssistant = (assistantId, eventName, payload) => {
@@ -378,6 +397,7 @@ const Dashboard = () => {
         messages: history,
         scope:'dashboard',
         bookId: selectedBook?.bookId,
+        ...knowledgeRequest,
         isSurprise,
         conversationId: conversationIdRef.current,
         bookContext: selectedBook ? { bookId: selectedBook.bookId, title: selectedBook.title } : null,
@@ -522,6 +542,7 @@ const Dashboard = () => {
         action: actionId,
         scope: 'dashboard',
         bookId: selectedBook?.bookId,
+        ...knowledgeRequest,
         conversationId: conversationIdRef.current,
         onChunk: (text) => {
           setMessages(prev => prev.map(msg => (
@@ -1092,6 +1113,48 @@ const Dashboard = () => {
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
+                        {knowledgeAccountId && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={composerDisabled}
+                                title="Choose which knowledge collection Aira searches"
+                                data-testid="dashboard-knowledge-collection"
+                                className="max-w-[220px] text-app-gray-500 hover:text-app-iris hover:bg-app-iris/10 rounded-full px-3"
+                              >
+                                <Library aria-hidden="true" className="h-4 w-4 mr-2 shrink-0" />
+                                <span className="truncate">{selectedCollection ? selectedCollection.name : 'All collections'}</span>
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-64 max-h-64 overflow-y-auto">
+                              <DropdownMenuItem onClick={() => setSelectedCollectionId('')} className="cursor-pointer">
+                                <Check aria-hidden="true" className={`h-4 w-4 mr-2 ${selectedCollection ? 'invisible' : ''}`} />
+                                All collections
+                              </DropdownMenuItem>
+                              {collectionsQuery.isPending ? (
+                                <div className="px-2 py-3 text-sm text-app-gray-500 text-center">Loading collections…</div>
+                              ) : collectionsQuery.isError ? (
+                                <div className="px-2 py-3 text-sm text-app-gray-500 text-center">Couldn't load collections</div>
+                              ) : collections.length === 0 ? (
+                                <div className="px-2 py-3 text-sm text-app-gray-500 text-center">No collections yet</div>
+                              ) : (
+                                collections.map((item) => (
+                                  <DropdownMenuItem
+                                    key={item.id}
+                                    onClick={() => setSelectedCollectionId(item.id)}
+                                    className="cursor-pointer"
+                                  >
+                                    <Check aria-hidden="true" className={`h-4 w-4 mr-2 shrink-0 ${item.id === selectedCollectionId ? '' : 'invisible'}`} />
+                                    <span className="truncate">{item.name}</span>
+                                  </DropdownMenuItem>
+                                ))
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                         {WEB_RESEARCH_ENABLED && (
                           <Button
                             type="button"

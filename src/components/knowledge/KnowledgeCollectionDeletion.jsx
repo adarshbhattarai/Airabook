@@ -1,10 +1,13 @@
 import React, { useRef } from 'react';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Loader2, MoreHorizontal, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { WorkspaceBadge } from '@/components/workspace/WorkspaceUI';
 
-export function KnowledgeCollectionDeletionAction({ collection, check, tracked, canManage, onDelete }) {
+// asMenu: show delete as the red last item of a "⋯" menu instead of a standalone button.
+export function KnowledgeCollectionDeletionAction({ collection, check, tracked, canManage, onDelete, asMenu = false }) {
+  const menuTrigger = useRef(null);
   const job = check?.data;
   const failed = job?.status === 'FAILED';
   if (job || tracked || check?.isError) {
@@ -24,6 +27,20 @@ export function KnowledgeCollectionDeletionAction({ collection, check, tracked, 
     </div>;
   }
   if (!canManage) return null;
+  if (asMenu) return <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button ref={menuTrigger} type="button" variant="outline" size="sm" className="w-10 px-0"
+        aria-label={`More actions for ${collection.name}`} title="More actions">
+        <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-52 rounded-xl p-1.5">
+      <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+        onSelect={() => onDelete(collection, menuTrigger.current, false)}>
+        <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />Delete collection
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>;
   return <Button type="button" variant="ghost" size="sm" className="gap-2 text-destructive hover:text-destructive"
     aria-label={`Delete collection ${collection.name}`}
     onClick={(event) => onDelete(collection, event.currentTarget, false)}>
