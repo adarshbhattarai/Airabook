@@ -13,8 +13,10 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
-import { listVideoModels, MANIM_VIDEO_MODEL, VEO_VIDEO_MODEL } from '@/services/videoJobsService';
-import { ChevronDown, Clapperboard, Loader2, Shapes, Sparkles, Video } from 'lucide-react';
+import {
+  listVideoModels, MANIM_VIDEO_MODEL, suggestReferenceImages, VEO_VIDEO_MODEL,
+} from '@/services/videoJobsService';
+import { Ban, ChevronDown, Clapperboard, Loader2, Shapes, Sparkles, Video } from 'lucide-react';
 
 const QUALITY_OPTIONS = [
   { value: 'low', label: 'Low', description: 'Fast preview' },
@@ -55,18 +57,83 @@ function ModelLabel({ model, description }) {
   </>;
 }
 
+const NO_REFERENCE_IMAGE = 'none';
+
+function useDebouncedValue(value, delay) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
+
+function ReferenceImagePicker({ query, selectedId, suggestedId, disabled, onSelect }) {
+  const images = query.data?.images ?? [];
+  return (
+    <div className="space-y-2" data-testid="veo-reference-image-picker">
+      <div className="flex items-baseline justify-between gap-2">
+        <span id="veo-reference-image-label" className="text-sm font-medium">Starting image</span>
+        {query.isFetching && <span role="status" className="flex items-center gap-1 text-xs text-muted-foreground">
+          <Loader2 aria-hidden="true" className="size-3 animate-spin" />Choosing an image…
+        </span>}
+      </div>
+      {query.isError && <p role="status" className="text-xs text-muted-foreground">
+        Couldn’t load the page images. The planner will choose one when the clip starts.
+      </p>}
+      {query.isSuccess && images.length === 0 && <p className="text-xs text-muted-foreground">
+        This page has no saved JPEG or PNG images, so the clip starts from the page text.
+      </p>}
+      {images.length > 0 && <>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-labelledby="veo-reference-image-label">
+          {images.map((image, index) => {
+            const label = image.caption || image.name || `Image ${index + 1}`;
+            const selected = selectedId === image.id;
+            return (
+              <Button key={image.id} type="button" variant={selected ? 'appOutline' : 'outline'} disabled={disabled}
+                aria-pressed={selected} data-testid="veo-reference-image-option"
+                aria-label={`${label}${image.id === suggestedId ? ' (suggested)' : ''}`}
+                className="relative h-auto flex-col items-stretch gap-1 p-1"
+                onClick={() => onSelect(image.id)}>
+                <img src={image.url} alt="" loading="lazy" className="aspect-video w-full rounded object-cover" />
+                <span className="truncate px-1 text-left text-xs font-normal">{label}</span>
+                {image.id === suggestedId && <span className="absolute left-1.5 top-1.5 rounded bg-background/90 px-1 text-[10px] font-medium">
+                  Suggested
+                </span>}
+              </Button>
+            );
+          })}
+          <Button type="button" variant={selectedId === NO_REFERENCE_IMAGE ? 'appOutline' : 'outline'} disabled={disabled}
+            aria-pressed={selectedId === NO_REFERENCE_IMAGE} data-testid="veo-reference-image-none"
+            aria-label={`No starting image${suggestedId == null ? ' (suggested)' : ''}`}
+            className="h-auto flex-col gap-1 p-1 text-xs font-normal" onClick={() => onSelect(NO_REFERENCE_IMAGE)}>
+            <Ban aria-hidden="true" className="size-4" />No image
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Veo starts the clip from this image. Images added since the last save appear after the page is saved.
+        </p>
+      </>}
+    </div>
+  );
+}
+
 export default function ManimVideoDialog({
   open,
   onOpenChange,
   defaultInstruction = '',
   loading = false,
   onConfirm,
+  bookId,
+  chapterId,
+  pageId,
 }) {
   const [instruction, setInstruction] = useState(defaultInstruction);
   const [quality, setQuality] = useState('low');
   const [modelId, setModelId] = useState('');
   const [preset, setPreset] = useState('');
   const [planningModel, setPlanningModel] = useState('');
+  const [referenceChoice, setReferenceChoice] = useState(null);
   const catalog = useQuery({
     queryKey: ['video-models'],
     queryFn: ({ signal }) => listVideoModels({ signal }),
@@ -77,6 +144,24 @@ export default function ManimVideoDialog({
   const planningModels = models.filter((model) => model.kind === 'planning');
   const selectedModel = videoModels.find((model) => model.id === modelId) ?? videoModels[0];
   const showUnavailableVeo = !videoModels.some((model) => model.id === VEO_VIDEO_MODEL.id);
+  const selectedPlanningModel = planningModels.find((model) => model.id === planningModel)?.id;
+  const usesVeo = selectedModel?.id === VEO_VIDEO_MODEL.id;
+  const debouncedInstruction = useDebouncedValue(instruction.trim(), 700);
+  const referenceImages = useQuery({
+    queryKey: ['video-reference-images', bookId, chapterId, pageId, selectedPlanningModel ?? '', debouncedInstruction],
+    queryFn: ({ signal }) => suggestReferenceImages({
+      bookId, chapterId, pageId, instruction: debouncedInstruction, planningModel: selectedPlanningModel, signal,
+    }),
+    enabled: open && usesVeo && Boolean(bookId && chapterId && pageId),
+    placeholderData: (previous) => previous,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const pageImages = referenceImages.data?.images ?? [];
+  const suggestedImageId = referenceImages.data?.suggestedImageId ?? null;
+  const chosenImageId = referenceChoice === NO_REFERENCE_IMAGE || pageImages.some((image) => image.id === referenceChoice)
+    ? referenceChoice
+    : (suggestedImageId ?? NO_REFERENCE_IMAGE);
 
   const getPresetModel = (presetId) => {
     const compatible = videoModels.filter((model) => model.presets?.includes(presetId));
@@ -93,6 +178,7 @@ export default function ManimVideoDialog({
       setModelId('');
       setPreset('');
       setPlanningModel('');
+      setReferenceChoice(null);
     }
   }, [open, defaultInstruction]);
 
@@ -103,7 +189,8 @@ export default function ManimVideoDialog({
       model: selectedModel.id,
       quality: selectedModel.supportsRenderQuality ? quality : undefined,
       preset: selectedModel.presets?.includes(preset) ? preset : undefined,
-      planningModel: planningModels.find((model) => model.id === planningModel)?.id,
+      planningModel: selectedPlanningModel,
+      referenceImage: usesVeo && pageImages.length > 0 ? chosenImageId : undefined,
     });
   };
 
@@ -196,6 +283,9 @@ export default function ManimVideoDialog({
               className="resize-none text-sm"
             />
           </div>
+
+          {usesVeo && <ReferenceImagePicker query={referenceImages} selectedId={chosenImageId}
+            suggestedId={suggestedImageId} disabled={loading} onSelect={setReferenceChoice} />}
 
           {selectedModel?.supportsRenderQuality && <div className="space-y-2">
             <p className="text-sm font-medium">Render quality</p>
