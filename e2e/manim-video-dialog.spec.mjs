@@ -162,8 +162,9 @@ test.describe('Manim video dialog', () => {
       accepted = true;
       return route.fulfill({ status: 202, json: { status: true, data: job } });
     });
+    let listedJob = job;
     await page.route(`**/api/v1/videos/books/${SEED_BOOK_ID}`, route => route.fulfill({
-      json: { data: { jobs: accepted ? [job] : [] } },
+      json: { data: { jobs: accepted ? [listedJob] : [] } },
     }));
     await page.route('**/api/v1/videos/page-clips/catalog-test-job/stream?*', async route => {
       await releaseStream.promise;
@@ -244,9 +245,17 @@ test.describe('Manim video dialog', () => {
       instruction: 'A girl emerges from the closed red box, then appears out of thin air.',
       referenceImage: 'users/u/lake.png',
     });
+    // The dialog closes at once and the user stays on the page while the clip is processed.
+    await expect(page.getByTestId('manim-video-dialog')).toBeHidden();
+    await expect(page.getByText('Generating your clip', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/book\//);
+
+    // When the job finishes, a toast says so and links to the clip in Movies.
+    listedJob = { ...job, status: 'COMPLETED', previewUrl: videoUrl };
+    await expect(page.getByText('Your clip is ready', { exact: true })).toBeVisible({ timeout: 15000 });
     try {
+      await page.getByRole('button', { name: 'Watch' }).click();
       await expect(page).toHaveURL(/\/movies\?.*jobId=catalog-test-job/);
-      await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Video queued' })).toBeVisible();
       await expect(page.getByTestId('movies-revision-submit')).toHaveCount(0);
       await expect(page.getByTestId('movies-render-button')).toHaveCount(0);
     } finally {
@@ -281,8 +290,12 @@ test.describe('Manim video dialog', () => {
     await page.getByTestId('manim-video-confirm').click();
     await expect.poll(() => bodies.length).toBe(1);
     expect(bodies[0].referenceImage).toBe('none');
+    // A request that fails to start closes the dialog and explains why in a toast.
+    await expect(page.getByTestId('manim-video-dialog')).toBeHidden();
+    await expect(page.getByText('Stopped by test', { exact: true })).toBeVisible();
 
     images = [];
+    await clickGenerateBtn(page, await openBookAndGetGenerateBtn(page));
     await page.getByTestId('manim-video-instruction').fill('Explain photosynthesis');
     await expect(page.getByText('This page has no saved JPEG or PNG images')).toBeVisible();
     await expect(page.getByTestId('veo-reference-image-option')).toHaveCount(0);

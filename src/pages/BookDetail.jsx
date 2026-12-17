@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   doc, getDoc, collection, getDocs, deleteDoc, updateDoc, writeBatch, query, orderBy, where, limit, onSnapshot
@@ -9,6 +9,8 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
+import { ToastAction } from '@/components/ui/toast';
+import { pageClipMoviesUrl, settledClipJobs } from '@/lib/pageClipNotifications';
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import {
   Trash2, PlusCircle, ChevronRight, ChevronDown, ArrowLeft, GripVertical, Sparkles, Globe, Users, UserPlus, X, Edit, Eye, Loader2
@@ -232,6 +234,9 @@ const BookDetail = () => {
     setScrollContainerWidthPx
   } = useBookDetailState();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  // Clips started from this page that the user hasn't been told about yet, keyed by job id.
+  const pendingClipJobsRef = useRef(new Map());
   const [pendingInvites, setPendingInvites] = useState([]);
   const [inviteCanManageMedia, setInviteCanManageMedia] = useState(false);
   const [inviteCanInviteCoAuthors, setInviteCanInviteCoAuthors] = useState(false);
@@ -1702,6 +1707,33 @@ const BookDetail = () => {
     return statuses;
   }, [pageClipsQuery.data]);
 
+  // Tell the user when a clip they started from this page finishes.
+  useEffect(() => {
+    const pending = pendingClipJobsRef.current;
+    for (const { jobId, outcome, error } of settledClipJobs(new Set(pending.keys()), pageClipsQuery.data)) {
+      const { chapterId, pageId } = pending.get(jobId);
+      pending.delete(jobId);
+      const moviesUrl = pageClipMoviesUrl({ bookId, chapterId, pageId, jobId });
+      if (outcome === 'failed') {
+        toast({
+          title: 'Clip failed',
+          description: error || 'The clip could not be generated.',
+          variant: 'destructive',
+        });
+        continue;
+      }
+      toast({
+        title: outcome === 'ready' ? 'Your clip is ready' : 'Your clip draft is ready to review',
+        description: outcome === 'ready' ? 'It now plays on the page.' : 'Review and render it in Movies.',
+        action: (
+          <ToastAction altText="Open the clip in Movies" onClick={() => navigate(moviesUrl)}>
+            {outcome === 'ready' ? 'Watch' : 'Review'}
+          </ToastAction>
+        ),
+      });
+    }
+  }, [bookId, navigate, pageClipsQuery.data, toast]);
+
   // Scrolling can focus a different page from the URL selection. Save every
   // dirty entry before a navigation can unmount its editor.
   const savePageDrafts = useCallback(async () => {
@@ -1766,13 +1798,20 @@ const BookDetail = () => {
     setVideoDialogOpen(true);
   }, [currentVideoPageId, pages, selectedChapterId, toast]);
 
-  // Step 2: User confirms in dialog → save page silently then create job
+  // Step 2: User confirms in dialog → close it, then save the page and start the job in the background.
+  // The user stays on the page; a toast says when the clip is ready (see the effect below).
   const handleConfirmVideoDialog = useCallback(async ({
     instruction, quality, model, preset, planningModel, referenceImage,
   }) => {
     const { pageId: targetPageId } = videoDialogContext;
+    const chapterId = selectedChapterId;
 
+    setVideoDialogOpen(false);
     setCreatingVideoJob(true);
+    toast({
+      title: 'Generating your clip',
+      description: "It's processing in the background. We'll let you know here when it's ready.",
+    });
     try {
       if (pageRefs.current?.[targetPageId]?.save) {
         const didSave = await pageRefs.current[targetPageId].save({ silent: true });
@@ -1783,9 +1822,9 @@ const BookDetail = () => {
 
       const createdJob = await createPageClip({
         bookId,
-        chapterId: selectedChapterId,
+        chapterId,
         pageId: targetPageId,
-        threadId: `movies-${bookId}-${selectedChapterId}-${targetPageId}`,
+        threadId: `movies-${bookId}-${chapterId}-${targetPageId}`,
         model,
         ...(instruction && { instruction }),
         ...(quality && { quality }),
@@ -1794,14 +1833,10 @@ const BookDetail = () => {
         ...(referenceImage && { referenceImage }),
       });
 
-      setVideoDialogOpen(false);
-      navigate(
-        `/movies?bookId=${encodeURIComponent(bookId)}&chapterId=${encodeURIComponent(selectedChapterId)}&pageId=${encodeURIComponent(targetPageId)}&jobId=${encodeURIComponent(createdJob.jobId)}`,
-      );
-      toast({
-        title: 'Page clip started',
-        description: 'Follow its progress in Movies.',
-      });
+      if (createdJob?.jobId) {
+        pendingClipJobsRef.current.set(createdJob.jobId, { chapterId, pageId: targetPageId });
+      }
+      queryClient.invalidateQueries({ queryKey: ['book-page-clips', user?.uid, bookId] });
     } catch (error) {
       console.error('Failed to create page clip:', error);
       toast({
@@ -1812,7 +1847,7 @@ const BookDetail = () => {
     } finally {
       setCreatingVideoJob(false);
     }
-  }, [bookId, navigate, selectedChapterId, toast, videoDialogContext]);
+  }, [bookId, queryClient, selectedChapterId, toast, user?.uid, videoDialogContext]);
 
   const requestSelectPage = useCallback(async (chapterId, pageId) => {
     if (chapterId === selectedChapterId && pageId === selectedPageId && pageId === activePageId) {
