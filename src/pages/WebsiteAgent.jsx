@@ -289,7 +289,7 @@ function WebsiteAgentEditor({ account }) {
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Knowledge Base collections</legend>
               <p className="text-xs text-muted-foreground">Visitors can only get answers from approved content in these collections.</p>
-              <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><FileText aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />Files must be processed and published in Knowledge Base before they can be cited as sources.</p>
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><FileText aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />Files must be Ready and have Chatbot switched on in Knowledge Base before they can be cited as sources. Publish again after changing it.</p>
               {collectionsQuery.isPending ? <p role="status" className="py-3 text-sm text-muted-foreground">Loading collections…</p>
                 : collectionsQuery.isError ? <div role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">Unable to load collections. <button type="button" className="underline" onClick={() => void collectionsQuery.refetch()}>Retry</button></div>
                   : collections.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No collections yet. Create one in Knowledge Base first.</p>

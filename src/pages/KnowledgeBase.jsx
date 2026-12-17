@@ -17,6 +17,7 @@ import KnowledgeCollectionDetail from '@/components/knowledge/KnowledgeCollectio
 import { KnowledgeCollectionDeleteDialog, KnowledgeCollectionDeletionAction } from '@/components/knowledge/KnowledgeCollectionDeletion';
 import useKnowledgeGroupDeletions from '@/hooks/useKnowledgeGroupDeletions';
 import useKnowledgeFileIndexing from '@/hooks/useKnowledgeFileIndexing';
+import useKnowledgeFilePublication from '@/hooks/useKnowledgeFilePublication';
 import { knowledgeCollectionsOptions, knowledgeFilesOptions } from '@/services/enterpriseQueries';
 import { createKnowledgeGroup, updateKnowledgeGroup } from '@/services/knowledgeGroupsService';
 import {
@@ -101,6 +102,12 @@ function KnowledgeBaseWorkspace({ account }) {
     accountId: account.id,
     files: files.filter((file) => !collectionLocked(file.groupId)),
     canManage: ['OWNER', 'ADMIN', 'MEMBER'].includes(account.role),
+  });
+  // Approving files for public website visitors needs workspace update rights on Spring.
+  const publicationFor = useKnowledgeFilePublication({
+    uid: user?.uid,
+    accountId: account.id,
+    canManage: canManageCollections,
   });
   const fileCounts = new Map();
   for (const file of files) fileCounts.set(file.groupId, (fileCounts.get(file.groupId) || 0) + 1);
@@ -292,7 +299,7 @@ function KnowledgeBaseWorkspace({ account }) {
         workspaceFiles={files} hasFileData={hasFileData} fileState={fileState}
         collectionPath={collectionPath} account={account} collections={collections} heading={heading}
         deletionAction={collection && collectionDeletionAction(collection, true)} indexingFor={indexingFor}
-        onDeleteFile={requestFileDeletion}
+        publicationFor={publicationFor} onDeleteFile={requestFileDeletion}
         onUploadFile={fileAccessDenied || collectionLocked(collectionId) ? undefined : uploadFile}
         onSaveCollection={canManageCollections && !collectionLocked(collectionId) ? saveCollection : undefined} />
       {deleteDialog}
@@ -387,7 +394,7 @@ function KnowledgeBaseWorkspace({ account }) {
         </Card>
       </section>
       {hasFileData && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
-        indexingFor={indexingFor} onDeleteFile={requestFileDeletion} />}
+        indexingFor={indexingFor} publicationFor={publicationFor} onDeleteFile={requestFileDeletion} />}
       {deleteDialog}
       {collectionDeleteDialog}
     </div>
