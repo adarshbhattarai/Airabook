@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isClipInProgress, pageClipMoviesUrl, settledClipJobs } from './pageClipNotifications.js';
+import { clipNotification, isClipInProgress, pageClipMoviesUrl, settledClipJobs } from './pageClipNotifications.js';
 
 test('only tracked jobs in a finished state are reported', () => {
   const tracked = new Set(['veo-1', 'manim-1', 'bad-1', 'running-1']);
@@ -32,4 +32,24 @@ test('in-progress statuses', () => {
 test('movies link encodes its ids', () => {
   assert.equal(pageClipMoviesUrl({ bookId: 'b 1', chapterId: 'c', pageId: 'p', jobId: 'j' }),
     '/movies?bookId=b+1&chapterId=c&pageId=p&jobId=j');
+});
+
+test('one settled clip gets its own message and action', () => {
+  assert.deepEqual(clipNotification([{ jobId: 'a', outcome: 'ready' }]),
+    { title: 'Your clip is ready', description: 'It now plays on the page.', actionLabel: 'Watch', jobId: 'a' });
+  assert.equal(clipNotification([{ jobId: 'b', outcome: 'failed', error: 'No credits' }]).description, 'No credits');
+  assert.equal(clipNotification([]), null);
+});
+
+test('clips that settle together share one message', () => {
+  const note = clipNotification([
+    { jobId: 'a', outcome: 'ready' },
+    { jobId: 'b', outcome: 'ready' },
+    { jobId: 'c', outcome: 'failed' },
+  ]);
+  assert.equal(note.title, '3 clips finished');
+  assert.equal(note.description, '2 ready, 1 failed.');
+  assert.equal(note.actionLabel, 'Open Movies');
+  assert.equal(note.failed, false);
+  assert.equal(clipNotification([{ jobId: 'a', outcome: 'failed' }, { jobId: 'b', outcome: 'failed' }]).actionLabel, undefined);
 });

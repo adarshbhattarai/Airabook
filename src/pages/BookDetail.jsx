@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { ToastAction } from '@/components/ui/toast';
-import { pageClipMoviesUrl, settledClipJobs } from '@/lib/pageClipNotifications';
+import { clipNotification, pageClipMoviesUrl, settledClipJobs } from '@/lib/pageClipNotifications';
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import {
   Trash2, PlusCircle, ChevronRight, ChevronDown, ArrowLeft, GripVertical, Sparkles, Globe, Users, UserPlus, X, Edit, Eye, Loader2
@@ -237,6 +237,8 @@ const BookDetail = () => {
   const queryClient = useQueryClient();
   // Clips started from this page that the user hasn't been told about yet, keyed by job id.
   const pendingClipJobsRef = useRef(new Map());
+  // Keeps the clip list polling while tracked clips run, even outside the writing-page view.
+  const [pendingClipCount, setPendingClipCount] = useState(0);
   const [pendingInvites, setPendingInvites] = useState([]);
   const [inviteCanManageMedia, setInviteCanManageMedia] = useState(false);
   const [inviteCanInviteCoAuthors, setInviteCanInviteCoAuthors] = useState(false);
@@ -1680,7 +1682,7 @@ const BookDetail = () => {
   const pageClipsQuery = useQuery({
     queryKey: ['book-page-clips', user?.uid, bookId],
     queryFn: ({ signal }) => listPageClipsForBook(bookId, { signal }),
-    enabled: viewMode === 'pages' && !!(user?.uid && bookId && hasWritingPages),
+    enabled: !!(user?.uid && bookId) && ((viewMode === 'pages' && hasWritingPages) || pendingClipCount > 0),
     staleTime: 0,
     refetchInterval: ({ state }) => state.data?.some((job) =>
       ['QUEUED', 'GENERATING', 'DRAFTING', 'RENDERING'].includes(job.status)) ? 5000 : false,
@@ -1710,28 +1712,28 @@ const BookDetail = () => {
   // Tell the user when a clip they started from this page finishes.
   useEffect(() => {
     const pending = pendingClipJobsRef.current;
-    for (const { jobId, outcome, error } of settledClipJobs(new Set(pending.keys()), pageClipsQuery.data)) {
-      const { chapterId, pageId } = pending.get(jobId);
-      pending.delete(jobId);
-      const moviesUrl = pageClipMoviesUrl({ bookId, chapterId, pageId, jobId });
-      if (outcome === 'failed') {
-        toast({
-          title: 'Clip failed',
-          description: error || 'The clip could not be generated.',
-          variant: 'destructive',
-        });
-        continue;
-      }
-      toast({
-        title: outcome === 'ready' ? 'Your clip is ready' : 'Your clip draft is ready to review',
-        description: outcome === 'ready' ? 'It now plays on the page.' : 'Review and render it in Movies.',
+    const settled = settledClipJobs(new Set(pending.keys()), pageClipsQuery.data);
+    const note = clipNotification(settled);
+    if (!note) return;
+    const first = pending.get(note.jobId ?? settled[0].jobId);
+    for (const { jobId } of settled) pending.delete(jobId);
+    setPendingClipCount(pending.size);
+    // Several clips finishing at once share one toast, because only one toast shows at a time.
+    const moviesUrl = note.jobId
+      ? pageClipMoviesUrl({ bookId, chapterId: first.chapterId, pageId: first.pageId, jobId: note.jobId })
+      : `/movies?${new URLSearchParams({ bookId }).toString()}`;
+    toast({
+      title: note.title,
+      description: note.description,
+      ...(note.failed ? { variant: 'destructive' } : {}),
+      ...(note.actionLabel ? {
         action: (
           <ToastAction altText="Open the clip in Movies" onClick={() => navigate(moviesUrl)}>
-            {outcome === 'ready' ? 'Watch' : 'Review'}
+            {note.actionLabel}
           </ToastAction>
         ),
-      });
-    }
+      } : {}),
+    });
   }, [bookId, navigate, pageClipsQuery.data, toast]);
 
   // Scrolling can focus a different page from the URL selection. Save every
@@ -1835,6 +1837,7 @@ const BookDetail = () => {
 
       if (createdJob?.jobId) {
         pendingClipJobsRef.current.set(createdJob.jobId, { chapterId, pageId: targetPageId });
+        setPendingClipCount(pendingClipJobsRef.current.size);
       }
       queryClient.invalidateQueries({ queryKey: ['book-page-clips', user?.uid, bookId] });
     } catch (error) {
