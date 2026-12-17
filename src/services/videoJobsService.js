@@ -206,6 +206,32 @@ export const listVideoModels = async ({ signal } = {}) => {
   }).filter((model) => model?.id && model.label && ['video', 'planning'].includes(model.kind));
 };
 
+/**
+ * Lists the saved page images Veo can start from and the one the planner suggests.
+ * `suggestedImageId` is null when no image fits the clip.
+ */
+export const suggestReferenceImages = async ({ bookId, chapterId, pageId, instruction, planningModel, signal }) => {
+  const response = await request(
+    springUrl(SERVICE_ENDPOINTS.spring.paths.videoReferenceImages),
+    {
+      method: 'POST',
+      body: {
+        bookId,
+        chapterId,
+        pageId,
+        ...(instruction && { instruction }),
+        ...(planningModel && { planningModel }),
+      },
+      signal,
+    },
+  );
+  const result = unwrapResponse(await response.json());
+  return {
+    images: Array.isArray(result?.images) ? result.images.filter((image) => image?.id) : [],
+    suggestedImageId: typeof result?.suggestedImageId === 'string' ? result.suggestedImageId : null,
+  };
+};
+
 export const revisePageClip = async ({ bookId, jobId, instruction }) => {
   const response = await request(
     springUrl(

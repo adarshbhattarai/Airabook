@@ -39,6 +39,8 @@ export const SERVICE_ENDPOINTS = {
         import.meta.env.VITE_SPRING_VIDEO_PAGE_CLIPS_CREATE_ENDPOINT || 'api/v1/videos/page-clips',
       videoModels:
         import.meta.env.VITE_SPRING_VIDEO_MODELS_ENDPOINT || 'api/v1/videos/models',
+      videoReferenceImages:
+        import.meta.env.VITE_SPRING_VIDEO_REFERENCE_IMAGES_ENDPOINT || 'api/v1/videos/page-clips/reference-images',
       videoPageClipsRevise:
         import.meta.env.VITE_SPRING_VIDEO_PAGE_CLIPS_REVISE_ENDPOINT || 'api/v1/videos/page-clips/{jobId}/revise',
       videoPageClipsRender:

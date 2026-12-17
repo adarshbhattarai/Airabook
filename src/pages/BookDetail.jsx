@@ -1767,7 +1767,9 @@ const BookDetail = () => {
   }, [currentVideoPageId, pages, selectedChapterId, toast]);
 
   // Step 2: User confirms in dialog → save page silently then create job
-  const handleConfirmVideoDialog = useCallback(async ({ instruction, quality, model, preset, planningModel }) => {
+  const handleConfirmVideoDialog = useCallback(async ({
+    instruction, quality, model, preset, planningModel, referenceImage,
+  }) => {
     const { pageId: targetPageId } = videoDialogContext;
 
     setCreatingVideoJob(true);
@@ -1789,6 +1791,7 @@ const BookDetail = () => {
         ...(quality && { quality }),
         ...(preset && { preset }),
         ...(planningModel && { planningModel }),
+        ...(referenceImage && { referenceImage }),
       });
 
       setVideoDialogOpen(false);
@@ -3103,6 +3106,9 @@ const BookDetail = () => {
         open={videoDialogOpen}
         onOpenChange={(open) => { if (!creatingVideoJob) setVideoDialogOpen(open); }}
         defaultInstruction={videoDialogContext.instruction}
+        bookId={bookId}
+        chapterId={selectedChapterId}
+        pageId={videoDialogContext.pageId}
         loading={creatingVideoJob}
         onConfirm={handleConfirmVideoDialog}
       />

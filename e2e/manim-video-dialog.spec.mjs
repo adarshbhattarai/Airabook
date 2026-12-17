@@ -25,6 +25,17 @@ const openBookAndGetGenerateBtn = async (page) => {
 
 const clickGenerateBtn = async (_page, button) => button.click();
 
+const REFERENCE_IMAGES = [
+  { id: 'users/u/lake.png', caption: 'Mountain lake at dawn', url: '/reference-test/lake.png' },
+  { id: 'users/u/box.png', caption: 'A closed red box', url: '/reference-test/box.png' },
+];
+const ONE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64',
+);
+const routeReferenceThumbnails = (page) => page.route('**/reference-test/*.png', route => route.fulfill({
+  contentType: 'image/png', body: ONE_PIXEL_PNG,
+}));
+
 test.describe('Manim video dialog', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!email || !password, 'Set PLAYWRIGHT_EMAIL and PLAYWRIGHT_PASSWORD to run these tests.');
@@ -164,6 +175,16 @@ test.describe('Manim video dialog', () => {
     await page.route('**/demo-project/us-central1/updatePage', route => route.fulfill({
       json: { result: { success: true } },
     }));
+    const suggestionRequests = [];
+    await page.route('**/api/v1/videos/page-clips/reference-images', route => {
+      const body = route.request().postDataJSON();
+      suggestionRequests.push(body);
+      return route.fulfill({ json: { status: true, data: {
+        images: REFERENCE_IMAGES,
+        suggestedImageId: body.instruction?.includes('red box') ? 'users/u/box.png' : 'users/u/lake.png',
+      } } });
+    });
+    await routeReferenceThumbnails(page);
     await clickGenerateBtn(page, await openBookAndGetGenerateBtn(page));
 
     const model = page.getByRole('button', { name: /^Video model/ });
@@ -191,8 +212,23 @@ test.describe('Manim video dialog', () => {
     await expect(page.getByTestId('manim-video-quality-selector')).toBeVisible();
 
     await page.getByRole('button', { name: 'Summarize as a video' }).click();
+    await expect(page.getByTestId('veo-reference-image-picker')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mountain lake at dawn (suggested)' }))
+      .toHaveAttribute('aria-pressed', 'true');
     await planningModel.selectOption('gpt-6-luna');
-    await instruction.fill('Focus on the first two ideas.');
+    await instruction.fill('A girl emerges from the closed red box.');
+    const redBox = page.getByRole('button', { name: 'A closed red box (suggested)' });
+    await expect(redBox).toHaveAttribute('aria-pressed', 'true');
+    expect(suggestionRequests.at(-1)).toEqual({
+      bookId: SEED_BOOK_ID,
+      chapterId: 'chapter-001',
+      pageId: 'page-001',
+      instruction: 'A girl emerges from the closed red box.',
+      planningModel: 'gpt-6-luna',
+    });
+    await page.getByRole('button', { name: 'Mountain lake at dawn', exact: true }).click();
+    await expect(redBox).toHaveAttribute('aria-pressed', 'false');
+    await instruction.fill('A girl emerges from the closed red box, then appears out of thin air.');
     const createRequest = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/v1/videos/page-clips'));
     await page.getByTestId('manim-video-confirm').click();
     const submitted = await createRequest;
@@ -205,7 +241,8 @@ test.describe('Manim video dialog', () => {
       model: 'veo',
       planningModel: 'gpt-6-luna',
       preset: 'summarize',
-      instruction: 'Focus on the first two ideas.',
+      instruction: 'A girl emerges from the closed red box, then appears out of thin air.',
+      referenceImage: 'users/u/lake.png',
     });
     try {
       await expect(page).toHaveURL(/\/movies\?.*jobId=catalog-test-job/);
@@ -216,6 +253,42 @@ test.describe('Manim video dialog', () => {
       releaseStream.resolve();
     }
     await expect(page.getByTestId('movies-video-preview')).toHaveAttribute('src', videoUrl);
+  });
+
+  test('Veo starts from text when the user picks no image or the page has none', async ({ page }) => {
+    await page.route('**/api/v1/videos/models?details=true', route => route.fulfill({ json: { status: true, data: [
+      { id: 'veo', label: 'Google Veo', kind: 'video', presets: ['summarize'] },
+    ] } }));
+    let images = REFERENCE_IMAGES;
+    await page.route('**/api/v1/videos/page-clips/reference-images', route => route.fulfill({
+      json: { status: true, data: { images, suggestedImageId: images.length ? 'users/u/box.png' : null } },
+    }));
+    await routeReferenceThumbnails(page);
+    const bodies = [];
+    await page.route('**/api/v1/videos/page-clips', route => {
+      bodies.push(route.request().postDataJSON());
+      return route.fulfill({ status: 400, json: { status: false, error: 'TEST_STOP', message: 'Stopped by test' } });
+    });
+    await page.route('**/demo-project/us-central1/updatePage', route => route.fulfill({
+      json: { result: { success: true } },
+    }));
+
+    await clickGenerateBtn(page, await openBookAndGetGenerateBtn(page));
+    await expect(page.getByRole('button', { name: /^Video model Google Veo/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'A closed red box (suggested)' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('veo-reference-image-none').click();
+    await expect(page.getByTestId('veo-reference-image-none')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('manim-video-confirm').click();
+    await expect.poll(() => bodies.length).toBe(1);
+    expect(bodies[0].referenceImage).toBe('none');
+
+    images = [];
+    await page.getByTestId('manim-video-instruction').fill('Explain photosynthesis');
+    await expect(page.getByText('This page has no saved JPEG or PNG images')).toBeVisible();
+    await expect(page.getByTestId('veo-reference-image-option')).toHaveCount(0);
+    await page.getByTestId('manim-video-confirm').click();
+    await expect.poll(() => bodies.length).toBe(2);
+    expect(bodies[1]).not.toHaveProperty('referenceImage');
   });
 
   test('Movies saves edited Manim source before rendering', async ({ page }) => {
