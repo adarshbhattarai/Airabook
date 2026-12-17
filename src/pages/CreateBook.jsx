@@ -13,8 +13,16 @@ import TwoColumnLayout from '@/layouts/TwoColumnLayout';
 import InfoCard from '@/components/app/InfoCard';
 import SummaryCard from '@/components/app/SummaryCard';
 import BookCardPreview from '@/components/previews/BookCardPreview';
-import { ArrowLeft, Upload, X, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Upload, X, Image as ImageIcon, FileText } from 'lucide-react';
+import { useWorkspace } from '@/context/WorkspaceContext';
+import {
+  executeAccountFile, getAccountFileExecution, getAccountFileValidationError, importAccountFileFromUrl, uploadAccountFile,
+} from '@/services/accountFilesService';
 import { ensureStorageUploadAuth, getStorageUploadDebugContext, logStorageUploadFailure } from '@/lib/storageUpload';
+
+const PDF_POLL_MS = 3000;
+const PDF_POLL_MAX_MS = 15 * 60 * 1000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const CreateBook = () => {
   const [title, setTitle] = useState('');
@@ -26,6 +34,13 @@ const CreateBook = () => {
   const [coverImageFile, setCoverImageFile] = useState(null);
   const [coverImagePreview, setCoverImagePreview] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [pdfSource, setPdfSource] = useState('file'); // 'file' | 'link'
+  const [pdfFile, setPdfFile] = useState(null);
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfNepali, setPdfNepali] = useState(false);
+  const [pdfStatus, setPdfStatus] = useState('');
+  const workspace = useWorkspace();
+  const accountId = workspace?.account?.id || workspace?.personalAccount?.id || '';
   const { user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -51,6 +66,69 @@ const CreateBook = () => {
     setCoverImagePreview(null);
   };
 
+  const handlePdfChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const problem = getAccountFileValidationError(file);
+    if (problem || !file.name.toLowerCase().endsWith('.pdf')) {
+      toast({ title: "Error", description: problem || 'Choose a PDF file.', variant: "destructive" });
+      e.target.value = '';
+      return;
+    }
+    setPdfFile(file);
+  };
+
+  const handlePdfImport = async () => {
+    if (!accountId) {
+      toast({ title: "Error", description: "Select a workspace before importing a PDF.", variant: "destructive" });
+      return;
+    }
+    if (pdfSource === 'file' ? !pdfFile : !pdfUrl.trim()) {
+      toast({ title: "Error", description: pdfSource === 'file' ? "Choose a PDF to upload." : "Paste a link to a PDF.", variant: "destructive" });
+      return;
+    }
+    setLoading(true);
+    try {
+      setPdfStatus(pdfSource === 'file' ? 'Uploading your PDF…' : 'Downloading the PDF…');
+      const stored = pdfSource === 'file'
+        ? await uploadAccountFile({ accountId, file: pdfFile, scope: 'library' })
+        : await importAccountFileFromUrl({ accountId, url: pdfUrl, scope: 'library' });
+      setPdfStatus('Queued. Reading pages…');
+      const queued = await executeAccountFile({
+        accountId,
+        fileId: stored.id,
+        documentType: 'PDF',
+        destination: { type: 'NEW_BOOK', title: title.trim() },
+        translation: { enabled: pdfNepali, sourceLanguage: pdfNepali ? 'ne' : 'en', targetLanguage: pdfNepali ? 'en' : null },
+      });
+      const started = queued?.data || queued;
+      const executionId = started?.executionId || started?.id;
+      if (!executionId) throw new Error('The import did not return a job id.');
+      const deadline = Date.now() + PDF_POLL_MAX_MS;
+      while (Date.now() < deadline) {
+        await sleep(PDF_POLL_MS);
+        const execution = await getAccountFileExecution({ accountId, fileId: stored.id, executionId });
+        const status = String(execution?.status || '').toUpperCase();
+        if (status === 'COMPLETED' && execution?.resultBookId) {
+          toast({ title: "Book created", description: `"${title.trim()}" was built from your PDF.` });
+          navigate(`/book/${execution.resultBookId}`);
+          return;
+        }
+        if (status === 'FAILED') {
+          throw new Error(`The PDF could not be turned into a book${execution?.errorCode ? ` (${execution.errorCode})` : ''}.`);
+        }
+        setPdfStatus(`${status === 'EXTRACTING' ? 'Reading pages' : status === 'WRITING' ? 'Writing pages' : 'Working'}… ${execution?.progress ?? 0}%`);
+      }
+      toast({ title: "Still working", description: "Large PDFs can take a while. The book will appear in your books list when it finishes." });
+      navigate('/books');
+    } catch (error) {
+      toast({ title: "Error", description: error?.message || 'Could not import the PDF.', variant: "destructive" });
+    } finally {
+      setLoading(false);
+      setPdfStatus('');
+    }
+  };
+
   const handleCreateBook = async (e) => {
     e.preventDefault();
     console.log("🚀 CreateBook: Starting book creation process");
@@ -60,6 +138,11 @@ const CreateBook = () => {
 
     if (!title.trim()) {
       toast({ title: "Error", description: "Book title cannot be empty.", variant: "destructive" });
+      return;
+    }
+
+    if (creationType === 2) {
+      await handlePdfImport();
       return;
     }
 
@@ -348,6 +431,19 @@ const CreateBook = () => {
                       >
                         Start Blank
                       </Button>
+                      <Button
+                        type="button"
+                        data-testid="create-book-from-pdf"
+                        variant={creationType === 2 ? 'appPrimary' : 'appGhost'}
+                        size="sm"
+                        className="h-8 px-4 text-xs rounded-pill"
+                        onClick={() => {
+                          setCreationType(2);
+                          setPromptMode(false);
+                        }}
+                      >
+                        From a PDF
+                      </Button>
                     </div>
                   </div>
 
@@ -391,6 +487,40 @@ const CreateBook = () => {
                   {/*    /!*</button>*!/*/}
                   {/*  </div>*/}
                   {/*</div>*/}
+
+                  {creationType === 2 && (
+                    <div data-testid="create-book-pdf-panel" className="p-4 bg-app-violet/5 rounded-xl border border-app-violet/20 space-y-3">
+                      <div className="inline-flex rounded-pill bg-app-gray-100 p-1">
+                        <Button type="button" data-testid="pdf-source-file" size="sm" className="h-8 px-4 text-xs rounded-pill"
+                          variant={pdfSource === 'file' ? 'appPrimary' : 'appGhost'} onClick={() => setPdfSource('file')} disabled={loading}>
+                          Upload a file
+                        </Button>
+                        <Button type="button" data-testid="pdf-source-link" size="sm" className="h-8 px-4 text-xs rounded-pill"
+                          variant={pdfSource === 'link' ? 'appPrimary' : 'appGhost'} onClick={() => setPdfSource('link')} disabled={loading}>
+                          Paste a link
+                        </Button>
+                      </div>
+                      {pdfSource === 'file' ? (
+                        <label className="flex items-center gap-3 rounded-lg border-2 border-dashed border-app-gray-300 p-4 cursor-pointer hover:border-app-violet/50">
+                          <FileText className="w-6 h-6 text-app-gray-400" />
+                          <span className="text-sm text-app-gray-600">{pdfFile ? pdfFile.name : 'Choose a PDF (up to 10 MiB)'}</span>
+                          <input data-testid="pdf-file-input" type="file" accept="application/pdf,.pdf" className="sr-only" onChange={handlePdfChange} disabled={loading} />
+                        </label>
+                      ) : (
+                        <div>
+                          <AppInput data-testid="pdf-url-input" type="url" value={pdfUrl} onChange={(e) => setPdfUrl(e.target.value)}
+                            placeholder="https://example.com/my-book.pdf" disabled={loading} />
+                          <p className="mt-1 text-xs text-app-gray-500">Public https links only. Google Drive and Dropbox share links work.</p>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-app-gray-600">The PDF is in Nepali. Translate to English.</span>
+                        <Switch data-testid="pdf-translate-switch" checked={pdfNepali} onCheckedChange={setPdfNepali} disabled={loading} />
+                      </div>
+                      <p className="text-xs text-app-gray-500">Chapters come from the PDF's bookmarks. Without bookmarks you get one chapter you can split later.</p>
+                      {pdfStatus && <p data-testid="pdf-import-status" role="status" className="text-xs font-medium text-app-gray-700">{pdfStatus}</p>}
+                    </div>
+                  )}
 
                   {/* Prompt Section - Only shown when Auto-generate is selected */}
                   {creationType === 0 && (
@@ -499,9 +629,9 @@ const CreateBook = () => {
                   label: 'Mode',
                   value: creationType === 0
                     ? (promptMode ? 'AI-assisted (Custom)' : 'AI-assisted (Baby Journal)')
-                    : 'Start Blank'
+                    : creationType === 2 ? 'Imported from a PDF' : 'Start Blank'
                 },
-                { label: 'Est. chapters', value: creationType === 0 ? '8–12 (editable later)' : 'Add manually' },
+                { label: 'Est. chapters', value: creationType === 0 ? '8–12 (editable later)' : creationType === 2 ? 'From PDF bookmarks' : 'Add manually' },
               ]}
             />
           </div>

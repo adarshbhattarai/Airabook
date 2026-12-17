@@ -13,6 +13,11 @@ const referencePath = (accountId, fileId) => paths.accountFileReferences
 const executePath = (accountId, fileId) => paths.accountFileExecute
   .replace('{accountId}', encodeURIComponent(accountId))
   .replace('{fileId}', encodeURIComponent(fileId));
+const importUrlPath = (accountId) => paths.accountFileImportUrl.replace('{accountId}', encodeURIComponent(accountId));
+const executionPath = (accountId, fileId, executionId) => paths.accountFileExecution
+  .replace('{accountId}', encodeURIComponent(accountId))
+  .replace('{fileId}', encodeURIComponent(fileId))
+  .replace('{executionId}', encodeURIComponent(executionId));
 const contentPath = (accountId, fileId) => paths.accountFileContent
   .replace('{accountId}', encodeURIComponent(accountId))
   .replace('{fileId}', encodeURIComponent(fileId));
@@ -244,6 +249,17 @@ export const executeAccountFile = async ({ accountId, fileId, documentType = 'PD
     destination,
     translation,
   }, { signal });
+};
+
+export const importAccountFileFromUrl = async ({ accountId, url, scope = 'library', signal }) => {
+  if (!accountId) throw new Error('Select a workspace before importing.');
+  const result = await apiService.post(importUrlPath(accountId), { url: String(url || '').trim(), scope }, { signal });
+  return normalizeAccountFile(result);
+};
+
+export const getAccountFileExecution = async ({ accountId, fileId, executionId, signal }) => {
+  const result = await apiService.get(executionPath(accountId, fileId, executionId), { signal });
+  return result?.data && !Array.isArray(result.data) ? result.data : result;
 };
 
 export const getAccountFileContent = async ({ accountId, fileId, signal }) => {
