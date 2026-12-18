@@ -242,6 +242,15 @@ const requestAccountFileVectorization = async ({ accountId, fileId, signal }, su
 export const vectorizeAccountFile = (options) => requestAccountFileVectorization(options);
 export const retryAccountFileVectorization = (options) => requestAccountFileVectorization(options, '/retry');
 
+// Approves (or withdraws) a READY Knowledge Base document for website chatbot visitors.
+export const setKnowledgeDocumentPublication = async ({ accountId, documentId, published, signal }) => {
+  if (!accountId || !documentId) throw new Error('This file is not ready for the chatbot yet.');
+  const path = paths.knowledgeDocumentPublication
+    .replace('{accountId}', encodeURIComponent(accountId))
+    .replace('{documentId}', encodeURIComponent(documentId));
+  return apiService.patch(path, { published: published === true }, { signal });
+};
+
 export const executeAccountFile = async ({ accountId, fileId, documentType = 'PDF', destination, translation = { enabled: false, sourceLanguage: 'en', targetLanguage: null }, signal }) => {
   if (!accountId || !fileId) throw new Error('Choose a file before starting processing.');
   return apiService.post(executePath(accountId, fileId), {

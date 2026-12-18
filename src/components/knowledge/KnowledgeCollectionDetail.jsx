@@ -8,7 +8,7 @@ import KnowledgeCollectionSwitcher from '@/components/knowledge/KnowledgeCollect
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
 
-export default function KnowledgeCollectionDetail({ collection, workspaceFiles, hasFileData, fileState, collectionPath, account, collections, heading, deletionAction, indexingFor, onDeleteFile, onUploadFile, onSaveCollection }) {
+export default function KnowledgeCollectionDetail({ collection, workspaceFiles, hasFileData, fileState, collectionPath, account, collections, heading, deletionAction, indexingFor, publicationFor, onDeleteFile, onUploadFile, onSaveCollection }) {
   useEffect(() => { heading.current?.focus(); }, [collection?.id, heading]);
   const homePath = collectionPath(null);
   const files = workspaceFiles.filter((file) => file.groupId === collection?.id);
@@ -48,7 +48,7 @@ export default function KnowledgeCollectionDetail({ collection, workspaceFiles, 
       {fileState}
       {hasFileData && <KnowledgeFileSummary files={files} />}
       {!!files.length && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
-        indexingFor={indexingFor} onDeleteFile={onDeleteFile} tableLabel="Collection documents" hideCollection />}
+        indexingFor={indexingFor} publicationFor={publicationFor} onDeleteFile={onDeleteFile} tableLabel="Collection documents" hideCollection />}
       {/* Keep the upload dialog open through the first file's confirmation. */}
       <Card as="section" hidden={!hasFileData || files.length > 0} aria-labelledby="empty-collection-heading" className="px-5 py-14 text-center">
         <FolderOpen aria-hidden="true" className="mx-auto mb-4 h-10 w-10 text-primary" />

@@ -6,6 +6,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { Card } from '@/components/ui/card';
+import { LoadingRegion, Skeleton, SkeletonCardGrid } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
@@ -17,6 +18,7 @@ import KnowledgeCollectionDetail from '@/components/knowledge/KnowledgeCollectio
 import { KnowledgeCollectionDeleteDialog, KnowledgeCollectionDeletionAction } from '@/components/knowledge/KnowledgeCollectionDeletion';
 import useKnowledgeGroupDeletions from '@/hooks/useKnowledgeGroupDeletions';
 import useKnowledgeFileIndexing from '@/hooks/useKnowledgeFileIndexing';
+import useKnowledgeFilePublication from '@/hooks/useKnowledgeFilePublication';
 import { knowledgeCollectionsOptions, knowledgeFilesOptions } from '@/services/enterpriseQueries';
 import { createKnowledgeGroup, updateKnowledgeGroup } from '@/services/knowledgeGroupsService';
 import {
@@ -101,6 +103,12 @@ function KnowledgeBaseWorkspace({ account }) {
     accountId: account.id,
     files: files.filter((file) => !collectionLocked(file.groupId)),
     canManage: ['OWNER', 'ADMIN', 'MEMBER'].includes(account.role),
+  });
+  // Approving files for public website visitors needs workspace update rights on Spring.
+  const publicationFor = useKnowledgeFilePublication({
+    uid: user?.uid,
+    accountId: account.id,
+    canManage: canManageCollections,
   });
   const fileCounts = new Map();
   for (const file of files) fileCounts.set(file.groupId, (fileCounts.get(file.groupId) || 0) + 1);
@@ -258,7 +266,7 @@ function KnowledgeBaseWorkspace({ account }) {
     }}
   />;
 
-  const collectionLoading = <p role="status" className="p-5 text-base text-muted-foreground">Loading collections…</p>;
+  const collectionLoading = <SkeletonCardGrid label="Loading collections…" className={listView ? 'sm:grid-cols-1 xl:grid-cols-1' : ''} />;
   const collectionError = collectionsQuery.isError && (
     <Card className="p-5">
       <p role="alert" className="text-destructive">{hasCollectionData
@@ -278,7 +286,7 @@ function KnowledgeBaseWorkspace({ account }) {
     </Card>
   );
   const fileState = filesQuery.isPending
-    ? <p role="status" className="mb-5 text-base text-muted-foreground">Loading documents…</p>
+    ? <LoadingRegion label="Loading documents…" className="mb-5 grid gap-4 sm:grid-cols-3">{[0, 1, 2].map((item) => <Card key={item} className="p-5"><Skeleton className="h-3.5 w-24" /><Skeleton className="mt-3 h-7 w-12" /></Card>)}</LoadingRegion>
     : fileError;
 
   if (collectionId !== null) {
@@ -292,7 +300,7 @@ function KnowledgeBaseWorkspace({ account }) {
         workspaceFiles={files} hasFileData={hasFileData} fileState={fileState}
         collectionPath={collectionPath} account={account} collections={collections} heading={heading}
         deletionAction={collection && collectionDeletionAction(collection, true)} indexingFor={indexingFor}
-        onDeleteFile={requestFileDeletion}
+        publicationFor={publicationFor} onDeleteFile={requestFileDeletion}
         onUploadFile={fileAccessDenied || collectionLocked(collectionId) ? undefined : uploadFile}
         onSaveCollection={canManageCollections && !collectionLocked(collectionId) ? saveCollection : undefined} />
       {deleteDialog}
@@ -387,7 +395,7 @@ function KnowledgeBaseWorkspace({ account }) {
         </Card>
       </section>
       {hasFileData && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
-        indexingFor={indexingFor} onDeleteFile={requestFileDeletion} />}
+        indexingFor={indexingFor} publicationFor={publicationFor} onDeleteFile={requestFileDeletion} />}
       {deleteDialog}
       {collectionDeleteDialog}
     </div>
@@ -397,7 +405,7 @@ function KnowledgeBaseWorkspace({ account }) {
 export default function KnowledgeBase() {
   const { user } = useAuth();
   const workspace = useWorkspace();
-  if (workspace.loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading knowledge base…</p>;
+  if (workspace.loading) return <div className="mx-auto max-w-[1480px] px-5 py-7 sm:px-8 sm:py-9 xl:px-12"><Skeleton className="h-4 w-44" /><Skeleton className="mt-3 h-8 w-64" /><Skeleton className="mb-8 mt-3 h-4 w-96 max-w-full" /><SkeletonCardGrid label="Loading knowledge base…" /></div>;
   if (workspace.error) return null; // The shared shell provides the access error and retry.
   if (workspace.account?.type !== 'ENTERPRISE') return <Navigate to="/v2/chooseWorkspace" replace />;
   return <KnowledgeBaseWorkspace key={`${user?.uid}:${workspace.account.id}`} account={workspace.account} />;

@@ -9,6 +9,7 @@ import {
 import WebsiteAgentPreview from '@/components/agent/WebsiteAgentPreview';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton, SkeletonLines, LoadingRegion } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -226,7 +227,7 @@ function WebsiteAgentEditor({ account }) {
   }));
 
   if (agentQuery.isPending) {
-    return <div role="status" className="flex min-h-[28rem] items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Loading your chatbot settings…</div>;
+    return <ChatbotPageSkeleton label="Loading your chatbot settings…" />;
   }
   if (agentQuery.isError) {
     const problem = describeLoadError(agentQuery.error);
@@ -289,8 +290,8 @@ function WebsiteAgentEditor({ account }) {
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Knowledge Base collections</legend>
               <p className="text-xs text-muted-foreground">Visitors can only get answers from approved content in these collections.</p>
-              <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><FileText aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />Files must be processed and published in Knowledge Base before they can be cited as sources.</p>
-              {collectionsQuery.isPending ? <p role="status" className="py-3 text-sm text-muted-foreground">Loading collections…</p>
+              <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><FileText aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />Files must be Ready and have Chatbot switched on in Knowledge Base before they can be cited as sources. Publish again after changing it.</p>
+              {collectionsQuery.isPending ? <SkeletonLines label="Loading collections…" className="rounded-xl border border-border p-2" />
                 : collectionsQuery.isError ? <div role="alert" className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">Unable to load collections. <button type="button" className="underline" onClick={() => void collectionsQuery.refetch()}>Retry</button></div>
                   : collections.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">No collections yet. Create one in Knowledge Base first.</p>
                     : <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-border p-2">{collections.map((collection) => {
@@ -362,9 +363,25 @@ function WebsiteAgentEditor({ account }) {
   );
 }
 
+// Mirrors the Chatbots layout: header, settings card on the left, preview on the right.
+const ChatbotPageSkeleton = ({ label }) => (
+  <LoadingRegion label={label} className="flex min-h-full flex-col px-4 py-5 sm:px-6 lg:px-8">
+    <div className="mb-5"><Skeleton className="h-4 w-48" /><Skeleton className="mt-3 h-8 w-40" /><Skeleton className="mt-3 h-4 w-[28rem] max-w-full" /></div>
+    <div className="grid flex-1 gap-5 xl:grid-cols-[minmax(20rem,0.9fr)_minmax(24rem,1.1fr)]">
+      <Card className="min-h-[34rem] p-5">
+        <div className="mb-6 flex gap-4 border-b border-border pb-3"><Skeleton className="h-6 w-24" /><Skeleton className="h-6 w-16" /></div>
+        <Skeleton className="h-4 w-24" /><Skeleton className="mt-3 h-28 w-full rounded-xl" />
+        <Skeleton className="mt-6 h-4 w-48" /><Skeleton className="mt-3 h-3.5 w-full" />
+        <div className="mt-4 space-y-2 rounded-xl border border-border p-3">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-5 w-2/3" />)}</div>
+      </Card>
+      <Card className="min-h-[34rem] p-5"><Skeleton className="h-5 w-32" /><Skeleton className="mt-4 h-[28rem] w-full rounded-2xl" /></Card>
+    </div>
+  </LoadingRegion>
+);
+
 export default function WebsiteAgent() {
   const workspace = useWorkspace();
-  if (workspace?.loading) return <p role="status" className="p-6 text-sm text-muted-foreground">Loading workspace access…</p>;
+  if (workspace?.loading) return <ChatbotPageSkeleton label="Loading workspace access…" />;
   if (workspace?.error) return <div role="alert" className="m-6 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{workspace.error}</div>;
   if (workspace?.mode !== 'enterprise' || !workspace.account) return <div role="alert" className="m-6 rounded-xl border border-border bg-card p-5 text-sm">Select an Enterprise workspace to open Chatbots.</div>;
   if (!ACCESS_ROLES.has(workspace.account.role)) return <div className="m-6 max-w-xl rounded-2xl border border-border bg-card p-6 shadow-appSoft"><h1 className="text-xl font-semibold">Chatbots</h1><p role="alert" className="mt-2 text-sm text-muted-foreground">Only workspace owners and admins can configure the website chatbot.</p></div>;

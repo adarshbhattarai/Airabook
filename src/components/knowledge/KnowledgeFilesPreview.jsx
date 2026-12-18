@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, BookOpen, CheckCircle2, Files, FileText, Filter, Loader2, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { AccountFileTablePagination, SortableFileHeader } from '@/components/files/AccountFileTableControls';
 import FileReadSwitch from '@/components/files/FileReadSwitch';
+import FileChatbotSwitch from '@/components/files/FileChatbotSwitch';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,7 +48,9 @@ export function KnowledgeFileSummary({ files }) {
   );
 }
 
-export default function KnowledgeFilesPreview({ accountId, files, collections, indexingFor, onDeleteFile,
+const noPublication = () => ({});
+
+export default function KnowledgeFilesPreview({ accountId, files, collections, indexingFor, publicationFor = noPublication, onDeleteFile,
   tableLabel = 'Knowledge Base documents', hideCollection = false }) {
   const headingId = useId();
   const [status, setStatus] = useState('all');
@@ -140,7 +143,8 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
               const supportsReading = canIndexKnowledgeFile(file);
               const readEnabled = supportsReading && (file.vectorization?.enabled === true || statusId !== 'uploaded');
               const canRetry = statusId === 'attention' && indexing.submit;
-              const requestError = statusId === 'uploaded' || statusId === 'attention' ? indexing.error : '';
+              const publication = publicationFor(file);
+              const requestError = statusId === 'uploaded' || statusId === 'attention' ? indexing.error : publication.error || '';
               return <TableRow key={file.id} className="hover:bg-muted/40 focus-within:bg-muted/40">
                 <th scope="row" className="px-4 py-4 align-middle font-medium">
                   <div className="flex min-w-0 items-center gap-3">
@@ -163,6 +167,12 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
                           busy={indexing.pending} onRead={indexing.submit} />
                         {indexing.pending && <Loader2 role="status" aria-label="Starting indexing" className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />}
                       </div>
+                      {statusId === 'ready' && <div className="flex items-center gap-1">
+                        <FileChatbotSwitch name={file.name} available={!!file.vectorization?.documentId}
+                          enabled={file.vectorization?.published === true} busy={publication.pending}
+                          onChange={publication.submit} />
+                        {publication.pending && <Loader2 role="status" aria-label="Updating chatbot access" className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />}
+                      </div>}
                       {canRetry && <button type="button" aria-label={`Retry indexing ${file.name}`} disabled={indexing.pending}
                         onClick={indexing.submit} className="block rounded-sm text-left text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
                         Retry indexing
