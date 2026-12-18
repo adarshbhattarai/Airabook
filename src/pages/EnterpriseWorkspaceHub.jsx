@@ -1,9 +1,10 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/card';
+import { SkeletonCardList } from '@/components/ui/skeleton';
 import { WorkspaceBadge, WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Building2, Check, Clock3, Inbox, Loader2, ShieldCheck, User, X } from 'lucide-react';
+import { ArrowRight, Building2, Check, Clock3, Inbox, ShieldCheck, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
@@ -157,7 +158,7 @@ const QueryContent = ({ query, children }) => {
       {query.error.message || 'Unable to load workspace information.'}
       <Button variant="outline" className="ml-3" disabled={query.isFetching} onClick={() => query.refetch()}>Retry</Button>
     </WorkspaceNotice>}
-    {query.isPending && <div className="flex items-center justify-center py-8 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Loading workspace access…</div>}
+    {query.isPending && <SkeletonCardList label="Loading workspace access…" />}
     {!denied && query.data !== undefined && children}
   </>;
 };

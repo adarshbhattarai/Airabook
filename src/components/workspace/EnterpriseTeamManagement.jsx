@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { Card } from '@/components/ui/card';
+import { SkeletonRows } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { WorkspaceBadge, WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
-import { Loader2, RefreshCw, Users } from 'lucide-react';
+import { RefreshCw, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
@@ -178,7 +179,7 @@ const EnterpriseTeamManagement = ({
           <option value="CURRENT">Active and suspended</option><option value="ACTIVE">Active</option><option value="SUSPENDED">Suspended</option><option value="REMOVED">Removed</option><option value="ALL">All history</option>
         </NativeSelect>
       </div>
-      {isLoading ? <p role="status" className="flex items-center justify-center gap-2 p-8 text-base text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading team…</p>
+      {isLoading ? <SkeletonRows label="Loading team…" className="border-t border-border" />
         : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm">
           <thead className="bg-muted/50 text-sm text-muted-foreground"><tr><th className="px-5 py-3">Member</th><th className="px-3 py-3">Role</th><th className="px-3 py-3">Status</th><th className="px-5 py-3">Actions</th></tr></thead>
           <tbody>{shownMembers.map((member) => <tr key={member.userId} className="border-t border-border">
@@ -202,7 +203,7 @@ const EnterpriseTeamManagement = ({
             {['PENDING', 'ACCEPTED', 'DECLINED', 'REVOKED'].map((status) => <option key={status} value={status}>{label(status)}</option>)}
           </NativeSelect>
         </div></div>
-        {isInvitationsLoading && <p role="status" className="mt-4 text-sm text-muted-foreground">Loading invitations…</p>}
+        {isInvitationsLoading && <SkeletonRows label="Loading invitations…" rows={2} columns={1} className="mt-4 rounded-xl border border-border" />}
         {!isLoading && !isInvitationsLoading && invitations.length === 0 && <p className="mt-4 text-base text-muted-foreground">No {invitationStatus.toLowerCase()} invitations.</p>}
         {!isLoading && !isInvitationsLoading && <ul className="mt-4 space-y-2">{invitations.map((invitation) => <li key={invitation.invitationId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">
           <div><p className="text-base font-medium text-foreground">{invitation.invitedUserDisplayName || invitation.invitedUserEmail}</p><p className="text-sm text-muted-foreground">{invitation.invitedUserEmail} · {label(invitation.role)} · {label(invitation.status)}</p></div>

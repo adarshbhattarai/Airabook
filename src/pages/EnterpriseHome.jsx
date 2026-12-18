@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { WorkspaceBadge, WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
 import { ArrowUpRight, Building2, Globe2, ShieldCheck, Users } from 'lucide-react';
@@ -92,8 +93,8 @@ const EnterpriseHome = () => {
       {loadError && <WorkspaceNotice role="alert" tone="danger" className="mb-6">{loadError}<Button variant="outline" className="ml-3" disabled={refreshing} onClick={refresh}>Retry team data</Button></WorkspaceNotice>}
 
       <section className="grid gap-4 md:grid-cols-3" aria-label="Organization metrics">
-        <OverviewCard label="Team members" value={isLoading ? '…' : members.filter((member) => member.status === 'ACTIVE').length} detail="Active memberships" icon={Users} iconClass="bg-primary/10 text-primary" />
-        <OverviewCard label="Workspace" value={account?.slug || '…'} detail={account?.accountStatus || 'Loading'} icon={Building2} iconClass="bg-primary/10 text-primary" />
+        <OverviewCard label="Team members" value={isLoading ? null : members.filter((member) => member.status === 'ACTIVE').length} detail="Active memberships" icon={Users} iconClass="bg-primary/10 text-primary" />
+        <OverviewCard label="Workspace" value={account ? account.slug || '—' : null} detail={account ? account.accountStatus || '—' : null} icon={Building2} iconClass="bg-primary/10 text-primary" />
         <OverviewCard label="Your role" value={formatRole(accessDenied ? null : account?.role)} detail="Workspace access" icon={ShieldCheck} iconClass="bg-primary/10 text-primary" />
       </section>
 
@@ -116,8 +117,8 @@ const EnterpriseHome = () => {
 const OverviewCard = ({ label, value, detail, icon: Icon, iconClass }) => (
   <Card as="article" className="p-5">
     <div className="flex items-start justify-between gap-3"><p className="text-sm font-medium text-muted-foreground">{label}</p><span className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconClass}`}><Icon className="h-4 w-4" /></span></div>
-    <p className="mt-4 break-words text-2xl font-semibold tracking-tight text-foreground">{value}</p>
-    <p className="mt-2 flex items-center gap-1 text-sm text-muted-foreground">{detail}</p>
+    {value == null ? <Skeleton className="mt-4 h-8 w-24" /> : <p className="mt-4 break-words text-2xl font-semibold tracking-tight text-foreground">{value}</p>}
+    {detail == null ? <Skeleton className="mt-3 h-4 w-28" /> : <p className="mt-2 flex items-center gap-1 text-sm text-muted-foreground">{detail}</p>}
   </Card>
 );
 
