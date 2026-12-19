@@ -387,4 +387,39 @@ test.describe('My files upload', () => {
     await page.getByRole('tab', { name: 'All' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'page-brief.docx' })).toBeVisible();
   });
+  test('links a file to the book it became and offers to open it or make another book', async ({ page }) => {
+    const api = await setupFileApi(page, {});
+    api.files = [
+      { id: 'book-source', name: 'bichar bigyan.pdf', documentType: 'PDF', mimeType: 'application/pdf', sizeBytes: 314359, canDelete: true, references: [],
+        books: [
+          { bookId, title: 'Imported title', status: 'COMPLETED', completedPages: 25, totalPages: 25 },
+          { bookId: 'pdf_deleted', title: 'Deleted book', status: 'COMPLETED' },
+        ] },
+      { id: 'importing', name: 'running.pdf', documentType: 'PDF', mimeType: 'application/pdf', sizeBytes: 1024, canDelete: true, references: [],
+        books: [{ bookId: 'pdf_new', title: 'New book', status: 'WRITING', completedPages: 3, totalPages: 25 }] },
+    ];
+    await page.route('**/files/book-source/content', (route) => route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' }));
+    await signIn(page);
+    await page.goto('/files');
+
+    const done = page.getByRole('row').filter({ hasText: 'bichar bigyan.pdf' });
+    const link = done.getByTestId('file-book-link');
+    await expect(link).toHaveCount(1);
+    await expect(link).toHaveAttribute('href', `/book/${bookId}`);
+    await expect(done).not.toContainText('Deleted book');
+    const running = page.getByRole('row').filter({ hasText: 'running.pdf' });
+    await expect(running.getByTestId('file-book-progress')).toHaveText('Creating book · 3/25 pages');
+    await expect(running.getByTestId('file-book-link')).toHaveCount(0);
+
+    await done.getByRole('button', { name: 'Open PDF bichar bigyan.pdf' }).click();
+    const actions = page.getByTestId('file-preview-actions');
+    await expect(actions.getByTestId('file-preview-open-book')).toHaveCount(1);
+    await actions.getByTestId('file-preview-create-book').click();
+    await expect(page.getByRole('dialog', { name: 'Create or add to a book' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await done.getByRole('button', { name: 'Open PDF bichar bigyan.pdf' }).click();
+    await page.getByTestId('file-preview-open-book').click();
+    await page.waitForURL(`**/book/${bookId}`);
+  });
 });
