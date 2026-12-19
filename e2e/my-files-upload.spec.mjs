@@ -420,6 +420,10 @@ test.describe('My files upload', () => {
     await expect(card.getByTestId('file-book-card-link')).toBeFocused();
     await page.waitForTimeout(250);
     await expect(card).toBeVisible();
+    await card.hover();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(250);
+    await expect(card.getByTestId('file-book-card-link')).toBeFocused();
     await page.keyboard.press('Shift+Tab');
     await expect(indicator).toBeFocused();
     await page.keyboard.press('Tab');

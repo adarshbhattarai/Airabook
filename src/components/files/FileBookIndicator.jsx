@@ -58,7 +58,8 @@ export default function FileBookIndicator({ books, fileName }) {
   };
   const hideSoon = () => {
     window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => setPosition(null), 150);
+    // The pointer leaving must not close the card while keyboard focus is still on the circle or in the card.
+    closeTimer.current = window.setTimeout(() => { if (!within(document.activeElement)) setPosition(null); }, 150);
   };
   const within = (node) => Boolean(node && (anchor.current?.contains(node) || card.current?.contains(node)));
   const onBlur = (event) => { if (!within(event.relatedTarget)) hideSoon(); };
