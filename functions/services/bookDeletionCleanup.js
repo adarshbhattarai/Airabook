@@ -50,6 +50,8 @@ async function queueSpringCleanup({ db, FieldValue, bookId, bookData }) {
     status: "PENDING",
     attempts: 0,
     createdAt: FieldValue.serverTimestamp(),
+    // Spring polls tombstones whose leaseUntil has passed; it starts out claimable.
+    leaseUntil: FieldValue.serverTimestamp(),
   };
   const source = bookData?.source;
   if (source && typeof source === "object" && source.type === "ACCOUNT_FILE") {

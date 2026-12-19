@@ -150,6 +150,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     status: "PENDING",
     attempts: 0,
     createdAt: "ts",
+    leaseUntil: "ts",
     source: { type: "ACCOUNT_FILE", accountId: "acc", fileId: "file1" },
   });
   assert.equal(db.docs.has("albums/b1"), false);
