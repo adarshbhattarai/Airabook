@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import BookSourceChip from '@/components/files/BookSourceChip';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -2572,6 +2573,7 @@ const BookDetail = () => {
               <h1 className="text-lg font-semibold text-app-gray-900 truncate max-w-md" title={book?.babyName}>
                 {book?.babyName}
               </h1>
+              <BookSourceChip book={book} />
               {isOwner && !isForcedReadRoute && (
                 <Button
                   variant="appGhost"
