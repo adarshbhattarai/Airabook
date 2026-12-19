@@ -83,6 +83,7 @@ export const SERVICE_ENDPOINTS = {
       accountFiles: import.meta.env.VITE_SPRING_ACCOUNT_FILES_ENDPOINT || 'api/v1/accounts/{accountId}/files',
       accountFile: import.meta.env.VITE_SPRING_ACCOUNT_FILE_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}',
       accountFileDelete: import.meta.env.VITE_SPRING_ACCOUNT_FILE_DELETE_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}',
+      bookDeletionPreview: import.meta.env.VITE_SPRING_BOOK_DELETION_PREVIEW_ENDPOINT || 'api/v1/books/{bookId}/deletion-preview',
       accountFileContent: import.meta.env.VITE_SPRING_ACCOUNT_FILE_CONTENT_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/content',
       accountFileReferences: import.meta.env.VITE_SPRING_ACCOUNT_FILE_REFERENCES_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/references',
       accountFileVectorize: import.meta.env.VITE_SPRING_ACCOUNT_FILE_VECTORIZE_ENDPOINT || 'api/v1/accounts/{accountId}/files/{fileId}/vectorize',
