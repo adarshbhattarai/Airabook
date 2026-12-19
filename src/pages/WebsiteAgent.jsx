@@ -123,11 +123,12 @@ function WebsiteAgentEditor({ account }) {
     ...current, fallback: { ...current.fallback, [field]: value },
   }));
 
-  const previewQuestion = useCallback(async (message) => {
+  const previewQuestion = useCallback(async (message, history) => {
     return previewWebsiteAgent({
       accountId: account.id,
       configuration: requestConfiguration(configuration),
       message,
+      history,
     });
   }, [account.id, configuration]);
 
