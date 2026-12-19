@@ -18,7 +18,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { AlertTriangle, Check, ChevronDown, FileText, Loader2, MessageCircle, Palette, RefreshCw, Settings2 } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, FileText, Loader2, Maximize2, MessageCircle, Palette, RefreshCw, Settings2 } from 'lucide-react';
 
 const ACCESS_ROLES = new Set(['OWNER', 'ADMIN']);
 const ACCENTS = [
@@ -89,6 +89,7 @@ function WebsiteAgentEditor({ account }) {
   const [publicationId, setPublicationId] = useState(null);
   const [publishedAt, setPublishedAt] = useState(null);
   const [activeTab, setActiveTab] = useState('configure');
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   const [publishError, setPublishError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [conflict, setConflict] = useState(false);
@@ -347,9 +348,14 @@ function WebsiteAgentEditor({ account }) {
         <Card as="section" aria-labelledby="agent-preview-heading" className="flex min-h-[34rem] flex-col overflow-hidden p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="min-w-0"><div className="flex items-center gap-2"><MessageCircle aria-hidden="true" className="h-4 w-4 text-app-iris" /><h2 id="agent-preview-heading" className="text-base font-semibold">Chatbot Preview</h2></div><p className="mt-1 text-xs text-muted-foreground">Try a visitor question with the settings you’re editing. Sources appear under each answer.</p></div>
-            <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">Preview</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">Preview</span>
+              <Button type="button" variant="outline" size="icon" className="h-8 w-8" onClick={() => setPreviewExpanded(true)} aria-label="Open large preview" title="Open large preview">
+                <Maximize2 aria-hidden="true" className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
-          <WebsiteAgentPreview configuration={configuration} onPreviewQuestion={previewQuestion} />
+          <WebsiteAgentPreview configuration={configuration} onPreviewQuestion={previewQuestion} expanded={previewExpanded} onExpandedChange={setPreviewExpanded} />
         </Card>
       </div>
 
