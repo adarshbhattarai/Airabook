@@ -39,10 +39,14 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
   const render = `renders/${bookId}/c1/p1/job1/out.mp4`;
   // Same uid, a book ID that only starts like this one: must survive the prefix delete.
   const neighbour = `${UID}/${bookId}x/c1/p1/media/image/keep.jpg`;
+  // Bytes onMediaUpload charges for the three /media/ uploads (the render is not counted).
+  const chargedBytes = 1200 + 800 + 100;
   let originalAccessible = [];
+  let before = 0;
 
   test.beforeAll(async () => {
     const user = await readDoc(`users/${UID}`);
+    const baseline = user?.quotaCounters?.storageBytesUsed || 0;
     originalAccessible = user?.accessibleBookIds || [];
     await writeDoc(`books/${bookId}`, {
       id: bookId, ownerId: UID, babyName: title, titleLower: title.toLowerCase(), members: {}, chapterCount: 0,
@@ -63,6 +67,11 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
       const album = await readDoc(`albums/${bookId}`);
       return (album?.images || []).length === 1 && (album?.videos || []).length === 1;
     }, 'onMediaUpload should add both uploads to the book album');
+    // onMediaUpload files the album before it charges the bytes, and the neighbour is charged separately:
+    // wait for all three charges so the baseline below is not a partial total.
+    await eventually(async () => ((await readDoc(`users/${UID}`))?.quotaCounters?.storageBytesUsed || 0) === baseline + chargedBytes,
+      'onMediaUpload should charge all three media uploads');
+    before = baseline + chargedBytes;
   });
 
   test.afterAll(async () => {
@@ -80,7 +89,6 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
   });
 
   test('the dialog lists what goes, and confirming removes assets, media, clips and refunds storage once', async ({ page }) => {
-    const before = (await readDoc(`users/${UID}`))?.quotaCounters?.storageBytesUsed || 0;
     await page.route(`**/api/v1/books/${bookId}/deletion-preview`, (route) => route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -122,7 +130,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     // Exactly the two media uploads come back: onMediaDelete must not refund them a second time.
     await page.waitForTimeout(3_000);
     const user = await readDoc(`users/${UID}`);
-    expect(user.quotaCounters.storageBytesUsed).toBe(Math.max(0, before - 2000));
+    expect(user.quotaCounters.storageBytesUsed).toBe(before - 2000);
     expect((user.accessibleBookIds || []).some((entry) => entry?.bookId === bookId)).toBe(false);
     expect((user.accessibleAlbums || []).some((entry) => entry?.id === bookId)).toBe(false);
   });
