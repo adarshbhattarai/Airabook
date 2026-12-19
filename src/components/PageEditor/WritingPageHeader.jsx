@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Check, Clapperboard, FileText, Link2, Loader2, MoreHorizontal, Plus, Ruler, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +20,13 @@ export default function WritingPageHeader({
   onPageNameChange,
 }) {
   const [aiToolsOpen, setAiToolsOpen] = useState(false);
+  const moreTrigger = useRef(null);
+  // Items such as Generate Clip open a dialog. The menu can finish closing after that dialog has taken focus, and
+  // returning focus to the trigger then would pull it out of the dialog (the next Enter reopens this menu).
+  const keepFocusInOpenedDialog = (event) => {
+    const dialogs = document.querySelectorAll('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]');
+    if (Array.from(dialogs).some((dialog) => !dialog.contains(moreTrigger.current))) event.preventDefault();
+  };
   const { toast } = useToast();
   const isNewPage = page.id.startsWith('temp_');
   const isDraft = isNewPage || hasDraft;
@@ -73,11 +80,11 @@ export default function WritingPageHeader({
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="writing-toolbar-btn w-9 px-0" aria-label="More page options" title="More page options">
+              <Button ref={moreTrigger} variant="ghost" size="sm" className="writing-toolbar-btn w-9 px-0" aria-label="More page options" title="More page options">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="writing-page-menu w-56 rounded-xl p-1.5">
+            <DropdownMenuContent align="end" className="writing-page-menu w-56 rounded-xl p-1.5" onCloseAutoFocus={keepFocusInOpenedDialog}>
               <DropdownMenuLabel>Page options</DropdownMenuLabel>
               <DropdownMenuItem onSelect={copyPageLink} disabled={isNewPage}>
                 <Link2 className="mr-2 h-4 w-4" />Copy page link
