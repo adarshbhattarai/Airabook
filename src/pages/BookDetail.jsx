@@ -1842,6 +1842,8 @@ const BookDetail = () => {
         setPendingClipCount(pendingClipJobsRef.current.size);
       }
       queryClient.invalidateQueries({ queryKey: ['book-page-clips', user?.uid, bookId] });
+      // The header's movie button reads its own summary; refresh it so it notices the new clip and polls.
+      queryClient.invalidateQueries({ queryKey: ['book-movie-summaries', user?.uid] });
     } catch (error) {
       console.error('Failed to create page clip:', error);
       toast({
