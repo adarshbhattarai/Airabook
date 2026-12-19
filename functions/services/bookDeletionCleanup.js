@@ -74,6 +74,8 @@ async function deleteBookAlbum({ db, bookId, userIds, log = console }) {
   const albumRef = db.collection("albums").doc(bookId);
   const albumSnap = await albumRef.get();
   const affectedUsers = new Set(userIds);
+  // Uploaders seen in the album's own paths ({uid}/{bookId}/...), including co-authors removed since.
+  const uploaderIds = [];
   let pagesCleaned = 0;
 
   if (albumSnap.exists) {
@@ -85,6 +87,8 @@ async function deleteBookAlbum({ db, bookId, userIds, log = console }) {
     const removeByPage = new Map();
     for (const item of [...(album.images || []), ...(album.videos || [])]) {
       if (!item || typeof item !== "object" || !item.storagePath) continue;
+      const [uploader, pathBookId] = String(item.storagePath).split("/");
+      if (pathBookId === bookId && isSafeId(uploader) && !uploaderIds.includes(uploader)) uploaderIds.push(uploader);
       for (const usage of item.usedIn || []) {
         if (!usage?.bookId || usage.bookId === bookId || !usage.chapterId || !usage.pageId) continue;
         const key = `${usage.bookId}/${usage.chapterId}/${usage.pageId}`;
@@ -132,39 +136,74 @@ async function deleteBookAlbum({ db, bookId, userIds, log = console }) {
     })
   );
 
-  return { albumDeleted: albumSnap.exists, pagesCleaned };
+  return { albumDeleted: albumSnap.exists, pagesCleaned, uploaderIds };
+}
+
+/** Every object under the book's prefixes, and the bytes of the ones that count towards storage. */
+async function listBookStorage({ bucket, bookId, userIds, log = console }) {
+  const files = [];
+  for (const prefix of bookStoragePrefixes(bookId, userIds)) {
+    try {
+      const [found] = await bucket.getFiles({ prefix });
+      files.push(...found);
+    } catch (err) {
+      log.error(`bookDeletion: could not list ${prefix}:`, err?.message || err);
+    }
+  }
+  const countedBytes = files
+    .filter((file) => isCountedMedia(file.name))
+    .reduce((sum, file) => sum + (parseInt(file.metadata?.size || "0", 10) || 0), 0);
+  return { files, countedBytes };
+}
+
+async function deleteFiles({ files, log = console }) {
+  let deletedObjects = 0;
+  await Promise.all(
+    files.map(async (file) => {
+      try {
+        await file.delete({ ignoreNotFound: true });
+        deletedObjects++;
+      } catch (err) {
+        log.error(`bookDeletion: failed to delete ${file.name}:`, err?.message || err);
+      }
+    })
+  );
+  return deletedObjects;
 }
 
 /**
- * Delete every object under the book's prefixes. Returns the bytes of counted media so the
- * caller can give them back to the owner's storage quota.
+ * Record the bytes to give back on the tombstone, once, before any object is deleted. Recording
+ * first means a failed quota update can be retried: Spring's cleanup worker applies a release
+ * that is still unapplied.
  */
-async function deleteBookStorage({ bucket, bookId, userIds, log = console }) {
-  let deletedObjects = 0;
-  let countedBytes = 0;
-  for (const prefix of bookStoragePrefixes(bookId, userIds)) {
-    let files = [];
-    try {
-      [files] = await bucket.getFiles({ prefix });
-    } catch (err) {
-      log.error(`bookDeletion: could not list ${prefix}:`, err?.message || err);
-      continue;
+async function recordStorageRelease({ db, bookId, ownerId, bytes }) {
+  const ref = db.collection(BOOK_DELETIONS).doc(bookId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const existing = snap.exists ? snap.data()?.storageRelease : null;
+    if (existing) return existing;
+    const release = { ownerId, bytes, applied: false };
+    tx.set(ref, { storageRelease: release }, { merge: true });
+    return release;
+  });
+}
+
+/** Apply the recorded release to users/{ownerId}.quotaCounters.storageBytesUsed exactly once. */
+async function applyStorageRelease({ db, bookId }) {
+  const ref = db.collection(BOOK_DELETIONS).doc(bookId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const release = snap.exists ? snap.data()?.storageRelease : null;
+    if (!release || release.applied) return { applied: false, reason: release ? "ALREADY_APPLIED" : "NONE" };
+    const userRef = db.collection("users").doc(release.ownerId);
+    const user = await tx.get(userRef);
+    if (user.exists) {
+      const current = user.data()?.quotaCounters?.storageBytesUsed || 0;
+      tx.update(userRef, { "quotaCounters.storageBytesUsed": Math.max(0, current - (release.bytes || 0)) });
     }
-    await Promise.all(
-      files.map(async (file) => {
-        try {
-          await file.delete({ ignoreNotFound: true });
-          deletedObjects++;
-          if (isCountedMedia(file.name)) {
-            countedBytes += parseInt(file.metadata?.size || "0", 10) || 0;
-          }
-        } catch (err) {
-          log.error(`bookDeletion: failed to delete ${file.name}:`, err?.message || err);
-        }
-      })
-    );
-  }
-  return { deletedObjects, countedBytes };
+    tx.set(ref, { storageRelease: { ...release, applied: true } }, { merge: true });
+    return { applied: true, bytes: release.bytes };
+  });
 }
 
 /**
@@ -193,7 +232,7 @@ async function deleteBookSubcollections({ db, bookId }) {
 }
 
 /** Runs every step; one failing step does not stop the others. */
-async function cleanupDeletedBook({ db, bucket, FieldValue, addStorageUsage, bookId, bookData, log = console }) {
+async function cleanupDeletedBook({ db, bucket, FieldValue, bookId, bookData, log = console }) {
   const userIds = bookUserIds(bookData);
   const result = {};
   const step = async (name, fn) => {
@@ -207,11 +246,16 @@ async function cleanupDeletedBook({ db, bucket, FieldValue, addStorageUsage, boo
 
   await step("springCleanup", () => queueSpringCleanup({ db, FieldValue, bookId, bookData }).then(() => ({ queued: true })));
   await step("album", () => deleteBookAlbum({ db, bookId, userIds, log }));
-  await step("storage", () => deleteBookStorage({ bucket, bookId, userIds, log }));
-  const countedBytes = result.storage?.countedBytes || 0;
-  if (countedBytes > 0 && bookData?.ownerId) {
-    await step("storageUsage", () => addStorageUsage(db, bookData.ownerId, -countedBytes));
-  }
+  (result.album?.uploaderIds || []).forEach((uid) => userIds.add(uid));
+  await step("storage", async () => {
+    const { files, countedBytes } = await listBookStorage({ bucket, bookId, userIds, log });
+    if (countedBytes > 0 && bookData?.ownerId) {
+      // Throws when it can't be recorded, so nothing is deleted without a way to give the bytes back.
+      await recordStorageRelease({ db, bookId, ownerId: bookData.ownerId, bytes: countedBytes });
+    }
+    return { deletedObjects: await deleteFiles({ files, log }), countedBytes };
+  });
+  await step("storageUsage", () => applyStorageRelease({ db, bookId }));
   await step("subcollections", () => deleteBookSubcollections({ db, bookId }));
   return result;
 }
@@ -222,7 +266,9 @@ module.exports = {
   bookUserIds,
   cleanupDeletedBook,
   deleteBookAlbum,
-  deleteBookStorage,
+  applyStorageRelease,
+  listBookStorage,
+  recordStorageRelease,
   deleteBookSubcollections,
   isCountedMedia,
   queueSpringCleanup,
