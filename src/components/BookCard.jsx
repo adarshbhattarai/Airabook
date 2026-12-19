@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { doc, collection, getDocs, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
+import BookDeletePreview from '@/components/BookDeletePreview';
+import { loadBookDeletionPreview } from '@/services/bookDeletionService';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -60,6 +62,8 @@ const convertToEmulatorURL = (url) => {
 const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [deletePreview, setDeletePreview] = useState(null);
+    const [previewLoading, setPreviewLoading] = useState(false);
     const { toast } = useToast();
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -71,6 +75,17 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
     };
 
     const initial = (book.name.charAt(0) || 'A').toUpperCase();
+
+    // Show what will be deleted (album media, My files source) when the confirmation opens.
+    useEffect(() => {
+        if (!confirmOpen) return undefined;
+        let cancelled = false;
+        setPreviewLoading(true);
+        loadBookDeletionPreview(bookId)
+            .then((preview) => { if (!cancelled) setDeletePreview(preview); })
+            .finally(() => { if (!cancelled) setPreviewLoading(false); });
+        return () => { cancelled = true; };
+    }, [confirmOpen, bookId]);
 
     const deleteBookAndSubCollections = async () => {
         setIsDeleting(true);
@@ -199,7 +214,7 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
                         {/* Dropdown Menu for Actions */}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-app-gray-400 hover:text-app-gray-900">
+                                <Button data-testid={`book-card-menu-${bookId}`} aria-label="Book actions" variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-app-gray-400 hover:text-app-gray-900">
                                     <MoreVertical className="h-4 w-4" />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -213,6 +228,7 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
                                     <span>Edit</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
+                                    data-testid="book-card-delete"
                                     className="book-delete-item text-red-600 focus:text-red-600 focus:bg-red-50 focus:font-medium cursor-pointer"
                                     onClick={() => setConfirmOpen(true)}
                                 >
@@ -265,16 +281,17 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
 
             {/* Confirmation Dialog */}
             <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                <DialogContent className="w-full max-w-md p-6 bg-white rounded-2xl shadow-lg text-center">
+                <DialogContent data-testid="book-delete-dialog" className="w-full max-w-md p-6 bg-white rounded-2xl shadow-lg text-center">
                     <DialogHeader>
                         <DialogTitle className="text-2xl font-bold text-gray-800">Delete book?</DialogTitle>
                         <DialogDescription className="mt-2 text-gray-600">
-                            This will permanently delete "{book.name}" with all its chapters and pages, its album and media in the Assets Registry, its video clips, and the file in My files it was imported from (unless another book or chat still uses that file).
+                            "{book.name}" and everything made for it will be deleted. This can't be undone.
                         </DialogDescription>
                     </DialogHeader>
+                    <BookDeletePreview preview={deletePreview} loading={previewLoading} />
                     <div className="mt-6 flex justify-center space-x-4">
-                        <Button variant="outline" onClick={() => setConfirmOpen(false)}>Cancel</Button>
-                        <Button variant="destructive" onClick={deleteBookAndSubCollections}>Confirm</Button>
+                        <Button data-testid="book-delete-cancel" variant="outline" onClick={() => setConfirmOpen(false)}>Cancel</Button>
+                        <Button data-testid="book-delete-confirm" variant="destructive" onClick={deleteBookAndSubCollections}>Delete book</Button>
                     </div>
                 </DialogContent>
             </Dialog>

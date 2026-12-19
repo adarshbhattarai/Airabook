@@ -1,7 +1,7 @@
 const { onDocumentDeleted } = require("firebase-functions/v2/firestore");
 const admin = require("firebase-admin");
 const FieldValue = require("firebase-admin/firestore").FieldValue;
-const { assertAndIncrementCounter, addStorageUsage } = require("./utils/limits");
+const { assertAndIncrementCounter } = require("./utils/limits");
 const { cleanupDeletedBook } = require("./services/bookDeletionCleanup");
 
 // Ensure Admin SDK is initialized (index.js should handle this, but keep safe)
@@ -108,7 +108,6 @@ exports.onBookDeleted = onDocumentDeleted(
       db,
       bucket: storage.bucket(),
       FieldValue,
-      addStorageUsage,
       bookId: event.params.bookId,
       bookData: prev,
     });

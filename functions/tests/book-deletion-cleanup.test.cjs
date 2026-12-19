@@ -19,7 +19,7 @@ function fakeDb(initial = {}) {
       const data = docs.get(path);
       return { exists: data !== undefined, data: () => data, ref: docRef(path), id: path.split("/").pop() };
     },
-    async set(data) { docs.set(path, data); },
+    async set(data, options) { docs.set(path, options?.merge ? { ...(docs.get(path) || {}), ...data } : data); },
     async update(changes) { docs.set(path, { ...(docs.get(path) || {}), ...changes }); },
     async delete() { docs.delete(path); },
     collection: (name) => collectionRef(`${path}/${name}`),
@@ -49,6 +49,25 @@ function fakeDb(initial = {}) {
     docs,
     recursiveDeleted,
     collection: (name) => collectionRef(name),
+    async runTransaction(fn) {
+      const writes = [];
+      const result = await fn({
+        get: (ref) => ref.get(),
+        set: (ref, data, options) => writes.push(() => ref.set(data, options)),
+        update: (ref, data) => writes.push(() => {
+          const current = { ...(docs.get(ref.path) || {}) };
+          for (const [key, value] of Object.entries(data)) {
+            const parts = key.split(".");
+            let target = current;
+            parts.slice(0, -1).forEach((part) => { target[part] = { ...(target[part] || {}) }; target = target[part]; });
+            target[parts[parts.length - 1]] = value;
+          }
+          docs.set(ref.path, current);
+        }),
+      });
+      for (const write of writes) await write();
+      return result;
+    },
     async recursiveDelete(ref) {
       recursiveDeleted.push(ref.path);
       for (const key of Array.from(docs.keys())) {
@@ -105,6 +124,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
             { bookId: "other", chapterId: "oc", pageId: "op" },
           ],
         },
+        { storagePath: "former/b1/c3/p3/media/image/gone-coauthor.jpg", usedIn: [] },
       ],
       videos: [],
     },
@@ -112,7 +132,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
       media: [{ storagePath: "owner/b1/c1/p1/media/image/a.jpg" }, { storagePath: "owner/other/x/media/image/keep.jpg" }],
       embeddedMedia: [{ storagePath: "owner/b1/c1/p1/media/image/a.jpg" }],
     },
-    "users/owner": { accessibleAlbums: [{ id: "b1" }, { id: "other" }] },
+    "users/owner": { accessibleAlbums: [{ id: "b1" }, { id: "other" }], quotaCounters: { storageBytesUsed: 5000 } },
     "users/coauthor": { accessibleAlbums: [{ id: "b1" }] },
     "books/b1/movieJobs/j1": { status: "DONE" },
     "books/b1/movieJobs/j1/runs/r1": { status: "DONE" },
@@ -123,17 +143,15 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     "owner/b1/c1/p1/media/image/a.jpg": 100,
     "owner/b1/_album_/_album_/media/video/v.mp4": 900,
     "coauthor/b1/c2/p2/media/image/b.png": 50,
+    "former/b1/c3/p3/media/image/gone-coauthor.jpg": 25,
     "renders/b1/c1/p1/job/out.mp4": 7000,
     "owner/other/x/media/image/keep.jpg": 10,
     "owner/b10/c/p/media/image/not-this-book.jpg": 10,
   });
-  const usage = [];
-
   const result = await cleanupDeletedBook({
     db,
     bucket,
     FieldValue,
-    addStorageUsage: async (_db, uid, delta) => usage.push([uid, delta]),
     bookId: "b1",
     bookData: {
       ownerId: "owner",
@@ -143,7 +161,9 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     log: quietLog,
   });
 
-  assert.deepEqual(db.docs.get("bookDeletions/b1"), {
+  const { storageRelease, ...tombstone } = db.docs.get("bookDeletions/b1");
+  assert.deepEqual(storageRelease, { ownerId: "owner", bytes: 1075, applied: true });
+  assert.deepEqual(tombstone, {
     bookId: "b1",
     ownerId: "owner",
     memberIds: ["coauthor"],
@@ -162,8 +182,8 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
 
   assert.deepEqual(Array.from(bucket.store.keys()).sort(),
     ["owner/b10/c/p/media/image/not-this-book.jpg", "owner/other/x/media/image/keep.jpg"]);
-  assert.deepEqual(usage, [["owner", -1050]]);
-  assert.equal(result.storage.deletedObjects, 4);
+  assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 5000 - 1075);
+  assert.equal(result.storage.deletedObjects, 5);
 
   for (const key of db.docs.keys()) assert.ok(!key.startsWith("books/b1/"), `left behind ${key}`);
   assert.ok(db.recursiveDeleted.indexOf("books/b1/chapters/c9/pages")
@@ -172,19 +192,17 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
 
 test("a book with nothing linked still queues Spring cleanup without a source", async () => {
   const db = fakeDb({});
-  const usage = [];
   const result = await cleanupDeletedBook({
     db,
     bucket: fakeBucket({}),
     FieldValue,
-    addStorageUsage: async (...args) => usage.push(args),
     bookId: "b2",
     bookData: { ownerId: "owner" },
     log: quietLog,
   });
   assert.equal(db.docs.get("bookDeletions/b2").source, undefined);
   assert.equal(result.album.albumDeleted, false);
-  assert.deepEqual(usage, []);
+  assert.equal(db.docs.get("bookDeletions/b2").storageRelease, undefined);
 });
 
 test("one failing step does not stop the others", async () => {
@@ -194,7 +212,6 @@ test("one failing step does not stop the others", async () => {
     db,
     bucket,
     FieldValue,
-    addStorageUsage: async () => {},
     bookId: "b3",
     bookData: { ownerId: "owner" },
     log: quietLog,
@@ -202,4 +219,59 @@ test("one failing step does not stop the others", async () => {
   assert.equal(db.docs.has("albums/b3"), false);
   assert.equal(result.storage.deletedObjects, 0);
   assert.equal(db.docs.get("bookDeletions/b3").status, "PENDING");
+});
+
+test("a failed quota update stays recorded and is applied once on retry", async () => {
+  const db = fakeDb({ "users/owner": { quotaCounters: { storageBytesUsed: 1000 } } });
+  const bucket = fakeBucket({ "owner/b4/c/p/media/image/x.jpg": 400 });
+  const realTransaction = db.runTransaction;
+  let calls = 0;
+  db.runTransaction = async (fn) => {
+    calls++;
+    if (calls === 2) throw new Error("contention");
+    return realTransaction(fn);
+  };
+
+  const result = await cleanupDeletedBook({
+    db, bucket, FieldValue, bookId: "b4", bookData: { ownerId: "owner" }, log: quietLog,
+  });
+
+  assert.ok(result.storageUsage.error);
+  assert.equal(bucket.store.size, 0);
+  assert.deepEqual(db.docs.get("bookDeletions/b4").storageRelease, { ownerId: "owner", bytes: 400, applied: false });
+
+  const { applyStorageRelease } = require("../services/bookDeletionCleanup");
+  assert.deepEqual(await applyStorageRelease({ db, bookId: "b4" }), { applied: true, bytes: 400 });
+  assert.equal((await applyStorageRelease({ db, bookId: "b4" })).applied, false);
+  assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 600);
+});
+
+test("a rerun keeps a pending release and refunds only objects that were deleted", async () => {
+  const db = fakeDb({ "users/owner": { quotaCounters: { storageBytesUsed: 1000 } } });
+  const bucket = fakeBucket({ "owner/b5/c/p/media/image/ok.jpg": 300, "owner/b5/c/p/media/image/stuck.jpg": 400 });
+  const realGetFiles = bucket.getFiles.bind(bucket);
+  bucket.getFiles = async (options) => {
+    const [files] = await realGetFiles(options);
+    return [files.map((file) => (file.name.endsWith("stuck.jpg")
+      ? { ...file, async delete() { throw new Error("denied"); } } : file))];
+  };
+  const realTransaction = db.runTransaction;
+  let failApply = true;
+  db.runTransaction = async (fn) => {
+    const stack = new Error().stack || "";
+    if (failApply && stack.includes("applyStorageRelease")) throw new Error("contention");
+    return realTransaction(fn);
+  };
+  const run = () => cleanupDeletedBook({ db, bucket, FieldValue, bookId: "b5", bookData: { ownerId: "owner" }, log: quietLog });
+
+  await run();
+  assert.deepEqual(db.docs.get("bookDeletions/b5").storageRelease, { ownerId: "owner", bytes: 300, applied: false });
+  assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 1000);
+
+  failApply = false;
+  await run();
+  // The rerun keeps the pending 300 bytes and applies them; the stuck object stays charged.
+  assert.equal(db.docs.get("bookDeletions/b5").storageRelease.applied, true);
+  assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 700);
+  assert.ok(bucket.store.has("owner/b5/c/p/media/image/stuck.jpg"));
 });
