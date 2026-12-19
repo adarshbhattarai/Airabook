@@ -5,17 +5,19 @@
 export const BOOK_IMPORT_RUNNING = ['QUEUED', 'EXTRACTING', 'GENERATING', 'WRITING'];
 
 export function linkedBooks(file, accessibleBooks = []) {
-  const titles = new Map(accessibleBooks.map((book) => [String(book.bookId), book.title]));
+  const known = new Map(accessibleBooks.map((book) => [String(book.bookId), book]));
   return (file?.books || []).flatMap((link) => {
     const bookId = String(link?.bookId || '');
     if (!bookId) return [];
     const status = String(link.status || '').toUpperCase();
     const running = BOOK_IMPORT_RUNNING.includes(status);
-    const canOpen = titles.has(bookId);
+    const canOpen = known.has(bookId);
+    const book = known.get(bookId);
     if (!running && !canOpen) return [];
     return [{
       bookId,
-      title: titles.get(bookId) || link.title || 'Untitled book',
+      title: book?.title || link.title || 'Untitled book',
+      coverImage: book?.coverImage || book?.coverImageUrl || null,
       running,
       canOpen,
       completedPages: Number(link.completedPages) || 0,

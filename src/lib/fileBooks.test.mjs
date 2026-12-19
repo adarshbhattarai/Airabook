@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bookProgressLabel, linkedBooks } from './fileBooks.js';
 
-const accessible = [{ bookId: 'pdf_a', title: 'Bichar Bigyan' }, { bookId: 'book-9', title: 'Notes' }];
+const accessible = [{ bookId: 'pdf_a', title: 'Bichar Bigyan', coverImage: 'https://example.test/c.jpg' }, { bookId: 'book-9', title: 'Notes' }];
 
 test('links finished imports to books the user can open, with their current titles', () => {
   const books = linkedBooks({ books: [
@@ -11,6 +11,8 @@ test('links finished imports to books the user can open, with their current titl
   ] }, accessible);
   assert.deepEqual(books.map((book) => [book.bookId, book.title, book.canOpen]),
     [['pdf_a', 'Bichar Bigyan', true], ['book-9', 'Notes', true]]);
+  assert.equal(books[0].coverImage, 'https://example.test/c.jpg');
+  assert.equal(books[1].coverImage, null);
 });
 
 test('hides a finished import whose book was deleted or is no longer shared', () => {

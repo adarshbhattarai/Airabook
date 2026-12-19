@@ -403,13 +403,20 @@ test.describe('My files upload', () => {
     await page.goto('/files');
 
     const done = page.getByRole('row').filter({ hasText: 'bichar bigyan.pdf' });
-    const link = done.getByTestId('file-book-link');
-    await expect(link).toHaveCount(1);
-    await expect(link).toHaveAttribute('href', `/book/${bookId}`);
-    await expect(done).not.toContainText('Deleted book');
+    const indicator = done.getByTestId('file-book-indicator');
+    await expect(indicator).toHaveCount(1);
+    await indicator.hover();
+    const card = page.getByTestId('file-book-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId('file-book-card-link')).toHaveCount(1);
+    await expect(card).not.toContainText('Deleted book');
     const running = page.getByRole('row').filter({ hasText: 'running.pdf' });
-    await expect(running.getByTestId('file-book-progress')).toHaveText('Creating book · 3/25 pages');
-    await expect(running.getByTestId('file-book-link')).toHaveCount(0);
+    await expect(running.getByTestId('file-book-indicator')).toHaveAttribute('aria-label', /Creating book · 3\/25 pages/);
+    await running.getByTestId('file-book-indicator').hover();
+    await expect(page.getByTestId('file-book-card')).toContainText('Creating book · 3/25 pages');
+    await expect(page.getByTestId('file-book-card-link')).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId('file-book-card')).toHaveCount(0);
 
     await done.getByRole('button', { name: 'Open PDF bichar bigyan.pdf' }).click();
     const actions = page.getByTestId('file-preview-actions');
@@ -420,6 +427,10 @@ test.describe('My files upload', () => {
 
     await done.getByRole('button', { name: 'Open PDF bichar bigyan.pdf' }).click();
     await page.getByTestId('file-preview-open-book').click();
+    await page.waitForURL(`**/book/${bookId}`);
+
+    await page.goto('/files');
+    await page.getByRole('row').filter({ hasText: 'bichar bigyan.pdf' }).getByTestId('file-book-indicator').click();
     await page.waitForURL(`**/book/${bookId}`);
   });
 });

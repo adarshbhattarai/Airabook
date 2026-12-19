@@ -5,7 +5,7 @@ import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import ReactMarkdown from 'react-markdown';
 import FileRowActions from '@/components/files/FileRowActions';
-import FileBookLinks from '@/components/files/FileBookLinks';
+import FileBookIndicator from '@/components/files/FileBookIndicator';
 import { linkedBooks } from '@/lib/fileBooks';
 import AccountFileDeleteDialog from '@/components/files/AccountFileDeleteDialog';
 import { AccountFileTablePagination, SortableFileHeader } from '@/components/files/AccountFileTableControls';
@@ -449,7 +449,7 @@ const MyFiles = () => {
               <caption className="sr-only">Uploaded files and their metadata</caption>
               <colgroup>
                 <col className="w-[260px]" /><col className="w-[100px]" /><col className="w-[100px]" />
-                <col className="w-[145px]" /><col className="w-[140px]" /><col className="w-[200px]" /><col className="w-[210px]" /><col className="w-[220px]" />
+                <col className="w-[145px]" /><col className="w-[140px]" /><col className="w-[210px]" /><col className="w-[220px]" />
               </colgroup>
               <TableHeader className="bg-app-gray-50">
                 <TableRow className="border-app-gray-200 hover:bg-transparent">
@@ -458,7 +458,6 @@ const MyFiles = () => {
                   <SortableFileHeader label="Size" sortKey="sizeBytes" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
                   <SortableFileHeader label="Uploaded" sortKey="createdAt" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
                   <TableHead className="text-xs font-semibold uppercase tracking-wide text-app-gray-500">Location</TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-wide text-app-gray-500">Book</TableHead>
                   <TableHead className="px-5 text-xs font-semibold uppercase tracking-wide text-app-gray-500">Processing</TableHead>
                   <TableHead className="sticky right-0 z-20 border-l border-app-gray-200 bg-app-gray-50 px-3 text-xs font-semibold uppercase tracking-wide text-app-gray-500 shadow-[-8px_0_12px_-10px_rgba(0,0,0,0.3)]"><span className="sr-only">File actions</span></TableHead>
                 </TableRow>
@@ -469,13 +468,13 @@ const MyFiles = () => {
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="shrink-0 rounded-lg bg-app-iris/10 p-2 text-app-iris"><FileText className="h-4 w-4" aria-hidden="true" /></div>
                       <button type="button" onClick={() => setPreviewFile(file)} title={`Read ${file.name}`} aria-label={`Open ${file.documentType || 'document'} ${file.name}`} className="truncate rounded-sm text-left font-medium text-app-gray-900 hover:text-app-iris hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-iris">{file.name}</button>
+                      <FileBookIndicator books={linkedBooks(file, accessibleBooks)} fileName={file.name} />
                     </div>
                   </TableCell>
                   <TableCell className="overflow-hidden text-ellipsis whitespace-nowrap text-app-gray-600">{file.documentType || file.mimeType || 'File'}</TableCell>
                   <TableCell className="whitespace-nowrap text-app-gray-600">{formatFileSize(file.sizeBytes) || '—'}</TableCell>
                   <TableCell className="whitespace-nowrap text-app-gray-600">{formatDate(file.createdAt)}</TableCell>
                   <TableCell className="overflow-hidden text-ellipsis whitespace-nowrap text-app-gray-600" title={getFileLocation(file)}>{getFileLocation(file)}</TableCell>
-                  <TableCell className="max-w-0 text-sm"><FileBookLinks books={linkedBooks(file, accessibleBooks)} /></TableCell>
                   <TableCell className="px-5 py-4">
                     <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${file.documentType === 'DOCX' || file.mimeType.includes('wordprocessingml') ? 'bg-amber-50 text-amber-800' : 'bg-app-gray-100 text-app-gray-600'}`}>
                       {getProcessingStatus(file)}
