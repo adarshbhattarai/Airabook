@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FileText, FolderOpen, Loader2, RefreshCw, Search } from 'lucide-react';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import ReactMarkdown from 'react-markdown';
 import FileRowActions from '@/components/files/FileRowActions';
+import FileBookLinks from '@/components/files/FileBookLinks';
+import { linkedBooks } from '@/lib/fileBooks';
 import AccountFileDeleteDialog from '@/components/files/AccountFileDeleteDialog';
 import { AccountFileTablePagination, SortableFileHeader } from '@/components/files/AccountFileTableControls';
 import { Switch } from '@/components/ui/switch';
@@ -67,6 +70,7 @@ const MARKDOWN_COMPONENTS = {
 
 const MyFiles = () => {
   const { user, appUser } = useAuth();
+  const navigate = useNavigate();
   const workspace = useWorkspace();
   const accountId = workspace?.account?.id || workspace?.personalAccount?.id || '';
   const { toast } = useToast();
@@ -207,7 +211,7 @@ const MyFiles = () => {
     || (maxSizeMb !== '' && (!Number.isFinite(Number(maxSizeMb)) || Number(maxSizeMb) < 0))
     || (minSizeMb !== '' && maxSizeMb !== '' && Number(minSizeMb) > Number(maxSizeMb));
 
-  const load = useCallback(async (requestedPage = page) => {
+  const load = useCallback(async (requestedPage = page, { quiet = false } = {}) => {
     const currentRequestId = ++requestId.current;
     if (!accountId) {
       setFiles([]);
@@ -223,7 +227,7 @@ const MyFiles = () => {
       return;
     }
 
-    setLoading(true);
+    if (!quiet) setLoading(true);
     setError('');
     try {
       const result = await listAccountFilesPage({
@@ -255,6 +259,14 @@ const MyFiles = () => {
 
   useEffect(() => { void load(); }, [load]);
 
+  // While a file is still becoming a book, refresh the list so its progress and link appear.
+  const importRunning = files.some((file) => linkedBooks(file, accessibleBooks).some((book) => book.running));
+  useEffect(() => {
+    if (!importRunning) return undefined;
+    const timer = window.setInterval(() => { void load(undefined, { quiet: true }); }, 10000);
+    return () => window.clearInterval(timer);
+  }, [importRunning, load]);
+
   const changeFilter = (nextFilter) => {
     setFilter(nextFilter);
     setPage(0);
@@ -269,6 +281,8 @@ const MyFiles = () => {
       setDirection(nextSortBy === 'createdAt' ? 'desc' : 'asc');
     }
   };
+
+  const previewBooks = useMemo(() => linkedBooks(previewFile, accessibleBooks), [previewFile, accessibleBooks]);
 
   const startExecute = (file) => {
     setExecuteFile(file);
@@ -373,6 +387,7 @@ const MyFiles = () => {
         description: executionId ? `The job was queued (${executionId}).` : 'The document was queued for book processing.',
       });
       setExecuteFile(null);
+      void load();
     } catch (err) {
       setExecuteError([404, 405, 501].includes(err?.status) ? 'Book creation is not available on the backend yet.' : err?.message || 'Could not start document processing.');
     } finally {
@@ -432,7 +447,7 @@ const MyFiles = () => {
               <caption className="sr-only">Uploaded files and their metadata</caption>
               <colgroup>
                 <col className="w-[260px]" /><col className="w-[100px]" /><col className="w-[100px]" />
-                <col className="w-[145px]" /><col className="w-[140px]" /><col className="w-[210px]" /><col className="w-[220px]" />
+                <col className="w-[145px]" /><col className="w-[140px]" /><col className="w-[200px]" /><col className="w-[210px]" /><col className="w-[220px]" />
               </colgroup>
               <TableHeader className="bg-app-gray-50">
                 <TableRow className="border-app-gray-200 hover:bg-transparent">
@@ -441,6 +456,7 @@ const MyFiles = () => {
                   <SortableFileHeader label="Size" sortKey="sizeBytes" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
                   <SortableFileHeader label="Uploaded" sortKey="createdAt" sortBy={sortBy} direction={direction} onSort={changeSort} className="text-xs font-semibold uppercase tracking-wide text-app-gray-500" />
                   <TableHead className="text-xs font-semibold uppercase tracking-wide text-app-gray-500">Location</TableHead>
+                  <TableHead className="text-xs font-semibold uppercase tracking-wide text-app-gray-500">Book</TableHead>
                   <TableHead className="px-5 text-xs font-semibold uppercase tracking-wide text-app-gray-500">Processing</TableHead>
                   <TableHead className="sticky right-0 z-20 border-l border-app-gray-200 bg-app-gray-50 px-3 text-xs font-semibold uppercase tracking-wide text-app-gray-500 shadow-[-8px_0_12px_-10px_rgba(0,0,0,0.3)]"><span className="sr-only">File actions</span></TableHead>
                 </TableRow>
@@ -457,6 +473,7 @@ const MyFiles = () => {
                   <TableCell className="whitespace-nowrap text-app-gray-600">{formatFileSize(file.sizeBytes) || '—'}</TableCell>
                   <TableCell className="whitespace-nowrap text-app-gray-600">{formatDate(file.createdAt)}</TableCell>
                   <TableCell className="overflow-hidden text-ellipsis whitespace-nowrap text-app-gray-600" title={getFileLocation(file)}>{getFileLocation(file)}</TableCell>
+                  <TableCell className="max-w-0 text-sm"><FileBookLinks books={linkedBooks(file, accessibleBooks)} /></TableCell>
                   <TableCell className="px-5 py-4">
                     <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${file.documentType === 'DOCX' || file.mimeType.includes('wordprocessingml') ? 'bg-amber-50 text-amber-800' : 'bg-app-gray-100 text-app-gray-600'}`}>
                       {getProcessingStatus(file)}
@@ -485,7 +502,14 @@ const MyFiles = () => {
           {!previewLoading && previewFile?.documentType === 'MARKDOWN' && <div className="h-full overflow-y-auto bg-background p-5 sm:p-8"><article className="mx-auto max-w-3xl"><ReactMarkdown components={MARKDOWN_COMPONENTS}>{previewText}</ReactMarkdown></article></div>}
           {!previewLoading && previewFile?.documentType === 'DOCX' && <div className="h-full overflow-y-auto bg-background p-5 sm:p-8"><article className="mx-auto max-w-3xl whitespace-pre-wrap break-words text-base leading-7 text-foreground">{previewText || 'This Word document contains no readable text.'}</article></div>}
         </div>
-        <div className="flex shrink-0 justify-end"><Button type="button" variant="outline" onClick={closePreview}>Close preview</Button></div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2" data-testid="file-preview-actions">
+          {previewBooks.filter((book) => book.canOpen).map((book) => <Button key={book.bookId} type="button" variant="appPrimary" data-testid="file-preview-open-book"
+            onClick={() => { closePreview(); navigate(`/book/${encodeURIComponent(book.bookId)}`); }}>Open book: {book.title}</Button>)}
+          {previewBooks.some((book) => book.running) && <span className="text-sm text-muted-foreground">Creating a book from this file…</span>}
+          {['PDF', 'MARKDOWN'].includes(previewFile?.documentType) && <Button type="button" variant="outline" data-testid="file-preview-create-book"
+            onClick={() => { const file = previewFile; closePreview(); startExecute(file); }}>{previewBooks.length ? 'Create another book' : 'Create or add to a book'}</Button>}
+          <Button type="button" variant="outline" onClick={closePreview}>Close preview</Button>
+        </div>
       </DialogContent>
     </Dialog>
     <AccountFileDeleteDialog
