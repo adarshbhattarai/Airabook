@@ -410,6 +410,37 @@ test.describe('My files upload', () => {
     await expect(card).toBeVisible();
     await expect(card.getByTestId('file-book-card-link')).toHaveCount(1);
     await expect(card).not.toContainText('Deleted book');
+
+    // Keyboard: Tab goes from the circle into the card, then on past the circle.
+    await page.mouse.move(0, 0);
+    await expect(card).toHaveCount(0);
+    await indicator.focus();
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(card.getByTestId('file-book-card-link')).toBeFocused();
+    await page.waitForTimeout(250);
+    await expect(card).toBeVisible();
+    await card.hover();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(250);
+    await expect(card.getByTestId('file-book-card-link')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(indicator).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(card).toHaveCount(0);
+    await expect(indicator).not.toBeFocused();
+
+    // Near the bottom of the window the card opens above the circle and stays on screen.
+    const box = await indicator.boundingBox();
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: viewport.width, height: Math.ceil(box.y + box.height + 24) });
+    await indicator.hover();
+    await expect(card).toBeVisible();
+    const cardBox = await card.boundingBox();
+    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(box.y);
+    await page.mouse.move(0, 0);
+    await page.setViewportSize(viewport);
     const running = page.getByRole('row').filter({ hasText: 'running.pdf' });
     await expect(running.getByTestId('file-book-indicator')).toHaveAttribute('aria-label', /Creating book · 3\/25 pages/);
     await running.getByTestId('file-book-indicator').hover();
