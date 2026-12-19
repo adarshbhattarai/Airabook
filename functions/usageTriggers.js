@@ -1,6 +1,8 @@
 const { onDocumentDeleted } = require("firebase-functions/v2/firestore");
 const admin = require("firebase-admin");
-const { assertAndIncrementCounter } = require("./utils/limits");
+const FieldValue = require("firebase-admin/firestore").FieldValue;
+const { assertAndIncrementCounter, addStorageUsage } = require("./utils/limits");
+const { cleanupDeletedBook } = require("./services/bookDeletionCleanup");
 
 // Ensure Admin SDK is initialized (index.js should handle this, but keep safe)
 if (!admin.apps.length) {
@@ -30,13 +32,17 @@ function extractStoragePathFromUrl(url) {
 }
 
 /**
- * Decrement book counter when a book is deleted.
- * Works for deletions from UI or backend.
+ * When a book is deleted (from the UI or the backend): decrement the book counter, remove access,
+ * delete the cover, then remove everything linked to the book (album/assets, page media, video
+ * clips, leftover subcollections) and queue the Spring cleanup of its My files source, pgvector
+ * index, file references and import receipts.
  */
 exports.onBookDeleted = onDocumentDeleted(
   {
     region: "us-central1",
     document: "books/{bookId}",
+    timeoutSeconds: 540,
+    memory: "512MiB",
   },
   async (event) => {
     const prev = event.data?.data() || event.data?.previous?.data() || {};
@@ -56,7 +62,7 @@ exports.onBookDeleted = onDocumentDeleted(
       console.error("❌ Failed to decrement book counter on delete:", err);
     }
 
-    // Remove book access for owner + members, but keep albums/assets intact
+    // Remove book access for owner + members
     await Promise.all(
       Array.from(userIds).map(async (uid) => {
         const userRef = db.collection("users").doc(uid);
@@ -97,6 +103,16 @@ exports.onBookDeleted = onDocumentDeleted(
         }
       }
     }
+
+    const cleanup = await cleanupDeletedBook({
+      db,
+      bucket: storage.bucket(),
+      FieldValue,
+      addStorageUsage,
+      bookId: event.params.bookId,
+      bookData: prev,
+    });
+    console.log(`🧹 Book ${event.params.bookId} cleanup:`, JSON.stringify(cleanup));
 
     return null;
   }
