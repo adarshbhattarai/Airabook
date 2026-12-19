@@ -146,6 +146,7 @@ npx playwright test --ui
 - `e2e/movies.spec.mjs` — Movies workspace smoke tests
 - `e2e/manim-video-dialog.spec.mjs` — Manim video prompt dialog
 - `e2e/clip-generation.spec.mjs` — Full stack Manim render pipeline (requires Spring + Manim Docker running)
+- `e2e/book-delete-cleanup.spec.mjs` / `e2e/book-delete-preview.spec.mjs` — book deletion cleanup on the emulators (Functions required) and the delete dialog
 
 **E2E gotchas:**
 - Auth emulator user is **volatile** — recreate after every emulator restart: `node functions/create_emulator_user.mjs` (UID: `DBSLzo0d4xSO6BC1aVC7X9bywEbr`, email: `claude@airabook.dev`, password: `ClaudeAirabook2024`)
@@ -157,6 +158,13 @@ npx playwright test --ui
 - Keep privileged logic and secrets in `functions/`, never in `src/`
 - After meaningful changes, run `scripts/refresh_frontend_context.sh`
 - **UI button consistency**: Never add inline color/background overrides (e.g. `bg-white`, `border-gray-100`) to buttons. Rely on the shadcn `variant` prop (`outline`, `secondary`, `appSuccess`, etc.) so buttons respect the app's dark theme. If a button looks wrong, fix the variant — don't patch it with Tailwind background classes.
+
+## Media and File Lifecycle (read before touching uploads, media, imports or deletion)
+Media and files are written and deleted from several places, so a change in one place can leave orphans or double-count storage:
+- Writers: client uploads to `{uid}/{bookId}/{chapterId}/{pageId}/media/...` and `{uid}/{bookId}/_album_/...`; `onMediaUpload` files them into `albums/{bookId}` and charges `quotaCounters.storageBytesUsed` to the book owner; `generateImage`; Spring video clips (`{uid}/{bookId}/.../media/video/` and `renders/{bookId}/`); Spring My files (`account-files/...`, Postgres `account_file`, pgvector) and PDF imports (`file_import_receipts`, `account_file_execution`).
+- Deleters: `onMediaDelete`, `deleteMediaAsset`, `deleteAlbumAssets`, and book deletion: `onBookDeleted` -> `functions/services/bookDeletionCleanup.js` (album, Storage prefixes, storage refund recorded on `bookDeletions/{bookId}.storageRelease`, leftover subcollections) -> Spring `BookDeletionCleanupWorker` (imports, references, My files source, pgvector, receipts).
+- Rule (Adarsh): deleting a book deletes everything made for it. A My files file is deleted only when it was created for that book and nothing else uses it; otherwise only its links go.
+- When you add a new place that writes media or files for a book, add it to the book-deletion cleanup and to `e2e/book-delete-cleanup.spec.mjs` in the same change.
 
 ## Important Non-Obvious Things
 - `npm run local` = `npm run start` = Vite in `localemulator` mode (points to Firebase emulators at localhost:4000)
