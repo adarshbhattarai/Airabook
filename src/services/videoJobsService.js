@@ -296,6 +296,24 @@ export const listPageClipsForBook = async (bookId, { signal } = {}) => {
   return unwrapResponse(json)?.jobs || [];
 };
 
+/**
+ * Movie status of several books in one call, for the Books library cards and the book header.
+ * Returns a map of bookId to summary; books the user cannot read are left out by the server.
+ */
+export const listBookVideoSummaries = async (bookIds, { signal } = {}) => {
+  const ids = [...new Set((bookIds || []).filter(Boolean))];
+  if (!ids.length) return {};
+  const params = new URLSearchParams();
+  ids.forEach((id) => params.append('bookIds', id));
+  const response = await request(
+    `${springUrl(SERVICE_ENDPOINTS.spring.paths.videoBookSummaries)}?${params.toString()}`,
+    { signal },
+  );
+  const json = await response.json();
+  const books = unwrapResponse(json)?.books || [];
+  return Object.fromEntries(books.filter((book) => book?.bookId).map((book) => [book.bookId, book]));
+};
+
 export const streamPageClip = async ({ bookId, jobId, onEvent, signal }) => {
   const token = await apiService.getAuthToken();
   let response;

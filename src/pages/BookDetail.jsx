@@ -24,6 +24,7 @@ import EditBookModal from '@/components/EditBookModal';
 import PageEditor from '@/components/PageEditor';
 import ChatPanel from '@/components/ChatPanel';
 import VoiceAssistantButton from '@/components/VoiceAssistantButton';
+import BookMovieButton from '@/components/movies/BookMovieButton';
 import HoverDeleteMenu from '@/components/ui/HoverDeleteMenu';
 import ConfirmationModal from '@/components/ui/ConfirmationModal';
 import { usePaginationReflow } from '@/hooks/usePaginationReflow';
@@ -1841,6 +1842,8 @@ const BookDetail = () => {
         setPendingClipCount(pendingClipJobsRef.current.size);
       }
       queryClient.invalidateQueries({ queryKey: ['book-page-clips', user?.uid, bookId] });
+      // The header's movie button reads its own summary; refresh it so it notices the new clip and polls.
+      queryClient.invalidateQueries({ queryKey: ['book-movie-summaries', user?.uid] });
     } catch (error) {
       console.error('Failed to create page clip:', error);
       toast({
@@ -2589,6 +2592,7 @@ const BookDetail = () => {
 
             {!isForcedReadRoute && canEdit && (
               <div className="flex items-center gap-2">
+                <BookMovieButton bookId={bookId} beforeNavigate={navigateAfterSaving} />
                 <Button
                   variant="outline"
                   onClick={() => navigateAfterSaving(`/book/${bookId}/view`)}
