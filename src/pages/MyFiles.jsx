@@ -282,7 +282,9 @@ const MyFiles = () => {
     }
   };
 
-  const previewBooks = useMemo(() => linkedBooks(previewFile, accessibleBooks), [previewFile, accessibleBooks]);
+  // Read the preview's books from the latest list, so a running import's status updates while the preview is open.
+  const previewBooks = useMemo(() => linkedBooks(files.find((file) => file.id === previewFile?.id) || previewFile, accessibleBooks),
+    [files, previewFile, accessibleBooks]);
 
   const startExecute = (file) => {
     setExecuteFile(file);
