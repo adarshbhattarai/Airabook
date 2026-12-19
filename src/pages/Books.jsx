@@ -8,6 +8,7 @@ import StatCard from '@/components/app/StatCard';
 import AppLoader from '@/components/app/AppLoader';
 import { doc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
+import { useBookMovieSummaries } from '@/hooks/useBookMovieSummaries';
 
 const Books = () => {
   const { appUser, appLoading } = useAuth();
@@ -110,6 +111,13 @@ const Books = () => {
     () => books.filter((bookItem) => getBookRole(bookItem) === 'coauthored'),
     [books, getBookRole],
   );
+
+  // One call for the movie status of every card shown (each section shows at most 10).
+  const shownBookIds = useMemo(
+    () => [...ownedBooks.slice(0, 10), ...coAuthoredBooks.slice(0, 10)].map((bookItem) => bookItem.bookId),
+    [ownedBooks, coAuthoredBooks],
+  );
+  const { summaries: movieSummaries, loading: movieSummariesLoading } = useBookMovieSummaries(shownBookIds);
 
   const totalBooks = books.length;
   const ownedCount = ownedBooks.length;
@@ -224,6 +232,8 @@ const Books = () => {
                               bookTitle={book.title}
                               coverImage={book.coverImage || book.coverImageUrl}
                               onBookDeleted={handleBookDeleted}
+                              movieSummary={movieSummaries[book.bookId]}
+                              movieSummaryLoading={movieSummariesLoading}
                             />
                           </div>
                         ))}
@@ -256,6 +266,8 @@ const Books = () => {
                               bookTitle={book.title}
                               coverImage={book.coverImage || book.coverImageUrl}
                               onBookDeleted={handleBookDeleted}
+                              movieSummary={movieSummaries[book.bookId]}
+                              movieSummaryLoading={movieSummariesLoading}
                             />
                           </div>
                         ))}

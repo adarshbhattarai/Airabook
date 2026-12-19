@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { doc, collection, getDocs, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
-import { BookOpen, Loader2, Trash2, Eye, Pencil, MoreVertical } from 'lucide-react';
+import { BookOpen, Loader2, Trash2, Eye, Pencil, MoreVertical, Clapperboard, Play } from 'lucide-react';
+import { bookMovieAction } from '@/lib/bookMovie';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -59,7 +60,7 @@ const convertToEmulatorURL = (url) => {
     return url;
 };
 
-const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
+const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, movieSummaryLoading = false }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [deletePreview, setDeletePreview] = useState(null);
@@ -75,6 +76,8 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
     };
 
     const initial = (book.name.charAt(0) || 'A').toUpperCase();
+    const movie = bookMovieAction(bookId, movieSummary);
+    const MovieIcon = movie.state === 'ready' ? Play : Clapperboard;
 
     // Show what will be deleted (album media, My files source) when the confirmation opens.
     useEffect(() => {
@@ -218,7 +221,7 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
                                     <MoreVertical className="h-4 w-4" />
                                 </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuContent align="end" className="w-44">
                                 <DropdownMenuItem onClick={() => navigate(`/book/${bookId}/view`)} className="cursor-pointer">
                                     <Eye className="mr-2 h-4 w-4" />
                                     <span>View</span>
@@ -226,6 +229,14 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
                                 <DropdownMenuItem onClick={() => navigate(`/book/${bookId}`)} className="cursor-pointer">
                                     <Pencil className="mr-2 h-4 w-4" />
                                     <span>Edit</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    data-testid="book-card-movie-menu-item"
+                                    onClick={() => navigate(movie.href)}
+                                    className="cursor-pointer"
+                                >
+                                    <MovieIcon className="mr-2 h-4 w-4" />
+                                    <span>{movie.actionLabel}</span>
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     data-testid="book-card-delete"
@@ -257,6 +268,20 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
                                 </div>
                             )}
 
+                            {movie.badge && (
+                                <span
+                                    data-testid={`book-card-movie-badge-${bookId}`}
+                                    data-movie-state={movie.state}
+                                    title={movie.detail}
+                                    className="absolute left-2.5 top-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm backdrop-blur-sm"
+                                >
+                                    {movie.state === 'in-progress'
+                                        ? <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
+                                        : <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${movie.state === 'ready' ? 'bg-emerald-400' : 'bg-amber-300'}`} />}
+                                    {movie.badge}
+                                </span>
+                            )}
+
                             {/* Hover Overlay */}
                             <div className="absolute inset-0 bg-black/0 group-hover/image:bg-black/10 transition-colors duration-300 flex items-center justify-center opacity-0 group-hover/image:opacity-100">
                                 <div className="book-open-cta bg-white/90 backdrop-blur px-3 py-1.5 rounded-full shadow-sm text-xs font-medium text-app-gray-900 transform translate-y-2 group-hover/image:translate-y-0 transition-transform duration-300">
@@ -265,6 +290,22 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
                             </div>
                         </div>
                     </Link>
+
+                    {/* Movie: status line and the one action that fits it */}
+                    <div className="mt-3 flex items-center justify-between gap-2" data-testid={`book-card-movie-${bookId}`}>
+                        <p className="min-w-0 truncate text-[11px] text-app-gray-600" title={movie.detail}>
+                            {movieSummaryLoading ? 'Checking movie…' : movie.status}
+                        </p>
+                        <Button
+                            data-testid={`book-card-movie-action-${bookId}`}
+                            variant={movie.state === 'ready' || movie.state === 'in-progress' ? 'outline' : 'appPrimary'}
+                            onClick={() => navigate(movie.href)}
+                            className="h-8 shrink-0 gap-1.5 rounded-lg px-3 text-xs"
+                        >
+                            <MovieIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                            {movie.actionLabel}
+                        </Button>
+                    </div>
 
                 </div>
 

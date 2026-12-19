@@ -51,6 +51,8 @@ export const SERVICE_ENDPOINTS = {
         import.meta.env.VITE_SPRING_VIDEO_PAGE_CLIPS_BY_ID_ENDPOINT || 'api/v1/videos/page-clips/{jobId}',
       videoPageClipsStream:
         import.meta.env.VITE_SPRING_VIDEO_PAGE_CLIPS_STREAM_ENDPOINT || 'api/v1/videos/page-clips/{jobId}/stream',
+      videoBookSummaries:
+        import.meta.env.VITE_SPRING_VIDEO_BOOK_SUMMARIES_ENDPOINT || 'api/v1/videos/book-summaries',
       videoPageClipsByBook:
         import.meta.env.VITE_SPRING_VIDEO_PAGE_CLIPS_BY_BOOK_ENDPOINT || 'api/v1/videos/books/{bookId}',
       enterpriseCurrentUser:
