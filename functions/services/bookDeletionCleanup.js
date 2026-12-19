@@ -61,7 +61,8 @@ async function queueSpringCleanup({ db, FieldValue, bookId, bookData }) {
       fileId: source.fileId || null,
     };
   }
-  await db.collection(BOOK_DELETIONS).doc(bookId).set(tombstone);
+  // Merge, so a rerun or a duplicate event keeps a storageRelease that is still pending.
+  await db.collection(BOOK_DELETIONS).doc(bookId).set(tombstone, { merge: true });
   return tombstone;
 }
 
@@ -158,17 +159,19 @@ async function listBookStorage({ bucket, bookId, userIds, log = console }) {
 
 async function deleteFiles({ files, log = console }) {
   let deletedObjects = 0;
+  let deletedCountedBytes = 0;
   await Promise.all(
     files.map(async (file) => {
       try {
         await file.delete({ ignoreNotFound: true });
         deletedObjects++;
+        if (isCountedMedia(file.name)) deletedCountedBytes += parseInt(file.metadata?.size || "0", 10) || 0;
       } catch (err) {
         log.error(`bookDeletion: failed to delete ${file.name}:`, err?.message || err);
       }
     })
   );
-  return deletedObjects;
+  return { deletedObjects, deletedCountedBytes };
 }
 
 /**
@@ -181,10 +184,22 @@ async function recordStorageRelease({ db, bookId, ownerId, bytes }) {
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const existing = snap.exists ? snap.data()?.storageRelease : null;
-    if (existing) return existing;
+    // An applied release belongs to an earlier deletion of the same book ID; a pending one is kept.
+    if (existing && !existing.applied) return { release: existing, created: false };
     const release = { ownerId, bytes, applied: false };
     tx.set(ref, { storageRelease: release }, { merge: true });
-    return release;
+    return { release, created: true };
+  });
+}
+
+/** After deleting, lower a pending release to the bytes that were really deleted. */
+async function confirmStorageRelease({ db, bookId, bytes }) {
+  const ref = db.collection(BOOK_DELETIONS).doc(bookId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const release = snap.exists ? snap.data()?.storageRelease : null;
+    if (!release || release.applied) return;
+    tx.set(ref, { storageRelease: { ...release, bytes: Math.min(release.bytes || 0, bytes) } }, { merge: true });
   });
 }
 
@@ -249,11 +264,17 @@ async function cleanupDeletedBook({ db, bucket, FieldValue, bookId, bookData, lo
   (result.album?.uploaderIds || []).forEach((uid) => userIds.add(uid));
   await step("storage", async () => {
     const { files, countedBytes } = await listBookStorage({ bucket, bookId, userIds, log });
+    let created = false;
     if (countedBytes > 0 && bookData?.ownerId) {
       // Throws when it can't be recorded, so nothing is deleted without a way to give the bytes back.
-      await recordStorageRelease({ db, bookId, ownerId: bookData.ownerId, bytes: countedBytes });
+      ({ created } = await recordStorageRelease({ db, bookId, ownerId: bookData.ownerId, bytes: countedBytes }));
     }
-    return { deletedObjects: await deleteFiles({ files, log }), countedBytes };
+    const { deletedObjects, deletedCountedBytes } = await deleteFiles({ files, log });
+    if (created && deletedCountedBytes < countedBytes) {
+      // Objects that failed to delete stay charged; a later run picks them up.
+      await confirmStorageRelease({ db, bookId, bytes: deletedCountedBytes });
+    }
+    return { deletedObjects, countedBytes: deletedCountedBytes };
   });
   await step("storageUsage", () => applyStorageRelease({ db, bookId }));
   await step("subcollections", () => deleteBookSubcollections({ db, bookId }));

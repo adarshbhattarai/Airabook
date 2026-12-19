@@ -245,3 +245,33 @@ test("a failed quota update stays recorded and is applied once on retry", async 
   assert.equal((await applyStorageRelease({ db, bookId: "b4" })).applied, false);
   assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 600);
 });
+
+test("a rerun keeps a pending release and refunds only objects that were deleted", async () => {
+  const db = fakeDb({ "users/owner": { quotaCounters: { storageBytesUsed: 1000 } } });
+  const bucket = fakeBucket({ "owner/b5/c/p/media/image/ok.jpg": 300, "owner/b5/c/p/media/image/stuck.jpg": 400 });
+  const realGetFiles = bucket.getFiles.bind(bucket);
+  bucket.getFiles = async (options) => {
+    const [files] = await realGetFiles(options);
+    return [files.map((file) => (file.name.endsWith("stuck.jpg")
+      ? { ...file, async delete() { throw new Error("denied"); } } : file))];
+  };
+  const realTransaction = db.runTransaction;
+  let failApply = true;
+  db.runTransaction = async (fn) => {
+    const stack = new Error().stack || "";
+    if (failApply && stack.includes("applyStorageRelease")) throw new Error("contention");
+    return realTransaction(fn);
+  };
+  const run = () => cleanupDeletedBook({ db, bucket, FieldValue, bookId: "b5", bookData: { ownerId: "owner" }, log: quietLog });
+
+  await run();
+  assert.deepEqual(db.docs.get("bookDeletions/b5").storageRelease, { ownerId: "owner", bytes: 300, applied: false });
+  assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 1000);
+
+  failApply = false;
+  await run();
+  // The rerun keeps the pending 300 bytes and applies them; the stuck object stays charged.
+  assert.equal(db.docs.get("bookDeletions/b5").storageRelease.applied, true);
+  assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 700);
+  assert.ok(bucket.store.has("owner/b5/c/p/media/image/stuck.jpg"));
+});
