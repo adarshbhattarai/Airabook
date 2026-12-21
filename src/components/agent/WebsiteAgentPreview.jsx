@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 
+// Matches the live widget, which sends the latest 8 finished exchanges to the model.
+const MAX_PREVIEW_HISTORY = 8;
 const DEFAULT_SDK_SCRIPT = 'https://airabook-chat-sdk-dev.web.app/chat-client.js';
 
 function getFrameUrl(instanceId) {
@@ -19,6 +21,8 @@ export default function WebsiteAgentPreview({ configuration, onPreviewQuestion }
   const frame = useRef(null);
   const instanceId = useRef(globalThis.crypto?.randomUUID?.() || `preview-${Date.now()}`);
   const callback = useRef(onPreviewQuestion);
+  // Earlier Preview exchanges, oldest first. Browser-only; cleared whenever the chat frame reloads.
+  const history = useRef([]);
   const [frameReady, setFrameReady] = useState(false);
   const [frameError, setFrameError] = useState('');
   callback.current = onPreviewQuestion;
@@ -71,7 +75,10 @@ export default function WebsiteAgentPreview({ configuration, onPreviewQuestion }
           return;
         }
         try {
-          const reply = await callback.current(text);
+          const reply = await callback.current(text, history.current.slice(-MAX_PREVIEW_HISTORY));
+          if (typeof reply?.text === 'string' && reply.text.trim()) {
+            history.current = [...history.current, { question: text, answer: reply.text }].slice(-MAX_PREVIEW_HISTORY);
+          }
           sendToFrame('preview-reply', { messageId, reply });
         } catch (error) {
           const body = error?.response?.error || error?.response?.data?.error;
@@ -111,7 +118,7 @@ export default function WebsiteAgentPreview({ configuration, onPreviewQuestion }
         title="Chatbot Preview"
         data-testid="website-agent-preview-frame"
         src={frameUrl.toString()}
-        onLoad={() => { setFrameReady(false); setFrameError(''); sendInit(); }}
+        onLoad={() => { history.current = []; setFrameReady(false); setFrameError(''); sendInit(); }}
         onError={() => setFrameError('The ChatSDK preview could not be reached.')}
         className="h-[30rem] min-h-full w-full border-0"
         sandbox="allow-scripts allow-same-origin"

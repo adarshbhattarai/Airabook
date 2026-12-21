@@ -10,8 +10,8 @@ export const websiteAgentKey = (uid, accountId) => ['enterprise-website-agent', 
 
 export const getWebsiteAgent = ({ accountId, signal }) => apiService.get(pathFor(accountId), { signal });
 
-export const previewWebsiteAgent = ({ accountId, configuration, message, signal }) => apiService.post(
-  `${pathFor(accountId)}/preview`, { configuration, message }, { signal },
+export const previewWebsiteAgent = ({ accountId, configuration, message, history = [], signal }) => apiService.post(
+  `${pathFor(accountId)}/preview`, { configuration, message, history }, { signal },
 );
 
 export const publishWebsiteAgent = ({ accountId, request, idempotencyKey, signal }) => apiService.post(
