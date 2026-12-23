@@ -584,7 +584,7 @@ test('knowledge base row indexing starts and retries from the pinned document ac
   const read = row.getByRole('switch', { name: 'Read API reference.md', exact: true });
   await expect(read).toBeEnabled();
   await expect(read).not.toBeChecked();
-  await expect(table.getByRole('switch', { name: 'Read Getting started.docx', exact: true })).toBeDisabled();
+  await expect(table.getByRole('switch', { name: 'Read Getting started.docx', exact: true })).toBeChecked();
   await read.click();
   await expect(read).toBeChecked();
   await expect(read).toBeDisabled();
@@ -620,6 +620,29 @@ test('knowledge base row indexing starts and retries from the pinned document ac
   await scrollArea.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
   expect((await read.boundingBox()).x).toBeCloseTo(before.x, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('knowledge base indexes a Word document from its Read switch', async ({ page }) => {
+  await page.clock.install();
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  const { record } = state.knowledgeFiles.files('team-one').find((file) => file.record.id === 'start');
+  record.vectorization = { enabled: false, status: 'NOT_STARTED' };
+  await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
+  await page.getByRole('link', { name: 'Open Product documentation', exact: true }).click();
+  const row = page.getByRole('table', { name: 'Collection documents' }).getByRole('row').filter({ hasText: 'Getting started.docx' });
+  const read = row.getByRole('switch', { name: 'Read Getting started.docx', exact: true });
+  await expect(row).toContainText('Stored · not processed');
+  await expect(read).toBeEnabled();
+  await expect(read).not.toBeChecked();
+  await read.click();
+  await expect(read).toBeChecked();
+  await expect(row).toContainText('Preparing for AI search');
+  record.vectorization = { enabled: true, status: 'READY' };
+  await page.clock.fastForward(3500);
+  await expect(row).toContainText('Ready for AI search');
+  expect(state.knowledgeFiles.indexRequests).toEqual([{
+    accountId: 'team-one', fileId: 'start', auth: 'Bearer fixture-token', action: '/vectorize', body: {},
+  }]);
 });
 
 test('knowledge base manual indexing retries a failed PDF and leaves Word preview available', async ({ page }) => {

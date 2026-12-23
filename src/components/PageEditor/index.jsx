@@ -2138,7 +2138,7 @@ const PageEditor = forwardRef(({
               </div>
             )}
 
-            {attachedPageFiles.length > 0 && <div className="mb-4 flex flex-wrap gap-2" aria-label="Attached files">{attachedPageFiles.map((file) => <span key={file.id} className="inline-flex items-center gap-1.5 rounded-lg border border-app-gray-200 bg-app-gray-50 px-2.5 py-1.5 text-xs text-app-gray-700"><FileText className="h-3.5 w-3.5 shrink-0 text-app-iris" /><span className="max-w-52 truncate" title={file.name}>{file.name}</span>{file.documentType === 'DOCX' && <span className="text-amber-700">· processing unavailable</span>}<button type="button" aria-label={`Remove ${file.name} from this page`} title="Remove from this page" disabled={removingPageFileId === file.id} onClick={() => void removePageFile(file)} className="rounded p-0.5 hover:bg-app-gray-200 disabled:opacity-50"><X className="h-3.5 w-3.5" /></button></span>)}</div>}
+            {attachedPageFiles.length > 0 && <div className="mb-4 flex flex-wrap gap-2" aria-label="Attached files">{attachedPageFiles.map((file) => <span key={file.id} className="inline-flex items-center gap-1.5 rounded-lg border border-app-gray-200 bg-app-gray-50 px-2.5 py-1.5 text-xs text-app-gray-700"><FileText className="h-3.5 w-3.5 shrink-0 text-app-iris" /><span className="max-w-52 truncate" title={file.name}>{file.name}</span><button type="button" aria-label={`Remove ${file.name} from this page`} title="Remove from this page" disabled={removingPageFileId === file.id} onClick={() => void removePageFile(file)} className="rounded p-0.5 hover:bg-app-gray-200 disabled:opacity-50"><X className="h-3.5 w-3.5" /></button></span>)}</div>}
 
             {/* Hidden file input for uploader */}
             <input

@@ -103,7 +103,6 @@ const FileUploadControl = ({ accountId, scope = 'library', onChange, label = 'Ad
           {(item.status !== 'ready' || allowRemoveReady) && <button type="button" aria-label={`${item.status === 'uploading' ? 'Cancel' : 'Remove'} ${item.original.name}`} title={item.status === 'uploading' ? 'Cancel upload' : 'Remove attachment'} onClick={() => remove(item.localId)}><X className="h-3.5 w-3.5" /></button>}
         </div>
         {item.status === 'error' && <p className="mt-1 text-red-600">{item.error}</p>}
-        {item.status === 'ready' && item.file?.documentType === 'DOCX' && <p className="mt-1 text-amber-700">Stored · processing unavailable</p>}
       </div>)}
     </div>}
   </div>;

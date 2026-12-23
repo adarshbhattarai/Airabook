@@ -99,7 +99,7 @@ const chooseFileFromMenu = async (page, buttonName, file, buttonScope = page) =>
 };
 
 test.describe('My files upload', () => {
-  test('vectorizes PDF and Markdown independently from book creation and retries failures', async ({ page }) => {
+  test('vectorizes PDF, Markdown, and Word independently from book creation and retries failures', async ({ page }) => {
     const api = await setupFileApi(page, {});
     api.files = ['PDF', 'MARKDOWN', 'DOCX'].map((type) => ({ id: type, name: `source.${type === 'PDF' ? 'pdf' : type === 'MARKDOWN' ? 'md' : 'docx'}`, documentType: type, mimeType: '', canDelete: true, sizeBytes: 1024 }));
     let attempts = 0;
@@ -117,19 +117,24 @@ test.describe('My files upload', () => {
     const markdown = page.getByRole('row').filter({ hasText: 'source.md' });
     const pdf = page.getByRole('row').filter({ hasText: 'source.pdf' });
     await expect(markdown.getByRole('button', { name: 'Create book from source.md', exact: true })).toBeEnabled();
-    await expect(page.getByRole('row').filter({ hasText: 'source.docx' }).getByRole('switch', { name: /^Read / })).toBeDisabled();
+    const word = page.getByRole('row').filter({ hasText: 'source.docx' });
+    await expect(word.getByText('Stored · not processed')).toBeVisible();
+    await expect(word.getByRole('button', { name: 'Create book from source.docx', exact: true })).toBeDisabled();
     await markdown.getByRole('switch', { name: /^Read / }).click();
     await expect(markdown.getByRole('alert')).toContainText('Please retry');
     await markdown.getByRole('switch', { name: /^Read / }).click();
     await expect(markdown.getByRole('switch', { name: /^Read / })).toBeChecked();
     await expect(markdown.getByRole('switch', { name: /^Read / })).toBeDisabled();
     await pdf.getByRole('switch', { name: /^Read / }).click();
+    await word.getByRole('switch', { name: /^Read / }).click();
+    await expect(word.getByRole('switch', { name: /^Read / })).toBeChecked();
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(markdown.getByText('Ready for AI search')).toBeVisible();
+    await expect(word.getByText('Ready for AI search')).toBeVisible();
     await page.reload();
     await expect(pdf.getByRole('switch', { name: /^Read / })).toBeChecked();
     await expect(pdf.getByRole('switch', { name: /^Read / })).toBeDisabled();
-    expect(attempts).toBe(3);
+    expect(attempts).toBe(4);
   });
 
   for (const type of ['PDF', 'MARKDOWN']) test(`creates ${type} content in a new book, new chapter, or selected chapter`, async ({ page }) => {
@@ -369,8 +374,8 @@ test.describe('My files upload', () => {
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       buffer: Buffer.from('DOCX placeholder'),
     });
-    await expect(page.getByText('Stored · processing unavailable')).toBeVisible();
     await expect.poll(() => api.references.length).toBe(1);
+    await expect(page.getByText(/processing unavailable/)).toHaveCount(0);
     expect(api.references[0]).toMatchObject({ type: 'page', bookId, chapterId, pageId: 'page-001' });
     await page.keyboard.press('Escape');
     await expect(editor.getByText(/page-brief\.docx/)).toBeVisible();

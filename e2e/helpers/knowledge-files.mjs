@@ -92,7 +92,6 @@ export function knowledgeFilesFixture({ seed = true } = {}) {
           this.indexRequests.push({ accountId, fileId, auth, action: actionPath, body: request.postDataJSON() });
           await this.indexGate;
           if (!file) return reply({ message: 'File was not found.' }, 404);
-          if (file.record.documentType === 'DOCX') return reply({ message: 'Only PDF and Markdown can be vectorized.' }, 415);
           if (this.indexResponse) return reply(this.indexResponse.body, this.indexResponse.status);
           file.record.vectorization = { enabled: true, status: 'QUEUED' };
           return reply({ fileId, status: 'QUEUED', jobId: `index-${fileId}` }, 202);
