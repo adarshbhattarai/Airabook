@@ -137,7 +137,6 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
           <TableBody>
             {pageInfo.items.map((file) => {
               const statusId = getKnowledgeFileStatus(file);
-              const processing = statusId === 'uploaded' && file.documentType === 'DOCX' ? 'Stored · preview only' : processingLabels[statusId];
               const collection = collectionsById.get(file.groupId);
               const indexing = indexingFor(file);
               const supportsReading = canIndexKnowledgeFile(file);
@@ -158,7 +157,7 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
                 <TableCell className="whitespace-nowrap text-muted-foreground">{formatFileSize(file.sizeBytes) || '—'}</TableCell>
                 <TableCell className="whitespace-nowrap text-muted-foreground"><time dateTime={file.createdAt || undefined}>{formatKnowledgeFileDate(file.createdAt)}</time></TableCell>
                 {!hideCollection && <TableCell className="truncate text-muted-foreground" title={collection?.name}>{collection?.name || '—'}</TableCell>}
-                <TableCell><WorkspaceBadge tone={knowledgeFileStatuses[statusId].tone} className="px-2.5 py-1 text-xs">{processing}</WorkspaceBadge></TableCell>
+                <TableCell><WorkspaceBadge tone={knowledgeFileStatuses[statusId].tone} className="px-2.5 py-1 text-xs">{processingLabels[statusId]}</WorkspaceBadge></TableCell>
                 <TableCell className={`z-10 bg-card py-3 ${actionsStyle}`}>
                   <div className="grid grid-cols-[minmax(0,1fr)_32px_32px] items-start gap-1.5">
                     <div className="min-w-0 space-y-1.5 pt-1.5">

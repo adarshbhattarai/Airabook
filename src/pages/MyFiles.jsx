@@ -45,7 +45,6 @@ const getProcessingStatus = (file) => {
   if (status === 'READY' || status === 'COMPLETED') return 'Ready for AI search';
   if (ACTIVE_VECTOR_STATUSES.includes(status)) return 'Preparing for AI search';
   if (status === 'FAILED') return 'AI reading failed · retry available';
-  if (file.documentType === 'DOCX' || file.mimeType.includes('wordprocessingml')) return 'Stored · processing unavailable';
   return 'Stored · not processed';
 };
 
@@ -458,7 +457,7 @@ const MyFiles = () => {
                   <TableCell className="whitespace-nowrap text-app-gray-600">{formatDate(file.createdAt)}</TableCell>
                   <TableCell className="overflow-hidden text-ellipsis whitespace-nowrap text-app-gray-600" title={getFileLocation(file)}>{getFileLocation(file)}</TableCell>
                   <TableCell className="px-5 py-4">
-                    <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs ${file.documentType === 'DOCX' || file.mimeType.includes('wordprocessingml') ? 'bg-amber-50 text-amber-800' : 'bg-app-gray-100 text-app-gray-600'}`}>
+                    <span className="inline-flex whitespace-nowrap rounded-full bg-app-gray-100 px-2.5 py-1 text-xs text-app-gray-600">
                       {getProcessingStatus(file)}
                     </span>
                   </TableCell>

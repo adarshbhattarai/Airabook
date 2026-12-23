@@ -7,7 +7,7 @@ export const knowledgeFileStatuses = {
   attention: { label: 'Needs attention', tone: 'danger', description: 'Preparing this document for AI search failed.' },
 };
 
-export const canIndexKnowledgeFile = (file) => ['PDF', 'MARKDOWN'].includes(file.documentType);
+export const canIndexKnowledgeFile = (file) => ['PDF', 'MARKDOWN', 'DOCX'].includes(file.documentType);
 
 export function getKnowledgeFileStatus(file) {
   const status = file.vectorization?.status;
