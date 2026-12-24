@@ -7,7 +7,7 @@ test('a book without a summary still offers Generate movie and shows no badge', 
   assert.equal(action.state, 'unknown');
   assert.equal(action.badge, null);
   assert.equal(action.actionLabel, 'Generate movie');
-  assert.equal(action.href, '/movies?bookId=book-1&mode=edit');
+  assert.equal(action.href, '/movies?bookId=book-1&create=video');
 });
 
 test('a book with no clips asks to generate a movie', () => {

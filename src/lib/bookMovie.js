@@ -4,8 +4,13 @@
 /** Where the movie of a book is watched (the Movies preview of its clips). */
 export const bookMovieWatchUrl = (bookId) => `/movies?${new URLSearchParams({ bookId }).toString()}`;
 
-/** Where a movie is started: the Movies editor for the book, page by page. */
-export const bookMovieGenerateUrl = (bookId) => `/movies?${new URLSearchParams({ bookId, mode: 'edit' }).toString()}`;
+/** Where a movie is started: the Movies page of the book with the Create video dialog open. */
+export const bookMovieGenerateUrl = (bookId) => (
+  `/movies?${new URLSearchParams({ bookId, create: 'video' }).toString()}`
+);
+
+/** The page by page clip editor, where drafts wait for a review. */
+export const bookMovieClipsUrl = (bookId) => `/movies?${new URLSearchParams({ bookId, mode: 'edit' }).toString()}`;
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -60,7 +65,7 @@ export const bookMovieAction = (bookId, summary) => {
         status: `${plural(reviewClips, 'draft')} to review`,
         detail: `${plural(reviewClips, 'clip draft')} waiting for your review.`,
         actionLabel: 'Review clips',
-        href: bookMovieGenerateUrl(bookId),
+        href: bookMovieClipsUrl(bookId),
       };
     default:
       return {

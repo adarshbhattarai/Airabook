@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import AppLoader from '@/components/app/AppLoader';
 import BookLibrary from '@/components/library/BookLibrary';
+import BookVideos from '@/components/movies/BookVideos';
 import MovieLibraryCard from '@/components/movies/MovieLibraryCard';
 import MoviePreview from '@/components/movies/MoviePreview';
 import PageEditor from '@/components/PageEditor';
@@ -422,6 +423,16 @@ const Movies = () => {
     setSearchParams({ bookId, ...(mode ? { mode } : {}) });
   };
 
+  const setCreatingVideo = (open) => {
+    setSearchParams({ bookId: selectedBookId, ...(open ? { create: 'video' } : {}) }, { replace: true });
+  };
+
+  /** An account without movies still makes clips page by page. */
+  const openClipEditor = useCallback(() => {
+    setInspectorOpen(true);
+    setSearchParams({ bookId: requestedBookId, mode: 'edit' }, { replace: true });
+  }, [requestedBookId, setSearchParams]);
+
   const handleOpenCreateModal = () => {
     setCreateBookId(selectedBookId || books[0]?.bookId || '');
     setCreateModalOpen(true);
@@ -430,7 +441,7 @@ const Movies = () => {
   const handleCreateMovie = () => {
     if (!createBookId) return;
     setCreateModalOpen(false);
-    openMovieWorkspace(createBookId);
+    setSearchParams({ bookId: createBookId, create: 'video' });
   };
 
   const handleBackToLibrary = () => {
@@ -638,7 +649,7 @@ const Movies = () => {
                 Create new movie
               </DialogTitle>
               <DialogDescription className="text-sm text-app-gray-600">
-                Choose the book that should become a movie workspace. Clips are created page by page.
+                Choose the book to make a movie from.
               </DialogDescription>
             </DialogHeader>
             <div className="mt-5 space-y-5">
@@ -686,6 +697,16 @@ const Movies = () => {
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1400px] space-y-5" data-testid="movies-workspace-shell">
+        {!editing && (
+          <BookVideos
+            bookId={selectedBookId}
+            bookTitle={selectedBook?.title}
+            instruction={moviePrompt}
+            creating={searchParams.get('create') === 'video'}
+            onCreatingChange={setCreatingVideo}
+            onUnavailable={openClipEditor}
+          />
+        )}
         <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-preview-panel">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
