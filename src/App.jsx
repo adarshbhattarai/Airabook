@@ -37,6 +37,7 @@ import ErrorPage from '@/pages/ErrorPage';
 import ProfileSettings from '@/pages/ProfileSettings';
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import EnterpriseApprovals from '@/pages/admin/EnterpriseApprovals';
+import UsageCosts from '@/pages/admin/UsageCosts';
 import AdminRoute from '@/components/AdminRoute';
 import {
   EnterpriseRequestPending,
@@ -330,6 +331,16 @@ function App() {
                 <AdminRoute>
                   <ThemedAdminShell>
                     <AdminDashboard />
+                  </ThemedAdminShell>
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/usage"
+              element={
+                <AdminRoute>
+                  <ThemedAdminShell>
+                    <UsageCosts />
                   </ThemedAdminShell>
                 </AdminRoute>
               }

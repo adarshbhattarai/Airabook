@@ -2669,3 +2669,14 @@ a:focus-visible {
 .publication-page pre { overflow-x: auto; }
 .publication-page table { display: block; overflow-x: auto; border-collapse: collapse; }
 .publication-page :is(th, td) { border: 1px solid hsl(var(--border)); padding: 0.5rem 0.75rem; text-align: left; }
+
+/* Admin usage charts: AI and storage */
+.usage-costs {
+  --usage-ai: #257de0;
+  --usage-storage: #f47230;
+}
+.theme-dark .usage-costs,
+.theme-matrix .usage-costs {
+  --usage-ai: #338ced;
+  --usage-storage: #e76624;
+}

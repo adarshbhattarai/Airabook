@@ -30,6 +30,8 @@ const MODEL_NAME = 'gemini-2.5-flash';
 
 console.log(`dY- AI Client initialized for project: ${PROJECT_ID}`);
 
+const openAIModelName = () => process.env.OPENAI_MODEL || 'gpt-4o-mini';
+
 let vertex = null;
 let generativeModel = null;
 let openai = null;
@@ -105,7 +107,7 @@ async function callOpenAI(prompt, options = {}) {
     throw new Error('OpenAI client not initialized');
   }
 
-  const model = options.model || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  const model = options.model || openAIModelName();
   const maxTokens = options.maxTokens || 1024;
   const temperature = options.temperature || 0.7;
 
@@ -167,7 +169,13 @@ async function callAI(prompt, options = {}) {
   throw new Error('No AI client available. Please configure OpenAI API key or Vertex AI credentials.');
 }
 
+/** The model callAI uses when no other is asked for, for usage records. */
+function activeModelName() {
+  return initOpenAI() ? openAIModelName() : MODEL_NAME;
+}
+
 module.exports = {
+  activeModelName,
   getOpenAIClient,
   getVertexAIModel,
   callOpenAI,
