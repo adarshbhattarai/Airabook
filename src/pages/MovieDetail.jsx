@@ -224,7 +224,7 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
               {status === 'AWAITING_APPROVAL' && planned ? 'Plan' : 'Timeline'} · {items.length} {items.length === 1 ? 'part' : 'parts'} · about {formatDuration(items.reduce((sum, item) => sum + itemDuration(item), 0))}
             </h2>
             {editable && <p className="mb-3 text-sm text-app-gray-600">In story order. Move, remove or select a part to change it.</p>}
-            <MovieTimeline movie={movie} selectedId={selected?.itemId} editable={editable} disabled={!!busy}
+            <MovieTimeline movie={movie} styles={formats?.styles} selectedId={selected?.itemId} editable={editable} disabled={!!busy}
               retryable={own && ['NEEDS_ATTENTION', 'RENDERING'].includes(status)} retryLabel={retryLabel}
               onSelect={setSelectedId}
               onMove={(index, step) => saveTimeline(timelineItems(moveItem(items, index, step)))}
@@ -288,7 +288,7 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
                 onApprove={(maxCredits) => run('approve', () => approveMovie(ids, { quoteId: movie.quote.quoteId, maxCredits }))} />
             )}
             {selected && (
-              <MovieItemPanel key={`${selected.itemId}-${movie.timelineVersion}`} item={selected} portrait={movie.aspects?.[0] === '9:16'}
+              <MovieItemPanel key={`${selected.itemId}-${movie.timelineVersion}`} item={selected} styles={formats?.styles} portrait={movie.aspects?.[0] === '9:16'}
                 editable={editable} disabled={!!busy}
                 onSaveLine={(item, text) => run('line', () => updateMovieLine(ids, item.itemId, text))}
                 onTrim={(item, trimStartMs, trimEndMs) => saveTimeline(timelineItems(items.map((other) => (

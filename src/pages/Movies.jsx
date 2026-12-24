@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   HelpCircle,
-  Music2,
   Clapperboard,
   Film,
   Layers3,
@@ -21,6 +20,7 @@ import {
 import AppLoader from '@/components/app/AppLoader';
 import BookLibrary from '@/components/library/BookLibrary';
 import BookVideos from '@/components/movies/BookVideos';
+import { useMovieFormats } from '@/hooks/useMovies';
 import MovieLibraryCard from '@/components/movies/MovieLibraryCard';
 import MoviePreview from '@/components/movies/MoviePreview';
 import PageEditor from '@/components/PageEditor';
@@ -178,6 +178,8 @@ const Movies = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [structureError, setStructureError] = useState('');
+  const [showClips, setShowClips] = useState(false);
+  const videosAvailable = useMovieFormats().data?.available === true;
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createBookId, setCreateBookId] = useState('');
   const [moviePrompt, setMoviePrompt] = useState('');
@@ -588,6 +590,8 @@ const Movies = () => {
   };
 
   const editing = Boolean(requestedPageId || requestedJobId || searchParams.get('mode') === 'edit');
+  // A book without page clips starts with its narrated videos only, so there is one clear thing to do.
+  const clipsTucked = !editing && !showClips && !error && videosAvailable && jobs.length === 0;
   const renderedCount = pages.filter(page => jobByPageId.get(page.id)?.previewUrl).length;
 
   if (appLoading) return <AppLoader />;
@@ -697,6 +701,12 @@ const Movies = () => {
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1400px] space-y-5" data-testid="movies-workspace-shell">
+        {clipsTucked && (
+          <div>
+            <button type="button" onClick={handleBackToLibrary} className="inline-flex items-center gap-1 text-xs font-medium text-app-gray-600 hover:text-app-iris"><ChevronLeft size={14} />Movie library</button>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-app-gray-900 sm:text-3xl">{selectedBook?.title || 'Movie'}</h1>
+          </div>
+        )}
         {!editing && (
           <BookVideos
             bookId={selectedBookId}
@@ -707,7 +717,16 @@ const Movies = () => {
             onUnavailable={openClipEditor}
           />
         )}
-        <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-preview-panel">
+        {clipsTucked && (
+          <section className="movies-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-clips-tucked">
+            <div>
+              <h2 className="text-sm font-semibold text-app-gray-900">Clip of one page</h2>
+              <p className="text-sm text-app-gray-600">Pick a page and make a single clip from it.</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setShowClips(true)} data-testid="movies-show-clips">Choose a page</Button>
+          </section>
+        )}
+        {!clipsTucked && <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-preview-panel">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <button onClick={handleBackToLibrary} className="inline-flex items-center gap-1 text-xs font-medium text-app-gray-600 hover:text-app-iris"><ChevronLeft size={14} />Movie library</button>
@@ -953,9 +972,9 @@ const Movies = () => {
             ) : null}
           </div>
           </>}
-        </section>
+        </section>}
 
-        <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-4 shadow-appSoft" data-testid="movies-page-strip" aria-busy={loadingJobs || loadingStructure}>
+        {!clipsTucked && <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-4 shadow-appSoft" data-testid="movies-page-strip" aria-busy={loadingJobs || loadingStructure}>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Film className="h-4 w-4 text-app-iris" />
@@ -1005,8 +1024,7 @@ const Movies = () => {
               </div>
             ) : null}
           </div>
-          <div className="mt-3 flex items-center gap-3 rounded-lg border border-dashed border-app-gray-200 px-3 py-2 text-xs text-app-gray-600"><Music2 size={16} /><span className="font-medium">Audio track</span><span className="ml-auto">Coming later</span></div>
-        </section>
+        </section>}
 
         {editing && !directClip && <section className="grid gap-4 lg:grid-cols-2">
           <div className="movies-card-soft rounded-2xl border border-app-gray-100 bg-app-gray-50 p-4">

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { isClip, itemKind } from '@/lib/movies';
+import { isClip, itemKind, styleLabel } from '@/lib/movies';
 
 const VEO_SECONDS = 8;
 const MAX_LINE = 1_000;
@@ -24,7 +24,7 @@ const Preview = ({ item, portrait }) => {
 };
 
 /** One part of the video: its preview, the words spoken over it, and where the clip starts and ends. */
-export default function MovieItemPanel({ item, portrait, editable, disabled, onSaveLine, onTrim }) {
+export default function MovieItemPanel({ item, styles, portrait, editable, disabled, onSaveLine, onTrim }) {
   const [line, setLine] = useState(item.narration || '');
   const [start, setStart] = useState(toSeconds(item.trimStartMs));
   const [end, setEnd] = useState(toSeconds(item.trimEndMs));
@@ -40,7 +40,7 @@ export default function MovieItemPanel({ item, portrait, editable, disabled, onS
       className="movies-card rounded-2xl border border-app-gray-100 bg-white p-4 shadow-appSoft">
       <Preview item={item} portrait={portrait} />
       <h2 className="mt-3 text-sm font-semibold text-app-gray-900">{item.title}</h2>
-      <p className="text-xs text-app-gray-600">{itemKind(item.kind)}</p>
+      <p className="text-xs text-app-gray-600">{[itemKind(item.kind), styleLabel(item, styles)].filter(Boolean).join(' · ')}</p>
       {item.prompt && <p className="mt-2 text-xs text-app-gray-600">{item.prompt}</p>}
 
       <div className="mt-4">
