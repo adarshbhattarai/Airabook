@@ -145,6 +145,7 @@ npx playwright test --ui
 **Existing test files:**
 - `e2e/movies.spec.mjs` — Movies workspace smoke tests
 - `e2e/manim-video-dialog.spec.mjs` — Manim video prompt dialog
+- `e2e/book-to-video.spec.mjs` — Create video dialog, plan approval, timeline and finished video, with the Spring movies API mocked
 - `e2e/clip-generation.spec.mjs` — Full stack Manim render pipeline (requires Spring + Manim Docker running)
 - `e2e/book-delete-cleanup.spec.mjs` / `e2e/book-delete-preview.spec.mjs` — book deletion cleanup on the emulators (Functions required) and the delete dialog
 

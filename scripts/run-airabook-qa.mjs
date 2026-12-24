@@ -161,6 +161,7 @@ const main = async () => {
       'e2e/writing-assistant-research.spec.mjs',
       'e2e/dashboard-research.spec.mjs',
       'e2e/manim-video-dialog.spec.mjs',
+      'e2e/book-to-video.spec.mjs',
       'e2e/workspace-selection.spec.mjs',
       'e2e/enterprise-team.spec.mjs',
       'e2e/website-agent.spec.mjs',

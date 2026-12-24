@@ -17,6 +17,7 @@ import EnterpriseHome from '@/pages/EnterpriseHome';
 import EnterpriseWorkspaceHub from '@/pages/EnterpriseWorkspaceHub';
 import Dashboard from '@/pages/Dashboard';
 import Books from '@/pages/Books';
+import MovieDetail from '@/pages/MovieDetail';
 import Movies from '@/pages/Movies';
 import Notifications from '@/pages/Notifications';
 import AssetRegistry from '@/pages/Media';
@@ -175,6 +176,16 @@ function App() {
                 <PrivateRoute>
                   <ThemedAppShell>
                     <Movies />
+                  </ThemedAppShell>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/movies/:bookId/:movieId"
+              element={
+                <PrivateRoute>
+                  <ThemedAppShell>
+                    <MovieDetail />
                   </ThemedAppShell>
                 </PrivateRoute>
               }
