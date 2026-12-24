@@ -18,6 +18,7 @@ export const SERVICE_ENDPOINTS = {
     baseUrl: springBaseUrl,
     paths: {
       adminUsers: import.meta.env.VITE_SPRING_ADMIN_USERS_ENDPOINT || 'api/v1/users',
+      adminUsage: 'api/v1/admin/usage',
       // Can be overridden via VITE_SPRING_BOOK_CREATION_PLAN_ENDPOINT
       bookCreationPlanApply: import.meta.env.VITE_SPRING_BOOK_CREATION_PLAN_ENDPOINT || 'api/v1/chat/planner-agent',
       // Planner streaming endpoint (Flux/SSE)

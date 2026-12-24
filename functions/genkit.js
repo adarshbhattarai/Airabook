@@ -36,6 +36,7 @@ const queryBookFlow = onCall(
       feature: 'book_query',
       source: 'query_book_flow',
       provider: 'genkit',
+      model: 'gemini-2.5-flash',
       rawUnits: {
         inputText: JSON.stringify(request.data || {}),
         inputTokens: estimateTokensFromText(JSON.stringify(request.data || {})),
@@ -105,6 +106,7 @@ const generateChapterSuggestions = onCall(
       feature: 'chapter_suggestions',
       source: 'generate_chapter_suggestions',
       provider: 'genkit',
+      model: 'gemini-2.5-flash',
       rawUnits: {
         inputText: `${bookId}:${chapterId}:${chapterData?.title || ''}`,
         inputTokens: estimateTokensFromText(`${bookId}:${chapterId}:${chapterData?.title || ''}`),
