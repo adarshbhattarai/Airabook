@@ -16,6 +16,22 @@ const initialSettings = () => ({
   published: { publicationId: 'publication-1', publishedAt: '2026-12-01T12:00:00Z', approvedSourceCount: 1 },
 });
 
+const passed = { id: 'result-1', position: 1, question: 'How many days is the trek?', expectedBehavior: 'ANSWER', expectedAnswer: '4 to 6 days', actualAnswer: 'It takes four to six days. [Trek guide.pdf, page 2]', sources: [{ label: 'Trek guide.pdf, page 2' }], fallback: false, verdict: 'PASS', reason: 'Gives the same number of days.' };
+const failed = { id: 'result-2', position: 2, question: 'What is the best season?', expectedBehavior: 'ANSWER', expectedAnswer: 'Autumn', actualAnswer: 'Winter is best. [Trek guide.pdf, page 5]', sources: [{ label: 'Trek guide.pdf, page 5' }], fallback: false, verdict: 'FAIL', reason: 'Says winter, but autumn was expected.' };
+const errored = { id: 'result-3', position: 3, question: 'What is the capital of France?', expectedBehavior: 'NO_ANSWER', expectedAnswer: null, actualAnswer: null, sources: [], fallback: null, verdict: 'ERROR', reason: 'The chatbot could not reply to this question. Run the test again later.' };
+const trekQuestions = () => [passed, failed, errored].map(({ question, expectedBehavior, expectedAnswer }, index) => ({ id: `question-${index + 1}`, question, expectedBehavior, expectedAnswer }));
+
+function testRun({ results = [], ...run }) {
+  const count = (verdict) => results.filter((item) => item.verdict === verdict).length;
+  return {
+    status: 'DONE', model: 'gpt-4o-mini', approvedSourceCount: 2, total: 3, completed: results.length,
+    passed: count('PASS'), failed: count('FAIL'), errors: count('ERROR'),
+    createdAt: '2026-12-23T09:00:00Z', startedAt: null, finishedAt: null, ...run, results,
+  };
+}
+
+const summaryOf = ({ results: _results, ...summary }) => summary;
+
 function previewFrameHtml() {
   return `<!doctype html><html><body><main>
     <h1 id="preview-title"></h1><p id="preview-welcome"></p>
@@ -78,13 +94,17 @@ function previewFrameHtml() {
   </script></body></html>`;
 }
 
-async function fixture(page, { role = 'OWNER', direct = false, loadFailures = [] } = {}) {
+async function fixture(page, { role = 'OWNER', direct = false, loadFailures = [], testQuestions = [], testRuns = [] } = {}) {
   const state = {
     role,
     loadFailures: [...loadFailures],
     settings: initialSettings(),
     calls: [],
     previewRequests: [],
+    testQuestions: [...testQuestions],
+    testRuns: [...testRuns],
+    testRunRequests: [],
+    testFailures: [],
     publishRequests: [],
     publishMode: 'success',
     previewMode: 'supported',
@@ -108,7 +128,7 @@ async function fixture(page, { role = 'OWNER', direct = false, loadFailures = []
     const url = new URL(request.url());
     const path = url.pathname;
     const method = request.method();
-    const body = method === 'POST' ? request.postDataJSON() : null;
+    const body = ['POST', 'PUT'].includes(method) ? request.postDataJSON() : null;
     const headers = request.headers();
     state.calls.push({ path, method, body, headers });
     const reply = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
@@ -162,6 +182,37 @@ async function fixture(page, { role = 'OWNER', direct = false, loadFailures = []
       }
       state.settings = { configuration: body.configuration, published: { publicationId: 'publication-2', publishedAt: '2026-12-09T18:00:00Z', approvedSourceCount: body.configuration.collectionIds.length } };
       return reply(state.settings, 201);
+    }
+    if (path.includes('/website-agent/test-')) {
+      const [resource, id] = path.split('/website-agent/')[1].split('/');
+      const failure = state.testFailures.find((item) => item.method === method && item.resource === resource);
+      if (failure) {
+        state.testFailures = state.testFailures.filter((item) => item !== failure);
+        return reply(failure.body, failure.status);
+      }
+      if (resource === 'test-questions') {
+        if (method === 'GET') return reply({ limit: 50, questions: state.testQuestions });
+        if (method === 'POST') {
+          const saved = { id: `question-${state.testQuestions.length + 1}`, ...body };
+          state.testQuestions.push(saved);
+          return reply(saved, 201);
+        }
+        if (method === 'PUT') {
+          state.testQuestions = state.testQuestions.map((item) => (item.id === id ? { id, ...body } : item));
+          return reply({ id, ...body });
+        }
+        state.testQuestions = state.testQuestions.filter((item) => item.id !== id);
+        return route.fulfill({ status: 204 });
+      }
+      if (method === 'POST') {
+        state.testRunRequests.push(body);
+        const run = testRun({ id: 'run-new', status: 'QUEUED', total: state.testQuestions.length, createdAt: '2026-12-24T09:00:00Z' });
+        state.testRuns.unshift(run);
+        return reply(summaryOf(run), 202);
+      }
+      if (!id) return reply({ runs: state.testRuns.map(summaryOf) });
+      const run = state.testRuns.find((item) => item.id === id);
+      return run ? reply(run) : reply({ error: { code: 'TEST_RUN_NOT_FOUND', message: 'This test run no longer exists.' } }, 404);
     }
     return reply({ error: { message: `Unhandled fixture endpoint: ${path}` } }, 500);
   });
@@ -371,4 +422,121 @@ test('a workspace without chatbot support is told so without a Retry button', as
   const problem = page.getByTestId('website-agent-load-error');
   await expect(problem).toContainText('Chatbots aren’t available for this workspace');
   await expect(problem.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+});
+
+const openTests = async (page) => {
+  await page.getByRole('tab', { name: 'Test', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Test your chatbot' })).toBeVisible();
+};
+
+test('loads test questions only when the Test tab opens, and adds one from a suggestion', async ({ page }) => {
+  const { state, pageErrors } = await fixture(page, { direct: true });
+  await expect(editorPath(page)).toBeVisible();
+  expect(state.calls.some(({ path }) => path.includes('/test-'))).toBe(false);
+  await openTests(page);
+  await expect(page.getByTestId('run-tests')).toBeDisabled();
+  await page.getByTestId('test-suggestion').filter({ hasText: 'What services do you offer?' }).click();
+  const dialog = page.getByTestId('test-question-dialog');
+  await expect(dialog.getByTestId('test-question-input')).toHaveValue('What services do you offer?');
+  await expect(dialog.getByTestId('test-answer-input')).toBeFocused();
+  expect(state.testQuestions).toHaveLength(0);
+
+  await dialog.getByTestId('test-question-save').click();
+  await expect(dialog.getByRole('alert')).toHaveText('Enter the answer you expect.');
+  await dialog.getByTestId('test-answer-input').fill('  Guided treks in Nepal  ');
+  await dialog.getByTestId('test-question-save').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('test-question')).toContainText('Expected: Guided treks in Nepal');
+  await expect(page.getByTestId('run-tests')).toBeEnabled();
+  expect(state.testQuestions[0]).toMatchObject({ question: 'What services do you offer?', expectedBehavior: 'ANSWER', expectedAnswer: 'Guided treks in Nepal' });
+  expect(pageErrors).toEqual([]);
+});
+
+test('edits a question, shows a server field error, and deletes only after confirming', async ({ page }) => {
+  const { state } = await fixture(page, { direct: true, testQuestions: trekQuestions() });
+  await openTests(page);
+  await page.getByRole('button', { name: 'Edit “How many days is the trek?”' }).click();
+  const dialog = page.getByTestId('test-question-dialog');
+  await expect(dialog.getByTestId('test-answer-input')).toHaveValue('4 to 6 days');
+  await dialog.getByTestId('test-question-input').fill('Helicopter price?');
+  await dialog.getByRole('radio', { name: 'Say it can’t answer' }).check();
+  await expect(dialog.getByTestId('test-answer-input')).toHaveCount(0);
+  state.testFailures.push({ method: 'PUT', resource: 'test-questions', status: 400, body: { error: { code: 'INVALID_WEBSITE_AGENT_CONFIGURATION', message: 'Check the fields.', fields: [{ path: 'question', code: 'INVALID_LENGTH', message: 'Enter 1 to 4000 characters.' }] } } });
+  await dialog.getByTestId('test-question-save').click();
+  await expect(dialog.getByRole('alert')).toHaveText('Enter 1 to 4000 characters.');
+  await expect(dialog.getByTestId('test-question-input')).toHaveValue('Helicopter price?');
+  await dialog.getByTestId('test-question-save').click();
+  await expect(page.getByTestId('test-question').first()).toContainText('Should say it can’t answer');
+  expect(state.testQuestions[0]).toMatchObject({ question: 'Helicopter price?', expectedBehavior: 'NO_ANSWER', expectedAnswer: null });
+
+  await page.getByRole('button', { name: 'Delete “Helicopter price?”' }).click();
+  await page.getByTestId('test-question-delete-cancel').click();
+  expect(state.testQuestions).toHaveLength(3);
+  await page.getByRole('button', { name: 'Delete “Helicopter price?”' }).click();
+  await page.getByTestId('test-question-delete-confirm').click();
+  await expect(page.getByTestId('test-question')).toHaveCount(2);
+  expect(state.publishRequests).toHaveLength(0);
+});
+
+test('runs the unpublished settings and follows progress to the scored results', async ({ page }) => {
+  const { state, pageErrors } = await fixture(page, { direct: true, testQuestions: trekQuestions(), testRuns: [testRun({ id: 'run-old', results: [passed] })] });
+  await page.getByLabel('Chatbot instructions').fill('Unpublished instructions.');
+  await openTests(page);
+  await page.getByTestId('run-tests').click();
+  await expect(page.getByTestId('test-run-progress')).toContainText('Waiting to start');
+  await expect(page.getByTestId('run-tests')).toBeDisabled();
+  expect(state.testRunRequests).toHaveLength(1);
+  expect(state.testRunRequests[0].configuration.instructions).toBe('Unpublished instructions.');
+  expect(state.publishRequests).toHaveLength(0);
+
+  const show = (run) => { state.testRuns = [testRun({ id: 'run-new', createdAt: '2026-12-24T09:00:00Z', ...run }), ...state.testRuns.slice(1)]; };
+  show({ status: 'RUNNING', results: [passed] });
+  await expect(page.getByTestId('test-run-progress')).toContainText('Asked 1 of 3 questions');
+  await expect(page.getByTestId('test-result')).toHaveCount(1);
+  show({ status: 'DONE', results: [passed, failed, errored] });
+  await expect(page.getByTestId('test-run-summary')).toHaveText('Passed1Failed1Errors1');
+  await expect(page.getByTestId('run-tests')).toBeEnabled();
+  await expect(page.getByRole('status').filter({ hasText: 'Test finished. 1 of 3 passed.' })).toHaveCount(1);
+
+  const wrong = page.getByTestId('test-result').filter({ hasText: 'What is the best season?' });
+  await expect(wrong.getByText('Says winter, but autumn was expected.')).toBeVisible();
+  await expect(wrong.getByText('Winter is best.')).toBeVisible();
+  const right = page.getByTestId('test-result').filter({ hasText: 'How many days is the trek?' });
+  await expect(right.getByText('It takes four to six days.')).toBeHidden();
+  await right.locator('summary').click();
+  await expect(right.getByText('Trek guide.pdf, page 2', { exact: true })).toBeVisible();
+
+  await page.getByTestId('test-run-select').selectOption('run-old');
+  await expect(page.getByTestId('test-result')).toHaveCount(1);
+  const finishedCalls = state.calls.length;
+  await page.waitForTimeout(2500);
+  expect(state.calls.length).toBe(finishedCalls);
+  expect(pageErrors).toEqual([]);
+});
+
+test('explains why a test could not start, stopped early or could not load', async ({ page }) => {
+  const { state } = await fixture(page, { direct: true, testQuestions: trekQuestions(), testRuns: [testRun({ id: 'run-stopped', status: 'FAILED', results: [passed] })] });
+  state.testFailures.push({ method: 'GET', resource: 'test-questions', status: 404, body: { status: 404, error: 'Not Found' } });
+  await openTests(page);
+  await expect(page.getByTestId('tests-load-error')).toContainText('Couldn’t load your chatbot tests');
+  await page.getByTestId('tests-load-error').getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByTestId('test-question')).toHaveCount(3);
+
+  state.testFailures.push({ method: 'POST', resource: 'test-runs', status: 503, body: { error: { code: 'TEST_RUNS_UNAVAILABLE', message: 'Test runs are not available yet.' } } });
+  await page.getByTestId('run-tests').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Test runs are not available yet.' })).toBeVisible();
+  await page.getByTestId('tests-view-results').click();
+  await expect(page.getByRole('alert').filter({ hasText: 'This test stopped after 1 of 3 questions.' })).toBeVisible();
+});
+
+test('keeps the Test tab usable on a narrow mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, { direct: true, testQuestions: trekQuestions(), testRuns: [testRun({ id: 'run-1', results: [passed, failed, errored] })] });
+  await openTests(page);
+  await expect(page.getByTestId('test-question')).toHaveCount(3);
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  expect(await fits()).toBe(true);
+  await page.getByTestId('tests-view-results').click();
+  await expect(page.getByTestId('test-result')).toHaveCount(3);
+  expect(await fits()).toBe(true);
 });

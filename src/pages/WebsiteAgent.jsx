@@ -7,6 +7,7 @@ import {
   getWebsiteAgent, previewWebsiteAgent, publishWebsiteAgent, websiteAgentKey,
 } from '@/services/websiteAgentService';
 import WebsiteAgentPreview from '@/components/agent/WebsiteAgentPreview';
+import WebsiteAgentTests from '@/components/agent/tests/WebsiteAgentTests';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton, SkeletonLines, LoadingRegion } from '@/components/ui/skeleton';
@@ -18,7 +19,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { AlertTriangle, Check, ChevronDown, FileText, Loader2, MessageCircle, Palette, RefreshCw, Settings2 } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, FileText, ListChecks, Loader2, MessageCircle, Palette, RefreshCw, Settings2 } from 'lucide-react';
 
 const ACCESS_ROLES = new Set(['OWNER', 'ADMIN']);
 const ACCENTS = [
@@ -277,6 +278,10 @@ function WebsiteAgentEditor({ account }) {
               className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium ${activeTab === 'style' ? 'border-app-iris text-app-iris' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
               <Palette aria-hidden="true" className="h-4 w-4" />Style
             </button>
+            <button type="button" role="tab" id="agent-test-tab" aria-controls="agent-test-panel" aria-selected={activeTab === 'test'} onClick={() => setActiveTab('test')}
+              className={`inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium ${activeTab === 'test' ? 'border-app-iris text-app-iris' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+              <ListChecks aria-hidden="true" className="h-4 w-4" />Test
+            </button>
           </div>
 
           <div id="agent-configure-panel" role="tabpanel" aria-labelledby="agent-configure-tab" hidden={activeTab !== 'configure'} className={`${activeTab === 'configure' ? 'block' : 'hidden'} flex-1 space-y-5 overflow-y-auto p-4 sm:p-5`}>
@@ -338,6 +343,10 @@ function WebsiteAgentEditor({ account }) {
               </DropdownMenu>
               {fieldErrors.primaryColor && <p role="alert" className="text-xs text-destructive">{fieldErrors.primaryColor}</p>}
             </div>
+          </div>
+
+          <div id="agent-test-panel" role="tabpanel" aria-labelledby="agent-test-tab" hidden={activeTab !== 'test'} className={`${activeTab === 'test' ? 'block' : 'hidden'} flex-1 overflow-y-auto p-4 sm:p-5`}>
+            <WebsiteAgentTests uid={user?.uid} accountId={account.id} active={activeTab === 'test'} getConfiguration={() => requestConfiguration(configuration)} />
           </div>
 
           {(publishError || conflict) && <div role="alert" className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive sm:mx-5">
