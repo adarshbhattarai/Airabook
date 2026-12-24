@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import AppLoader from '@/components/app/AppLoader';
+import BookLibrary from '@/components/library/BookLibrary';
 import BookVideos from '@/components/movies/BookVideos';
 import MovieLibraryCard from '@/components/movies/MovieLibraryCard';
 import MoviePreview from '@/components/movies/MoviePreview';
@@ -35,6 +36,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
+import { useLibraryBooks } from '@/hooks/useLibraryBooks';
 import { firestore } from '@/lib/firebase';
 import {
   createPageClip,
@@ -45,6 +47,8 @@ import {
   streamPageClip,
   updatePageClipCode,
 } from '@/services/videoJobsService';
+
+const LIBRARY_PAGE_SIZE = 9;
 
 const STATUS_STYLES = {
   QUEUED: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -130,6 +134,24 @@ const latestJobsByPage = (jobs) => {
     if (job?.pageId && !byPage.has(job.pageId)) byPage.set(job.pageId, job);
   }
   return byPage;
+};
+
+/** The landing grid: one page of books at a time, each of which opens its movie. */
+const MovieLibrary = ({ onOpen }) => {
+  const [scope, setScope] = useState('owned');
+  const owned = useLibraryBooks({ scope: 'owned', pageSize: LIBRARY_PAGE_SIZE });
+  const shared = useLibraryBooks({ scope: 'shared', pageSize: LIBRARY_PAGE_SIZE });
+  return (
+    <BookLibrary
+      lists={{ owned, shared }}
+      scope={scope}
+      onScopeChange={setScope}
+      pageSize={LIBRARY_PAGE_SIZE}
+      gridClassName="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
+      skeletonClassName="aspect-video"
+      renderBook={(book) => <MovieLibraryCard book={book} onOpen={onOpen} />}
+    />
+  );
 };
 
 const Movies = () => {
@@ -602,7 +624,7 @@ const Movies = () => {
             <div>
               <h1 className="text-[28px] font-semibold leading-tight text-app-gray-900">Movie library</h1>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-app-gray-600">
-                {books.length} {books.length === 1 ? 'movie' : 'movies'}
+                Open a book to watch its movie or edit its clips.
               </p>
             </div>
             <Button
@@ -616,11 +638,7 @@ const Movies = () => {
             </Button>
           </header>
 
-          <section aria-label="Movies" className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {books.map(book => (
-              <MovieLibraryCard key={book.bookId} book={book} onOpen={openMovieWorkspace} />
-            ))}
-          </section>
+          <MovieLibrary onOpen={openMovieWorkspace} />
         </div>
 
         <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
@@ -635,7 +653,7 @@ const Movies = () => {
               </DialogDescription>
             </DialogHeader>
             <div className="mt-5 space-y-5">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
                 {books.map((book) => (
                   <button
                     key={book.bookId}

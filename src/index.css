@@ -522,8 +522,6 @@ a:focus-visible {
   filter: drop-shadow(0 0 8px rgba(110, 247, 200, 0.24));
 }
 
-.theme-matrix .book-card-initial,
-.theme-dark .book-card-initial,
 .theme-matrix .app-avatar-fallback,
 .theme-dark .app-avatar-fallback {
   background: linear-gradient(180deg, rgba(9, 24, 17, 0.94) 0%, rgba(6, 14, 10, 0.98) 100%) !important;
@@ -625,14 +623,6 @@ a:focus-visible {
   background: rgba(7, 16, 12, 0.9) !important;
   border-color: rgba(110, 247, 200, 0.18) !important;
   color: rgba(140, 197, 172, 0.55) !important;
-}
-
-.theme-matrix .book-open-cta,
-.theme-dark .book-open-cta {
-  background: rgba(12, 31, 23, 0.96) !important;
-  color: #c8fde5 !important;
-  border: 1px solid rgba(110, 247, 200, 0.34);
-  box-shadow: inset 0 1px 0 rgba(209, 255, 227, 0.08), 0 8px 20px rgba(0, 0, 0, 0.32) !important;
 }
 
 .theme-matrix .continue-next-chapter-btn,
