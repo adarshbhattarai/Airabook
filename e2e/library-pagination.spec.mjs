@@ -108,6 +108,11 @@ test.describe('Library pagination', () => {
     await expect(cards(page)).toHaveCount(1);
     await expect(cards(page)).toContainText('Shared by a friend');
     await expect(page.getByTestId('library-next')).toHaveCount(0);
+
+    // Only the owner can publish.
+    await page.getByTestId(`book-card-menu-${sharedId}`).click();
+    await expect(page.getByTestId('book-card-delete')).toBeVisible();
+    await expect(page.getByTestId('book-card-publish')).toHaveCount(0);
   });
 
   test('pages the Movies library and opens a movie from a later page', async ({ page }) => {

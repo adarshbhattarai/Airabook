@@ -25,6 +25,7 @@ import PageEditor from '@/components/PageEditor';
 import ChatPanel from '@/components/ChatPanel';
 import VoiceAssistantButton from '@/components/VoiceAssistantButton';
 import BookMovieButton from '@/components/movies/BookMovieButton';
+import PublishDialog from '@/components/publish/PublishDialog';
 import HoverDeleteMenu from '@/components/ui/HoverDeleteMenu';
 import ConfirmationModal from '@/components/ui/ConfirmationModal';
 import { usePaginationReflow } from '@/hooks/usePaginationReflow';
@@ -939,32 +940,25 @@ const BookDetail = () => {
     };
   }, [userSearchQuery, coAuthorModalOpen, searchUsers]);
 
-  // Handle publish/unpublish
-  const handlePublishToggle = async () => {
-    if (!isOwner) return;
+  const publishedKinds = book?.published || {};
+  const isPublished = Boolean(publishedKinds.book || publishedKinds.movie);
 
+  const openPublishDialog = async () => {
     try {
-      const bookRef = doc(firestore, 'books', bookId);
-      await updateDoc(bookRef, {
-        isPublic: !book.isPublic,
-        updatedAt: new Date(),
-      });
+      // The published copy is made from saved pages.
+      if (hasPageDrafts) await savePageDrafts();
+      setPublishModalOpen(true);
+    } catch (_) {
+      // savePageDrafts already told the user what failed.
+    }
+  };
 
-      setBook(prev => ({ ...prev, isPublic: !prev.isPublic }));
-      toast({
-        title: book.isPublic ? 'Book Unpublished' : 'Book Published',
-        description: book.isPublic
-          ? 'Your book is now private.'
-          : 'Your book is now public. Anyone with the link can view it.',
-      });
-      setPublishModalOpen(false);
+  const refreshPublished = async () => {
+    try {
+      const snapshot = await getDoc(doc(firestore, 'books', bookId));
+      setBook((current) => (current ? { ...current, published: snapshot.data()?.published || null } : current));
     } catch (error) {
-      console.error('Error updating book visibility:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to update book visibility. Please try again.',
-        variant: 'destructive',
-      });
+      console.warn('Could not refresh the published state:', error);
     }
   };
 
@@ -2290,27 +2284,12 @@ const BookDetail = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Publish Confirmation Modal */}
-      <Dialog open={publishModalOpen} onOpenChange={setPublishModalOpen}>
-        <DialogContent className="w-full max-w-md p-6 bg-white rounded-2xl shadow-lg">
-          <DialogHeader>
-            <DialogTitle className="text-2xl font-bold text-gray-800">
-              {book?.isPublic ? 'Unpublish this book?' : 'Make this book public?'}
-            </DialogTitle>
-            <DialogDescription className="mt-2 text-gray-600">
-              {book?.isPublic
-                ? 'Your book will become private. Only you and co-authors will be able to access it.'
-                : 'Making this book public means anyone with the link can view it. Your content will be visible to the public.'}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="mt-6 flex justify-center space-x-4">
-            <Button variant="outline" onClick={() => setPublishModalOpen(false)}>Cancel</Button>
-            <Button onClick={handlePublishToggle}>
-              {book?.isPublic ? 'Unpublish' : 'Publish'}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PublishDialog
+        bookId={bookId}
+        open={publishModalOpen}
+        onOpenChange={setPublishModalOpen}
+        onChanged={refreshPublished}
+      />
 
       <EditBookModal
         isOpen={editBookModalOpen}
@@ -2609,16 +2588,15 @@ const BookDetail = () => {
                 {canOpenCoAuthorModal && (
                   <>
                     {isOwner && (
-                      <span title="Currently Disabled, Coming Soon">
-                        <Button
-                          variant="appGhost"
-                          disabled
-                          className="flex items-center gap-2 h-8 text-xs pointer-events-none"
-                        >
-                          <Globe className="h-3 w-3" />
-                          Publish
-                        </Button>
-                      </span>
+                      <Button
+                        variant="outline"
+                        onClick={openPublishDialog}
+                        data-testid="book-publish-button"
+                        className="flex items-center gap-2 h-8 text-xs"
+                      >
+                        <Globe className="h-3 w-3" />
+                        {isPublished ? 'Published' : 'Publish'}
+                      </Button>
                     )}
                     <Button
                       variant="outline"

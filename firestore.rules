@@ -131,6 +131,20 @@ service cloud.firestore {
       }
     }
 
+    // Published books and movies: a public copy written only by Cloud Functions. Anyone with the link
+    // can open one; browsing the dashboard list needs an account and reads one small page at a time.
+    match /publications/{publicationId} {
+      allow get: if true;
+      allow list: if request.auth != null && request.query.limit <= 24;
+      allow write: if false;
+
+      match /versions/{versionId}/parts/{partId} {
+        allow get: if true;
+        allow list: if request.query.limit <= 500;
+        allow write: if false;
+      }
+    }
+
     // Invites collection
     match /invites/{inviteId} {
       function isOwnerOrInvitee() {

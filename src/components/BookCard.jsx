@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { doc, collection, getDocs, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
-import { Loader2, Trash2, Eye, Pencil, MoreVertical, Clapperboard, Play } from 'lucide-react';
+import { Loader2, Trash2, Eye, Pencil, MoreVertical, Clapperboard, Globe, Play } from 'lucide-react';
 import { bookMovieAction } from '@/lib/bookMovie';
 import { bookCoverPalette, editedLabel } from '@/lib/libraryBooks';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
 import BookDeletePreview from '@/components/BookDeletePreview';
+import PublishDialog from '@/components/publish/PublishDialog';
 import { loadBookDeletionPreview } from '@/services/bookDeletionService';
 import {
     DropdownMenu,
@@ -65,6 +66,7 @@ const convertToEmulatorURL = (url) => {
 const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = false }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [publishOpen, setPublishOpen] = useState(false);
     const [deletePreview, setDeletePreview] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
     const { toast } = useToast();
@@ -73,6 +75,7 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
 
     const [failedCover, setFailedCover] = useState(null);
     const { bookId, title } = book;
+    const isOwner = Boolean(user?.uid) && book.ownerId === user.uid;
     const hasCover = book.coverImage && failedCover !== book.coverImage;
     const edited = editedLabel(book.updatedAt);
     const movie = bookMovieAction(bookId, movieSummary);
@@ -265,6 +268,16 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
                                     <MovieIcon className="mr-2 h-4 w-4" />
                                     <span>{movie.actionLabel}</span>
                                 </DropdownMenuItem>
+                                {isOwner && (
+                                    <DropdownMenuItem
+                                        data-testid="book-card-publish"
+                                        onClick={() => setPublishOpen(true)}
+                                        className="cursor-pointer"
+                                    >
+                                        <Globe className="mr-2 h-4 w-4" />
+                                        <span>{book.published ? 'Published' : 'Publish'}</span>
+                                    </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem
                                     data-testid="book-card-delete"
                                     className="book-delete-item text-red-600 focus:text-red-600 focus:bg-red-50 focus:font-medium cursor-pointer"
@@ -304,6 +317,8 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
                     </div>
                 )}
             </article>
+
+            <PublishDialog bookId={bookId} open={publishOpen} onOpenChange={setPublishOpen} />
 
             {/* Confirmation Dialog */}
             <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>

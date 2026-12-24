@@ -4,15 +4,15 @@ import { bookCoverPalette, editedLabel, pagerState, toLibraryBook } from './libr
 
 test('a library book prefers the book document over the user document entry', () => {
   const book = toLibraryBook('b1', {
-    babyName: 'New title', coverImageUrl: 'book.png', published: { movie: 1 }, updatedAt: { toMillis: () => 5 },
+    ownerId: 'u1', babyName: 'New title', coverImageUrl: 'book.png', published: { movie: 1 }, updatedAt: { toMillis: () => 5 },
   }, { title: 'Old title', coverImage: 'old.png' });
-  assert.deepEqual(book, { bookId: 'b1', title: 'New title', coverImage: 'book.png', published: true, updatedAt: 5 });
+  assert.deepEqual(book, { bookId: 'b1', ownerId: 'u1', title: 'New title', coverImage: 'book.png', published: true, updatedAt: 5 });
 });
 
 test('a library book falls back to the user document entry, then to defaults', () => {
   assert.equal(toLibraryBook('b1', {}, { title: 'Entry', coverImage: 'media.png' }).coverImage, 'media.png');
   assert.deepEqual(toLibraryBook('b1'), {
-    bookId: 'b1', title: 'Untitled Book', coverImage: null, published: false, updatedAt: null,
+    bookId: 'b1', ownerId: null, title: 'Untitled Book', coverImage: null, published: false, updatedAt: null,
   });
 });
 

@@ -30,6 +30,7 @@ import BabyJournalPreview from '@/pages/BabyJournalPreview';
 import Donate from '@/pages/Donate';
 import DonateSuccess from '@/pages/DonateSuccess';
 import BookDetail from '@/pages/BookDetail';
+import Publication from '@/pages/Publication';
 import AlbumDetail from '@/pages/AlbumDetail';
 import NoteDetail from '@/pages/NoteDetail';
 import ErrorPage from '@/pages/ErrorPage';
@@ -83,6 +84,7 @@ function App() {
             {/* Public / marketing routes */}
             <Route path="/aira" element={<MarketingLayout><AiraHome /></MarketingLayout>} />
             <Route path="/" element={<MarketingLayout><Home /></MarketingLayout>} />
+            <Route path="/p/:publicationId" element={<ThemeProvider><Publication /></ThemeProvider>} />
             {/* Existing auth routes remain unchanged. */}
             <Route path="/signup" element={<MarketingLayout><Signup /></MarketingLayout>} />
             <Route path="/login" element={<MarketingLayout><Login /></MarketingLayout>} />
