@@ -34,16 +34,21 @@ export const getPublication = async (id) => {
 
 const partsRef = ({ id, versionId }) => collection(firestore, 'publications', id, 'versions', versionId, 'parts');
 
+// An update writes a new version and deletes the old one, so a missing part means that this copy was
+// replaced or made private while it was open.
+const replacedError = () => Object.assign(new Error('This version is no longer available.'), { replaced: true });
+
 /** One page of a published book, counted from 1. */
 export const getPublicationPage = async (publication, number) => {
   const snapshot = await getDoc(doc(partsRef(publication), partId(number)));
-  if (!snapshot.exists()) throw new Error('This page is no longer available.');
+  if (!snapshot.exists()) throw replacedError();
   return snapshot.data();
 };
 
 /** Every clip of a published movie, in playing order. */
 export const listPublicationClips = async (publication) => {
   const snapshot = await getDocs(query(partsRef(publication), orderBy('index'), limit(500)));
+  if (snapshot.size < publication.partCount) throw replacedError();
   return snapshot.docs.map((item) => item.data());
 };
 

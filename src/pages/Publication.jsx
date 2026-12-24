@@ -11,10 +11,13 @@ import { getPublication, getPublicationPage, listPublicationClips } from '@/serv
 import { clampPage, publicationLength } from '@/lib/publications';
 import { convertToEmulatorURL } from '@/lib/pageUtils';
 
+const retryPart = (failures, error) => !error.replaced && failures < 2;
+
 const pageQuery = (publication, number) => ({
   queryKey: ['publication-page', publication.id, publication.versionId, number],
   queryFn: () => getPublicationPage(publication, number),
   staleTime: Infinity,
+  retry: retryPart,
 });
 
 const Status = ({ children }) => (
@@ -28,13 +31,23 @@ const LoadError = ({ message, retry }) => (
   </div>
 );
 
-function BookReader({ publication }) {
+/** Loads the publication again when its open version was replaced. Returns what "Try again" should do. */
+function useReplacedVersion({ error, refetch }, reload) {
+  useEffect(() => {
+    if (error?.replaced) reload();
+  }, [error, reload]);
+  return error?.replaced ? reload : refetch;
+}
+
+function BookReader({ publication, reload, reloading }) {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const top = useRef(null);
   const total = publication.partCount;
   const number = clampPage(searchParams.get('page'), total);
-  const { data: page, isPending, isError, refetch } = useQuery(pageQuery(publication, number));
+  const pageResult = useQuery(pageQuery(publication, number));
+  const { data: page, isPending, isError } = pageResult;
+  const retry = useReplacedVersion(pageResult, reload);
   const chapters = publication.contents || [];
   const currentChapter = chapters.filter((chapter) => chapter.part <= number).pop();
 
@@ -70,8 +83,8 @@ function BookReader({ publication }) {
       )}
       <article className="min-w-0 flex-1" data-testid="publication-reader">
         <div className="min-h-[50vh] rounded-2xl border border-border bg-card px-6 py-8 sm:px-12 sm:py-12">
-          {isPending ? <Status><Loader2 className="h-4 w-4 animate-spin" />Loading page…</Status>
-            : isError ? <LoadError message="This page couldn't be loaded." retry={refetch} />
+          {isPending || (isError && reloading) ? <Status><Loader2 className="h-4 w-4 animate-spin" />Loading page…</Status>
+            : isError ? <LoadError message="This page couldn't be loaded." retry={retry} />
               : (
                 <div className="mx-auto max-w-[68ch]">
                   {page.title && <h2 className="mb-6 text-2xl font-semibold tracking-tight">{page.title}</h2>}
@@ -101,15 +114,18 @@ function BookReader({ publication }) {
   );
 }
 
-function MoviePlayer({ publication }) {
+function MoviePlayer({ publication, reload }) {
   const [index, setIndex] = useState(0);
   const [started, setStarted] = useState(false);
   const [failed, setFailed] = useState(false);
-  const { data: clips, isPending, isError, refetch } = useQuery({
+  const clipsResult = useQuery({
     queryKey: ['publication-clips', publication.id, publication.versionId],
     queryFn: () => listPublicationClips(publication),
     staleTime: Infinity,
+    retry: retryPart,
   });
+  const { data: clips, isPending, isError } = clipsResult;
+  const retry = useReplacedVersion(clipsResult, reload);
   const clip = clips?.[index];
 
   const play = (next) => {
@@ -140,7 +156,7 @@ function MoviePlayer({ publication }) {
               {isError || failed ? (
                 <>
                   <p className="font-semibold">{failed ? 'This clip could not play.' : "The movie couldn't be loaded."}</p>
-                  <Button type="button" size="sm" variant="secondary" onClick={() => (failed ? play(index) : refetch())}>Try again</Button>
+                  <Button type="button" size="sm" variant="secondary" onClick={() => (failed ? play(index) : retry())}>Try again</Button>
                 </>
               ) : (
                 <button
@@ -183,7 +199,7 @@ export default function Publication() {
   const { publicationId } = useParams();
   const { user } = useAuth();
   const { toast } = useToast();
-  const { data: publication, isPending, isError, refetch } = useQuery({
+  const { data: publication, isPending, isFetching, isError, refetch } = useQuery({
     queryKey: ['publication', publicationId],
     queryFn: () => getPublication(publicationId),
   });
@@ -237,8 +253,8 @@ export default function Publication() {
                 </p>
                 {publication.description && <p className="mt-4 max-w-[65ch] text-lg leading-relaxed">{publication.description}</p>}
                 {publication.kind === 'movie'
-                  ? <MoviePlayer key={publication.versionId} publication={publication} />
-                  : <BookReader key={publication.versionId} publication={publication} />}
+                  ? <MoviePlayer key={publication.versionId} publication={publication} reload={refetch} />
+                  : <BookReader key={publication.versionId} publication={publication} reload={refetch} reloading={isFetching} />}
               </>
             )}
       </main>

@@ -152,7 +152,7 @@ test.describe('Publishing to the dashboard', () => {
     await expect(page.getByRole('button', { name: 'Play movie' })).toBeEnabled();
   });
 
-  test('edits stay private until an update, which replaces the old copy', async ({ page }) => {
+  test('edits stay private until an update, which replaces the old copy', async ({ page, browser }) => {
     const before = await readDoc(`publications/book_${bookId}`);
     const pagePath = `books/${bookId}/chapters/c2/pages/p3`;
     await writeDoc(pagePath, { ...(await readDoc(pagePath)), note: '<p>Edited later.</p>' });
@@ -160,6 +160,13 @@ test.describe('Publishing to the dashboard', () => {
     expect((await part(before.versionId)).html).toContain('Twice a month');
 
     await signIn(page);
+
+    // Someone has page 2 of the old version open. Their page 1 is first asked for after the update.
+    const visitor = await browser.newContext();
+    const reader = await visitor.newPage();
+    await reader.goto(new URL(`/p/book_${bookId}?page=2`, page.url()).toString(), { waitUntil: 'domcontentloaded' });
+    await expect(reader.getByTestId('publication-reader')).toContainText('Twice a month they line up.');
+
     await openPublish(page);
     await page.getByTestId('publish-kind-book').check();
     await expect(page.getByTestId('publish-description')).toHaveValue('Why the sea rises and falls.');
@@ -171,6 +178,12 @@ test.describe('Publishing to the dashboard', () => {
     expect((await part(after.versionId)).html).toContain('Edited later.');
     expect(after.publishedAt).toBe(before.publishedAt);
     expect(await part(before.versionId)).toBeNull();
+
+    await reader.getByRole('button', { name: 'Previous' }).click();
+    await expect(reader.getByTestId('publication-reader')).toContainText('The Moon pulls the sea.');
+    await reader.getByRole('button', { name: 'Next' }).click();
+    await expect(reader.getByTestId('publication-reader')).toContainText('Edited later.');
+    await visitor.close();
   });
 
   test('only the owner can publish, and nobody can write a publication directly', async () => {
