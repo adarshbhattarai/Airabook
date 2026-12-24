@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Clapperboard, Film, Loader2, PencilLine, Play } from 'lucide-react';
 
-export default function MoviePreview({ pages, jobsByPage, cover, loading, onEdit, startPlaying = false }) {
+export default function MoviePreview({ pages, jobsByPage, cover, loading, onEdit }) {
   const clips = pages.filter(page => jobsByPage.get(page.id)?.previewUrl);
-  const [playRequested, setPlayRequested] = useState(startPlaying);
+  const [playRequested, setPlayRequested] = useState(false);
   const [currentId, setCurrentId] = useState('');
   const [failedUrl, setFailedUrl] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const continuePlaying = useRef(startPlaying);
+  const continuePlaying = useRef(false);
   const video = useRef(null);
   const index = Math.max(0, clips.findIndex(page => page.id === currentId));
   const current = clips[index];

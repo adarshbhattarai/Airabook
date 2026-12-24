@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anyMovieInProgress, bookMovieAction, bookMovieGenerateUrl, bookMovieWatchUrl } from './bookMovie.js';
+import { anyMovieInProgress, bookMovieAction, bookMovieClipsUrl, bookMovieGenerateUrl, bookMovieWatchUrl } from './bookMovie.js';
 
-test('a book without a summary still offers Generate movie and shows no badge', () => {
+test('a book without a summary opens its movies and shows no badge', () => {
   const action = bookMovieAction('book-1', undefined);
   assert.equal(action.state, 'unknown');
   assert.equal(action.badge, null);
-  assert.equal(action.actionLabel, 'Generate movie');
-  assert.equal(action.href, '/movies?bookId=book-1&create=video');
+  assert.equal(action.actionLabel, 'Movies');
+  assert.equal(action.href, '/movies?bookId=book-1');
 });
 
 test('a book with no clips asks to generate a movie', () => {
@@ -19,19 +19,45 @@ test('a book with no clips asks to generate a movie', () => {
   assert.equal(action.href, bookMovieGenerateUrl('book-1'));
 });
 
-test('a ready movie shows the badge and opens the player', () => {
-  const action = bookMovieAction('book-1', { state: 'READY', readyPages: 3, activeClips: 1 });
+test('a finished movie plays, and Edit opens its timeline', () => {
+  const short = { movieId: 'm2', title: 'Thought', outputType: 'SHORT', durationMs: 33_100, own: true };
+  const action = bookMovieAction('book-1', { state: 'NONE', movies: [short] });
   assert.equal(action.state, 'ready');
   assert.equal(action.badge, 'Movie ready');
   assert.equal(action.actionLabel, 'Watch movie');
-  assert.equal(action.href, bookMovieWatchUrl('book-1'));
-  assert.equal(action.status, '3 pages with clips');
-  assert.equal(action.detail, '3 pages with clips, 1 more clip in progress.');
+  assert.equal(action.status, 'Short · 0:33');
+  assert.equal(action.editHref, '/movies/book-1/m2?edit=1');
+  assert.deepEqual(action.movies, [short]);
+
+  const more = bookMovieAction('book-1', {
+    state: 'READY', totalClips: 2, movies: [{ ...short, own: false }, { movieId: 'm1' }], unfinishedMovie: { movieId: 'm3', status: 'RENDERING' },
+  });
+  assert.equal(more.status, 'Short · 0:33 · 1 more · another being made');
+  // Only its maker can change a movie, so Edit opens the page clips.
+  assert.equal(more.editHref, bookMovieClipsUrl('book-1'));
 });
 
-test('a movie being made and drafts to review get their own labels', () => {
+test('page clips alone are not a movie', () => {
+  const action = bookMovieAction('book-1', { state: 'READY', readyPages: 3, totalClips: 3, movies: [] });
+  assert.equal(action.state, 'none');
+  assert.equal(action.badge, null);
+  assert.equal(action.status, 'No movie yet · 3 pages with clips');
+  assert.equal(action.actionLabel, 'Generate movie');
+  assert.equal(action.editHref, bookMovieClipsUrl('book-1'));
+});
+
+test('an unfinished movie leads to its next step', () => {
+  const step = (status) => bookMovieAction('b', { state: 'NONE', movies: [], unfinishedMovie: { movieId: 'm', status } });
+  assert.equal(step('RENDERING').state, 'in-progress');
+  assert.equal(step('RENDERING').actionLabel, 'View progress');
+  assert.equal(step('AWAITING_APPROVAL').actionLabel, 'Review plan');
+  assert.equal(step('CLIPS_READY').actionLabel, 'Finish movie');
+  assert.equal(step('CLIPS_READY').href, '/movies/b/m');
+});
+
+test('clips being made and drafts to review get their own labels', () => {
   const making = bookMovieAction('b', { state: 'IN_PROGRESS', activeClips: 2 });
-  assert.equal(making.badge, 'Movie in progress');
+  assert.equal(making.badge, 'Clips in progress');
   assert.equal(making.detail, '2 clips being made.');
   assert.equal(making.href, '/movies?bookId=b');
 
@@ -47,9 +73,12 @@ test('book ids are encoded in the Movies links', () => {
   assert.equal(bookMovieWatchUrl('a b&c'), '/movies?bookId=a+b%26c');
 });
 
-test('polling continues only while a clip is being made', () => {
+test('polling continues only while a clip or movie is being made', () => {
   assert.equal(anyMovieInProgress({}), false);
   assert.equal(anyMovieInProgress({ a: { state: 'READY', activeClips: 0 } }), false);
   assert.equal(anyMovieInProgress({ a: { state: 'READY', activeClips: 1 } }), true);
   assert.equal(anyMovieInProgress({ a: { state: 'IN_PROGRESS' } }), true);
+  assert.equal(anyMovieInProgress({ a: { state: 'NONE', unfinishedMovie: { status: 'PLANNING' } } }), true);
+  assert.equal(anyMovieInProgress({ a: { state: 'NONE', unfinishedMovie: { status: 'AWAITING_APPROVAL' } } }), false);
+  assert.equal(anyMovieInProgress({ a: { state: 'NONE', movies: [{ status: 'STITCHING' }] } }), true);
 });

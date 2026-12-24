@@ -36,6 +36,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
+import { useBookMovieSummaries } from '@/hooks/useBookMovieSummaries';
 import { useLibraryBooks } from '@/hooks/useLibraryBooks';
 import { firestore } from '@/lib/firebase';
 import {
@@ -136,20 +137,25 @@ const latestJobsByPage = (jobs) => {
   return byPage;
 };
 
-/** The landing grid: one page of books at a time, each of which opens its movie. */
-const MovieLibrary = ({ onOpen }) => {
+/** The landing grid: one page of books at a time, each of which plays its movie or offers the next step. */
+const MovieLibrary = () => {
   const [scope, setScope] = useState('owned');
   const owned = useLibraryBooks({ scope: 'owned', pageSize: LIBRARY_PAGE_SIZE });
   const shared = useLibraryBooks({ scope: 'shared', pageSize: LIBRARY_PAGE_SIZE });
+  const lists = { owned, shared };
+  // One call for the movies of the cards on the page being shown.
+  const shownBooks = lists[scope].books;
+  const shownBookIds = useMemo(() => shownBooks.map((book) => book.bookId), [shownBooks]);
+  const { summaries, loading } = useBookMovieSummaries(shownBookIds);
   return (
     <BookLibrary
-      lists={{ owned, shared }}
+      lists={lists}
       scope={scope}
       onScopeChange={setScope}
       pageSize={LIBRARY_PAGE_SIZE}
       gridClassName="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
       skeletonClassName="aspect-video"
-      renderBook={(book) => <MovieLibraryCard book={book} onOpen={onOpen} />}
+      renderBook={(book) => <MovieLibraryCard book={book} summary={summaries[book.bookId]} summaryLoading={loading} />}
     />
   );
 };
@@ -158,7 +164,6 @@ const Movies = () => {
   const { appUser, appLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const playMovieId = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const books = useMemo(() => normalizeBooks(appUser), [appUser]);
   const requestedBookId = searchParams.get('bookId') || '';
@@ -210,7 +215,12 @@ const Movies = () => {
     || 'Movie workspace';
   useEffect(() => {
     if (!requestedBookId) {
-      playMovieId.current = null;
+      // The next book opened to edit starts with its prompt panel open and empty.
+      setInspectorOpen(true);
+      setActiveInspectorTab('prompt');
+      setActiveEditorTab('movie');
+      setRevisionInstruction('');
+      setPromptHistory([]);
       setSelectedBookId('');
       setSelectedChapterId('');
       setSelectedPageId('');
@@ -412,17 +422,6 @@ const Movies = () => {
       pageId,
       ...(pageJob?.jobId ? { jobId: pageJob.jobId } : {}),
     }, { replace: true });
-  };
-
-  const openMovieWorkspace = (bookId, mode) => {
-    if (!bookId) return;
-    setInspectorOpen(mode === 'edit');
-    setActiveInspectorTab('prompt');
-    setActiveEditorTab('movie');
-    setRevisionInstruction('');
-    setPromptHistory([]);
-    playMovieId.current = mode === 'play' ? bookId : null;
-    setSearchParams({ bookId, ...(mode ? { mode } : {}) });
   };
 
   const setCreatingVideo = (open) => {
@@ -628,7 +627,7 @@ const Movies = () => {
             <div>
               <h1 className="text-[28px] font-semibold leading-tight text-app-gray-900">Movie library</h1>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-app-gray-600">
-                Open a book to watch its movie or edit its clips.
+                Play a finished movie, or turn a book into a new one.
               </p>
             </div>
             <Button
@@ -642,7 +641,7 @@ const Movies = () => {
             </Button>
           </header>
 
-          <MovieLibrary onOpen={openMovieWorkspace} />
+          <MovieLibrary />
         </div>
 
         <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
@@ -745,7 +744,7 @@ const Movies = () => {
           {editing && selectedJob?.latestError ? <div className="movies-feedback-error mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{selectedJob.latestError}</div> : null}
           {editing && latestWarning ? <div className="movies-feedback-warning mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">{latestWarning}</div> : null}
 
-          {!editing ? <div className="mt-5"><MoviePreview key={selectedBookId} startPlaying={searchParams.get('mode') === 'play' && playMovieId.current === selectedBookId} pages={pages} jobsByPage={jobByPageId} cover={selectedBook?.coverImage} loading={loadingJobs || loadingStructure} onEdit={handleSelectPage} /></div> : <>
+          {!editing ? <div className="mt-5"><MoviePreview key={selectedBookId} pages={pages} jobsByPage={jobByPageId} cover={selectedBook?.coverImage} loading={loadingJobs || loadingStructure} onEdit={handleSelectPage} /></div> : <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <Button
               variant={inspectorOpen && activeInspectorTab === 'prompt' ? 'appPrimary' : 'outline'}

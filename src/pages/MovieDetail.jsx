@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Film, Loader2, PencilLine, PlusCircle, Wand2 } from 'lucide-react';
 import AddPageDialog from '@/components/movies/AddPageDialog';
 import MovieItemPanel from '@/components/movies/MovieItemPanel';
@@ -66,7 +66,8 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
   const [error, setError] = useState('');
   const [instruction, setInstruction] = useState('');
   const [selectedId, setSelectedId] = useState('');
-  const [editing, setEditing] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [editing, setEditing] = useState(searchParams.has('edit'));
   const [adding, setAdding] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [showLast, setShowLast] = useState(false);
