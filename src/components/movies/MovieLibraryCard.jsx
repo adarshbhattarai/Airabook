@@ -1,21 +1,14 @@
 import React, { useState } from 'react';
 import { PencilLine, Play } from 'lucide-react';
-
-const palettes = [
-  'from-[#1c2443] via-[#525e96] to-[#b99ac7]',
-  'from-[#173c3a] via-[#437365] to-[#b4bd83]',
-  'from-[#493541] via-[#985f55] to-[#e3b587]',
-];
+import { bookCoverPalette } from '@/lib/libraryBooks';
 
 export default function MovieLibraryCard({ book, onOpen }) {
   const [failedCover, setFailedCover] = useState(null);
-  const palette = palettes[Array.from(book.bookId).reduce((sum, char) => sum + char.charCodeAt(0), 0) % palettes.length];
   const hasCover = book.coverImage && failedCover !== book.coverImage;
   return (
     <article className="group min-w-0">
-      <div className={`relative isolate aspect-video overflow-hidden rounded-xl bg-gradient-to-tr ${palette}`}>
+      <div className={`relative isolate aspect-video overflow-hidden rounded-xl bg-gradient-to-tr ${bookCoverPalette(book.bookId)}`}>
         <div aria-hidden="true" className="absolute -right-8 -top-24 h-72 w-72 rounded-full border-[32px] border-white/10" />
-        <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center font-serif text-7xl italic text-white/45">{book.title.slice(0, 1)}</div>
         {hasCover && (
           <img loading="lazy" alt="" src={book.coverImage} onError={() => setFailedCover(book.coverImage)} className="absolute inset-0 h-full w-full object-cover" />
         )}
