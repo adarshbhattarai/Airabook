@@ -38,6 +38,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
   const mediaB = `${UID}/${bookId}/_album_/_album_/media/video/b.mp4`;
   const render = `renders/${bookId}/c1/p1/job1/out.mp4`;
   const movie = `renders/${bookId}/movies/mov1/out.mp4`;
+  const narration = `${UID}/books/${bookId}/chapters/c1/pages/p1/narration/n1.mp3`;
   // Same uid, a book ID that only starts like this one: must survive the prefix delete.
   const neighbour = `${UID}/${bookId}x/c1/p1/media/image/keep.jpg`;
   // Bytes onMediaUpload charges for the three /media/ uploads (the renders are not counted).
@@ -67,6 +68,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     await uploadObject(mediaB, Buffer.alloc(800, 2), 'video/mp4');
     await uploadObject(render, Buffer.alloc(500, 3), 'video/mp4');
     await uploadObject(movie, Buffer.alloc(500, 5), 'video/mp4');
+    await uploadObject(narration, Buffer.alloc(500, 6), 'audio/mpeg');
     await uploadObject(neighbour, Buffer.alloc(100, 4), 'image/jpeg');
     // onMediaUpload files the two media uploads into albums/{bookId} and charges their bytes.
     await eventually(async () => {
@@ -129,6 +131,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     expect(await readDoc(`publications/book_${bookId}`)).toBeNull();
     expect(await listDocIds(`publications/book_${bookId}/versions/v1/parts`)).toEqual([]);
     expect(await listObjects(`${UID}/${bookId}/`)).toEqual([]);
+    expect(await listObjects(`${UID}/books/${bookId}/`)).toEqual([]);
     expect(await listObjects(`renders/${bookId}/`)).toEqual([]);
     expect(await listObjects(`${UID}/${bookId}x/`)).toEqual([neighbour]);
     // Leftover subcollections go last.
