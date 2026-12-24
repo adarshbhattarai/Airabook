@@ -105,15 +105,17 @@ async function callOpenAI(prompt, options = {}) {
     throw new Error('OpenAI client not initialized');
   }
 
-  const model = options.model || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  const model = options.model || process.env.OPENAI_MODEL || 'gpt-6-luna';
   const maxTokens = options.maxTokens || 1024;
   const temperature = options.temperature || 0.7;
 
   const response = await client.chat.completions.create({
     model,
     messages: [{ role: 'user', content: prompt }],
-    max_tokens: maxTokens,
+    max_completion_tokens: maxTokens,
     temperature,
+    // Luna accepts a temperature only when its reasoning is off. Other models may reject this setting.
+    ...(model.startsWith('gpt-6-luna') && { reasoning_effort: 'none' }),
   });
 
   return response.choices[0].message.content;

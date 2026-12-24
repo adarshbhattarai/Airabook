@@ -82,7 +82,7 @@ const PageEditor = forwardRef(({
   const [aiPreviewText, setAiPreviewText] = useState('');
   const [aiStyle, setAiStyle] = useState('Improve clarity');
   const [showAiStyleDropdown, setShowAiStyleDropdown] = useState(false);
-  const [aiModel, setAiModel] = useState('gpt-4o');
+  const [aiModel, setAiModel] = useState('gpt-6-luna');
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [genImgOpen, setGenImgOpen] = useState(false);
   const [genImgPrompt, setGenImgPrompt] = useState('');
@@ -2707,7 +2707,7 @@ const PageEditor = forwardRef(({
                         </Button>
                         {showModelDropdown && (
                           <div className={`editor-menu-popover absolute left-0 w-36 z-30 ${getDropdownPositionClasses(modelDropdownPlacement)}`}>
-                            {['gpt-4o'].map(model => (
+                            {['gpt-6-luna'].map(model => (
                               <button
                                 key={model}
                                 onClick={() => {
