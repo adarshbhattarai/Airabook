@@ -33,6 +33,10 @@ const KINDS = {
   VEO_CLIP: 'Cinematic',
 };
 export const itemKind = (kind) => KINDS[kind] || kind;
+/** The look the planner chose for a clip, in words. `styles` comes from the formats call. */
+export const styleLabel = (item, styles) => (
+  item?.style ? styles?.find((style) => style.id === item.style)?.label || null : null
+);
 export const isClip = (item) => item?.kind === 'MANIM_CLIP' || item?.kind === 'VEO_CLIP';
 
 const ITEM_STATUS = {

@@ -9,6 +9,7 @@ const movieId = 'mov_1';
 const formats = {
   available: true,
   veoAvailable: true,
+  styles: [{ id: 'COSMIC', label: 'Glowing energy' }],
   creditsPerVeoClip: 540,
   creditsPerManimClip: 85,
   creditsPerNarratedMinute: 41,
@@ -161,12 +162,14 @@ test.describe('Book to video', () => {
     api.save({
       status: 'AWAITING_APPROVAL',
       timelineVersion: 1,
-      items: [item('t', 'TITLE', 'Shapes'), item('a', 'MANIM_CLIP', 'A point', { narration: 'Imagine a point.' }), item('b', 'MANIM_CLIP', 'A line')],
+      items: [item('t', 'TITLE', 'Shapes'), item('a', 'MANIM_CLIP', 'A point', { narration: 'Imagine a point.', style: 'COSMIC' }), item('b', 'MANIM_CLIP', 'A line')],
       skippedPages: [{ pageId: 'p7', chapterId: 'c1', title: 'Exercises', reason: 'Better as text' }],
       quote: { quoteId: 'q1', credits: 20, breakdown: [{ step: 'MANIM_CLIPS', units: 2, unit: 'clips', credits: 20 }] },
     });
     await expect(page.getByTestId('movie-status')).toHaveText('Needs your approval', { timeout: 15_000 });
     await expect(page.getByTestId('movie-quote-total')).toHaveText('20 credits');
+    await expect(page.getByTestId('movie-item-a')).toContainText('Animated · Glowing energy');
+    await expect(page.getByTestId('movie-item-b')).not.toContainText('Glowing energy');
 
     await page.getByTestId('movie-item-remove-b').click();
     await expect(page.getByTestId('movie-quote-total')).toHaveText('10 credits');
@@ -197,6 +200,18 @@ test.describe('Book to video', () => {
     await expect(page.getByTestId('movie-timeline')).toHaveCount(0);
     await page.getByTestId('movie-edit').click();
     await expect(page.getByTestId('movie-timeline')).toBeVisible();
+  });
+
+  test('a book without clips shows one way to start, and keeps page clips one click away', async ({ page }) => {
+    const api = await mockMovies(page);
+    await signIn(page, api);
+    await page.goto(`/movies?bookId=${bookId}`);
+    await expect(page.getByTestId('create-video-open')).toBeVisible();
+    await expect(page.getByTestId('movies-clips-tucked')).toBeVisible();
+    await expect(page.getByTestId('movies-page-strip')).toHaveCount(0);
+    await page.getByTestId('movies-show-clips').click();
+    await expect(page.getByTestId('movies-page-strip')).toBeVisible();
+    await expect(page.getByTestId('movies-preview-panel')).toBeVisible();
   });
 
   test('retries a failed clip, edits narration, trims and adds a finished clip', async ({ page }) => {

@@ -10,6 +10,7 @@ import {
   itemKind,
   itemPages,
   itemStatus,
+  styleLabel,
   movieErrorText,
 } from '@/lib/movies';
 
@@ -55,7 +56,7 @@ const Thumb = ({ item }) => {
 
 /** The parts of a video in playing order. `disabled` hides nothing but stops changes while one is being saved. */
 export default function MovieTimeline({
-  movie, selectedId, editable, retryable, retryLabel, disabled, onSelect, onMove, onRemove, onRetry,
+  movie, styles, selectedId, editable, retryable, retryLabel, disabled, onSelect, onMove, onRemove, onRetry,
 }) {
   const { items } = movie;
   return (
@@ -69,34 +70,36 @@ export default function MovieTimeline({
           return (
             <li key={item.itemId} data-testid={`movie-item-${item.itemId}`}
               className={`flex flex-wrap items-center gap-x-3 gap-y-2 py-3 ${selected ? 'bg-app-iris/5' : ''}`}>
-              {editable && (
-                <span className="flex flex-col">
-                  <button type="button" aria-label={`Move ${item.title} up`} disabled={disabled || index === 0}
-                    onClick={() => onMove(index, -1)}
-                    className="rounded p-0.5 text-app-gray-600 hover:bg-app-gray-100 disabled:opacity-30">
-                    <ChevronUp className="h-4 w-4" />
-                  </button>
-                  <button type="button" aria-label={`Move ${item.title} down`} disabled={disabled || index === items.length - 1}
-                    onClick={() => onMove(index, 1)}
-                    className="rounded p-0.5 text-app-gray-600 hover:bg-app-gray-100 disabled:opacity-30">
-                    <ChevronDown className="h-4 w-4" />
-                  </button>
-                </span>
-              )}
-              <button type="button" onClick={() => onSelect(item.itemId)} aria-pressed={selected}
-                className="flex min-w-0 flex-1 basis-56 items-center gap-3 text-left">
-                <span className="w-5 shrink-0 text-right text-sm text-app-gray-600">{index + 1}</span>
-                <Thumb item={item} />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold text-app-gray-900">{item.title}</span>
-                  <span className="block text-xs text-app-gray-600">
-                    {[itemKind(item.kind), formatDuration(itemDuration(item)), itemPages(item)].filter(Boolean).join(' · ')}
+              <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
+                {editable && (
+                  <span className="flex flex-col">
+                    <button type="button" aria-label={`Move ${item.title} up`} disabled={disabled || index === 0}
+                      onClick={() => onMove(index, -1)}
+                      className="rounded p-0.5 text-app-gray-600 hover:bg-app-gray-100 disabled:opacity-30">
+                      <ChevronUp className="h-4 w-4" />
+                    </button>
+                    <button type="button" aria-label={`Move ${item.title} down`} disabled={disabled || index === items.length - 1}
+                      onClick={() => onMove(index, 1)}
+                      className="rounded p-0.5 text-app-gray-600 hover:bg-app-gray-100 disabled:opacity-30">
+                      <ChevronDown className="h-4 w-4" />
+                    </button>
                   </span>
-                  {item.narration && (
-                    <span className="line-clamp-1 block text-xs text-app-gray-600">“{item.narration}”</span>
-                  )}
-                </span>
-              </button>
+                )}
+                <button type="button" onClick={() => onSelect(item.itemId)} aria-pressed={selected}
+                  className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                  <span className="w-5 shrink-0 text-right text-sm text-app-gray-600">{index + 1}</span>
+                  <Thumb item={item} />
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 text-sm font-semibold text-app-gray-900">{item.title}</span>
+                    <span className="block text-xs text-app-gray-600">
+                      {[itemKind(item.kind), styleLabel(item, styles), formatDuration(itemDuration(item)), itemPages(item)].filter(Boolean).join(' · ')}
+                    </span>
+                    {item.narration && (
+                      <span className="mt-0.5 line-clamp-2 text-xs text-app-gray-600">“{item.narration}”</span>
+                    )}
+                  </span>
+                </button>
+              </div>
               <span className="ml-auto flex items-center gap-2.5">
                 {isClip(item) && item.status === 'PLANNED' && (
                   <span className="whitespace-nowrap text-xs font-semibold text-app-gray-900">{formatCredits(item.credits)} cr</span>
