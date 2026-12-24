@@ -100,6 +100,7 @@ const quietLog = { error() {}, log() {} };
 test("only media under /media/image|video/ counts towards storage", () => {
   assert.equal(isCountedMedia("u1/b1/c1/p1/media/image/a.jpg"), true);
   assert.equal(isCountedMedia("u1/b1/_album_/_album_/media/video/v.mp4"), true);
+  // Refunded one by one by onRenderFileDeleted, so counting them here would refund them twice.
   assert.equal(isCountedMedia("renders/b1/c1/p1/job/out.mp4"), false);
   assert.equal(isCountedMedia("u1/covers/c.jpg"), false);
 });
