@@ -17,6 +17,7 @@ export const bookCoverPalette = (bookId = '') => (
  */
 export const toLibraryBook = (bookId, data = {}, accessEntry = {}) => ({
   bookId,
+  ownerId: data.ownerId || null,
   title: data.babyName || data.title || accessEntry.title || 'Untitled Book',
   coverImage: data.coverImageUrl || data.mediaCoverUrl || accessEntry.coverImage || accessEntry.coverImageUrl || null,
   // Set by the publishing function when a copy of the book or its movie is public.

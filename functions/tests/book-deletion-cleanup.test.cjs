@@ -278,3 +278,17 @@ test("a rerun keeps a pending release and refunds only objects that were deleted
   assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 700);
   assert.ok(bucket.store.has("owner/b5/c/p/media/image/stuck.jpg"));
 });
+
+test("deleting a book takes its published book and movie off the dashboard", async () => {
+  const db = fakeDb({
+    "publications/book_b6": { kind: "book" },
+    "publications/book_b6/versions/v1/parts/0001": { html: "<p>Hi</p>" },
+    "publications/movie_b6": { kind: "movie" },
+    "publications/movie_b6/versions/v1/parts/0001": { url: "https://example.com/a.mp4" },
+    "publications/book_other": { kind: "book" },
+  });
+  await cleanupDeletedBook({
+    db, bucket: fakeBucket({}), FieldValue, bookId: "b6", bookData: { ownerId: "owner" }, log: quietLog,
+  });
+  assert.deepEqual([...db.docs.keys()].filter((key) => key.startsWith("publications/")), ["publications/book_other"]);
+});

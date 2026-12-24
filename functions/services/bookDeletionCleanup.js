@@ -10,6 +10,8 @@
  * - renders/{bookId}/...      : Manim renders written by Spring.
  */
 
+const { deleteBookPublications } = require("./publicationService");
+
 const BOOK_DELETIONS = "bookDeletions";
 const MEDIA_SEGMENTS = ["/media/image/", "/media/video/"];
 
@@ -260,6 +262,8 @@ async function cleanupDeletedBook({ db, bucket, FieldValue, bookId, bookData, lo
   };
 
   await step("springCleanup", () => queueSpringCleanup({ db, FieldValue, bookId, bookData }).then(() => ({ queued: true })));
+  // Before the media goes, so nobody opens a public copy with missing pictures.
+  await step("publications", () => deleteBookPublications({ db, bookId }));
   await step("album", () => deleteBookAlbum({ db, bookId, userIds, log }));
   (result.album?.uploaderIds || []).forEach((uid) => userIds.add(uid));
   await step("storage", async () => {
