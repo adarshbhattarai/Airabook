@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { doc, collection, getDocs, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
-import { BookOpen, Loader2, Trash2, Eye, Pencil, MoreVertical, Clapperboard, Play } from 'lucide-react';
+import { Loader2, Trash2, Eye, Pencil, MoreVertical, Clapperboard, Globe, Play } from 'lucide-react';
 import { bookMovieAction } from '@/lib/bookMovie';
+import { bookCoverPalette, editedLabel } from '@/lib/libraryBooks';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useAuth } from '@/context/AuthContext';
 import BookDeletePreview from '@/components/BookDeletePreview';
+import PublishDialog from '@/components/publish/PublishDialog';
 import { loadBookDeletionPreview } from '@/services/bookDeletionService';
 import {
     DropdownMenu,
@@ -60,22 +62,22 @@ const convertToEmulatorURL = (url) => {
     return url;
 };
 
-const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, movieSummaryLoading = false }) => {
+/** One book in the library. `book` comes from `useLibraryBooks`. */
+const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = false }) => {
     const [isDeleting, setIsDeleting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [publishOpen, setPublishOpen] = useState(false);
     const [deletePreview, setDeletePreview] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
     const { toast } = useToast();
     const navigate = useNavigate();
     const { user } = useAuth();
 
-    // Use provided bookTitle or fallback
-    const book = {
-        name: bookTitle || 'Untitled Book',
-        coverImage: coverImage || null,
-    };
-
-    const initial = (book.name.charAt(0) || 'A').toUpperCase();
+    const [failedCover, setFailedCover] = useState(null);
+    const { bookId, title } = book;
+    const isOwner = Boolean(user?.uid) && book.ownerId === user.uid;
+    const hasCover = book.coverImage && failedCover !== book.coverImage;
+    const edited = editedLabel(book.updatedAt);
     const movie = bookMovieAction(bookId, movieSummary);
     const MovieIcon = movie.state === 'ready' ? Play : Clapperboard;
 
@@ -165,7 +167,7 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, 
 
             toast({
                 title: 'Book Deleted',
-                description: `"${book.name}" and all its content have been permanently deleted.`,
+                description: `"${title}" and all its content have been permanently deleted.`,
             });
 
             // Notify parent component to refresh the list
@@ -187,37 +189,65 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, 
 
     return (
         <>
-            <div className={`group relative bg-white/70 backdrop-blur rounded-2xl shadow-appSoft border border-white/50 p-4 transition-all duration-300 hover:shadow-appCard hover:-translate-y-1 overflow-hidden matrix-surface ${isDeleting ? 'pointer-events-none opacity-50' : ''}`}>
+            <article
+                data-testid={`book-card-${bookId}`}
+                className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-app-gray-100 bg-white shadow-appSoft transition-shadow duration-300 hover:shadow-appCard matrix-surface ${isDeleting ? 'pointer-events-none opacity-50' : ''}`}
+            >
+                {/* Cover: movie badge top left, public badge top right */}
+                <Link
+                    to={`/book/${bookId}/view`}
+                    aria-label={`Open ${title}`}
+                    className={`relative block aspect-[4/5] overflow-hidden bg-gradient-to-tr ${bookCoverPalette(bookId)}`}
+                >
+                    {hasCover ? (
+                        <img
+                            loading="lazy"
+                            src={convertToEmulatorURL(book.coverImage)}
+                            alt=""
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            onError={() => setFailedCover(book.coverImage)}
+                        />
+                    ) : (
+                        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center p-6 text-center font-serif text-2xl leading-snug text-white">
+                            <span className="line-clamp-4 break-words">{title}</span>
+                        </span>
+                    )}
+                    <span className="absolute inset-x-2.5 top-2.5 z-10 flex flex-wrap items-start gap-1.5">
+                        {movie.badge && (
+                            <span
+                                data-testid={`book-card-movie-badge-${bookId}`}
+                                data-movie-state={movie.state}
+                                title={movie.detail}
+                                className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm backdrop-blur-sm"
+                            >
+                                {movie.state === 'in-progress'
+                                    ? <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
+                                    : <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${movie.state === 'ready' ? 'bg-emerald-400' : 'bg-amber-300'}`} />}
+                                {movie.badge}
+                            </span>
+                        )}
+                        {book.published && (
+                            <span
+                                data-testid={`book-card-public-badge-${bookId}`}
+                                className="ml-auto rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm backdrop-blur-sm"
+                            >
+                                Public
+                            </span>
+                        )}
+                    </span>
+                </Link>
 
-                {/* Vibrant gradient background layers (like Preview) */}
-                <div className="absolute inset-0 opacity-40 group-hover:opacity-60 transition-opacity duration-500 pointer-events-none">
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-purple-200 via-pink-200 to-transparent rounded-full blur-3xl transform translate-x-10 -translate-y-10" />
-                    <div className="absolute bottom-0 left-0 w-64 h-64 bg-gradient-to-tr from-blue-200 via-violet-200 to-transparent rounded-full blur-3xl transform -translate-x-10 translate-y-10" />
-                </div>
-
-                {/* Content layer */}
-                <div className="relative z-10 flex flex-col h-full">
-
-                    {/* Header: Title & Menu */}
-                    <div className="flex items-start justify-between gap-3 mb-4">
-                        <div className="flex items-center gap-3 min-w-0">
-                            <div className="book-card-initial h-8 w-8 shrink-0 rounded-xl bg-app-mint text-app-navy flex items-center justify-center text-sm font-semibold shadow-sm">
-                                {initial}
-                            </div>
-                            <div className="flex flex-col min-w-0">
-                                <h3 className="text-sm font-semibold text-app-gray-900 truncate pr-2" title={book.name}>
-                                    {book.name}
-                                </h3>
-                                <span className="text-[10px] text-app-gray-500">
-                                    Airäbook
-                                </span>
-                            </div>
+                <div className="flex flex-1 flex-col p-3 sm:p-4">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <h3 className="truncate text-sm font-semibold text-app-gray-900" title={title}>{title}</h3>
+                            <p className="mt-0.5 min-h-4 text-xs text-app-gray-600">{edited}</p>
                         </div>
 
                         {/* Dropdown Menu for Actions */}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button data-testid={`book-card-menu-${bookId}`} aria-label="Book actions" variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-app-gray-400 hover:text-app-gray-900">
+                                <Button data-testid={`book-card-menu-${bookId}`} aria-label="Book actions" variant="ghost" size="icon" className="-mr-2 -mt-1 h-8 w-8 shrink-0">
                                     <MoreVertical className="h-4 w-4" />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -238,6 +268,16 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, 
                                     <MovieIcon className="mr-2 h-4 w-4" />
                                     <span>{movie.actionLabel}</span>
                                 </DropdownMenuItem>
+                                {isOwner && (
+                                    <DropdownMenuItem
+                                        data-testid="book-card-publish"
+                                        onClick={() => setPublishOpen(true)}
+                                        className="cursor-pointer"
+                                    >
+                                        <Globe className="mr-2 h-4 w-4" />
+                                        <span>{book.published ? 'Published' : 'Publish'}</span>
+                                    </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem
                                     data-testid="book-card-delete"
                                     className="book-delete-item text-red-600 focus:text-red-600 focus:bg-red-50 focus:font-medium cursor-pointer"
@@ -250,63 +290,21 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, 
                         </DropdownMenu>
                     </div>
 
-                    {/* Cover Image Area */}
-                    <Link to={`/book/${bookId}/view`} className="block flex-1 relative group/image">
-                        <div className="aspect-[3/4] w-full rounded-xl bg-gradient-to-br from-purple-50 via-white to-blue-50 border border-white/60 shadow-inner overflow-hidden relative matrix-surface-soft">
-                            {book.coverImage ? (
-                                <img
-                                    src={convertToEmulatorURL(book.coverImage)}
-                                    alt={book.name}
-                                    className="w-full h-full object-cover transition-transform duration-500 group-hover/image:scale-105"
-                                    onError={(e) => {
-                                        e.target.style.display = 'none';
-                                    }}
-                                />
-                            ) : (
-                                <div className="absolute inset-0 flex items-center justify-center text-app-iris/20">
-                                    <BookOpen className="h-12 w-12" />
-                                </div>
-                            )}
-
-                            {movie.badge && (
-                                <span
-                                    data-testid={`book-card-movie-badge-${bookId}`}
-                                    data-movie-state={movie.state}
-                                    title={movie.detail}
-                                    className="absolute left-2.5 top-2.5 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm backdrop-blur-sm"
-                                >
-                                    {movie.state === 'in-progress'
-                                        ? <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
-                                        : <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${movie.state === 'ready' ? 'bg-emerald-400' : 'bg-amber-300'}`} />}
-                                    {movie.badge}
-                                </span>
-                            )}
-
-                            {/* Hover Overlay */}
-                            <div className="absolute inset-0 bg-black/0 group-hover/image:bg-black/10 transition-colors duration-300 flex items-center justify-center opacity-0 group-hover/image:opacity-100">
-                                <div className="book-open-cta bg-white/90 backdrop-blur px-3 py-1.5 rounded-full shadow-sm text-xs font-medium text-app-gray-900 transform translate-y-2 group-hover/image:translate-y-0 transition-transform duration-300">
-                                    Open Book
-                                </div>
-                            </div>
-                        </div>
-                    </Link>
-
                     {/* Movie: status line and the one action that fits it */}
-                    <div className="mt-3 flex items-center justify-between gap-2" data-testid={`book-card-movie-${bookId}`}>
-                        <p className="min-w-0 truncate text-[11px] text-app-gray-600" title={movie.detail}>
+                    <div className="mt-auto space-y-2 pt-3" data-testid={`book-card-movie-${bookId}`}>
+                        <p className="min-h-4 truncate text-xs text-app-gray-600" title={movie.detail}>
                             {movieSummaryLoading ? 'Checking movie…' : movie.status}
                         </p>
                         <Button
                             data-testid={`book-card-movie-action-${bookId}`}
                             variant={movie.state === 'ready' || movie.state === 'in-progress' ? 'outline' : 'appPrimary'}
                             onClick={() => navigate(movie.href)}
-                            className="h-8 shrink-0 gap-1.5 rounded-lg px-3 text-xs"
+                            className="h-9 w-full gap-1.5 rounded-lg px-2 text-xs"
                         >
                             <MovieIcon aria-hidden="true" className="h-3.5 w-3.5" />
                             {movie.actionLabel}
                         </Button>
                     </div>
-
                 </div>
 
                 {/* Loading overlay for delete */}
@@ -318,7 +316,9 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, 
                         </div>
                     </div>
                 )}
-            </div>
+            </article>
+
+            <PublishDialog bookId={bookId} open={publishOpen} onOpenChange={setPublishOpen} />
 
             {/* Confirmation Dialog */}
             <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -326,7 +326,7 @@ const BookCard = ({ bookId, bookTitle, coverImage, onBookDeleted, movieSummary, 
                     <DialogHeader>
                         <DialogTitle className="text-2xl font-bold text-gray-800">Delete book?</DialogTitle>
                         <DialogDescription className="mt-2 text-gray-600">
-                            "{book.name}" and everything made for it will be deleted. This can't be undone.
+                            "{title}" and everything made for it will be deleted. This can't be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <BookDeletePreview preview={deletePreview} loading={previewLoading} />

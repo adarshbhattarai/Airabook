@@ -57,7 +57,7 @@ test.describe('Publishing to the dashboard', () => {
   test.beforeAll(async () => {
     await writeDoc(`books/${bookId}`, {
       ownerId: UID, babyName: title, members: { [UID]: 'Owner', 'secret-coauthor': 'Co-author' }, isPublic: false,
-      layoutMode: 'standard', chapterCount: 2, source: { type: 'ACCOUNT_FILE', fileId: 'secret-file' },
+      layoutMode: 'standard', chapterCount: 2, updatedAt: new Date(), source: { type: 'ACCOUNT_FILE', fileId: 'secret-file' },
     });
     await writeDoc(`books/${bookId}/chapters/c1`, { title: 'The Moon pulls', order: 'a', pagesSummary: [{ pageId: 'p1', order: 'a', shortNote: 'Gravity' }] });
     await writeDoc(`books/${bookId}/chapters/c2`, { title: 'The Sun helps', order: 'b', pagesSummary: [] });
@@ -207,6 +207,32 @@ test.describe('Publishing to the dashboard', () => {
     expect((await list(10, true)).status).toBe(200);
     expect((await list(1000, true)).status).toBe(403);
     expect((await list(10, false)).status).toBe(403);
+  });
+
+  test('the library card opens the same dialog and shows the change', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/books', { waitUntil: 'domcontentloaded' });
+    const badge = page.getByTestId(`book-card-public-badge-${bookId}`);
+    const openFromCard = async (label) => {
+      await page.getByTestId(`book-card-menu-${bookId}`).click();
+      await expect(page.getByTestId('book-card-publish')).toHaveText(label);
+      await page.getByTestId('book-card-publish').click();
+    };
+    await expect(badge).toBeVisible();
+    for (const kind of ['movie', 'book']) {
+      await openFromCard('Published');
+      await page.getByTestId(`publish-kind-${kind}`).check();
+      await page.getByTestId('publish-remove').click();
+      await expect(page.getByTestId('publish-dialog')).toHaveCount(0);
+    }
+    await expect(badge).toHaveCount(0);
+    for (const kind of ['movie', 'book']) {
+      await openFromCard(kind === 'movie' ? 'Publish' : 'Published');
+      await page.getByTestId(`publish-kind-${kind}`).check();
+      await page.getByTestId('publish-confirm').click();
+      await expect(page.getByTestId('publish-dialog')).toHaveCount(0);
+      await expect(badge).toBeVisible();
+    }
   });
 
   test('making it private removes the card, the link and the copy', async ({ page }) => {

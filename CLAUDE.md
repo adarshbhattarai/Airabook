@@ -147,6 +147,7 @@ npx playwright test --ui
 - `e2e/manim-video-dialog.spec.mjs` — Manim video prompt dialog
 - `e2e/clip-generation.spec.mjs` — Full stack Manim render pipeline (requires Spring + Manim Docker running)
 - `e2e/publish.spec.mjs` — publish, dashboard feed, public page, security rules and removal on the emulators (Functions required)
+- `e2e/library-pagination.spec.mjs` — paged Books and Movies libraries through the real Firestore rules (emulators required)
 - `e2e/book-delete-cleanup.spec.mjs` / `e2e/book-delete-preview.spec.mjs` — book deletion cleanup on the emulators (Functions required) and the delete dialog
 
 **E2E gotchas:**

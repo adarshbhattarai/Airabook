@@ -11,6 +11,7 @@ import { useAuth } from '@/context/AuthContext';
 import PublicationCover from '@/components/publish/PublicationCover';
 import { getPublishOptions, publishToDashboard, unpublishFromDashboard } from '@/services/publicationsService';
 import { defaultKind, publicationPath } from '@/lib/publications';
+import { LIBRARY_BOOKS_KEY } from '@/hooks/useLibraryBooks';
 
 const MAX_DESCRIPTION = 280;
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -55,6 +56,7 @@ export default function PublishDialog({ bookId, open, onOpenChange, onChanged })
   const afterChange = () => {
     queryClient.invalidateQueries({ queryKey: ['publications'] });
     queryClient.invalidateQueries({ queryKey: ['publication'] });
+    queryClient.invalidateQueries({ queryKey: [LIBRARY_BOOKS_KEY] });
     onChanged?.();
   };
 

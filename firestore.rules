@@ -94,6 +94,13 @@ service cloud.firestore {
       // Read access: owner, co-authors, or public books
       allow read: if isAdminRequest() || (request.auth != null && hasAccess());
 
+      // Library queries. hasAccess() looks the book up by ID, which a query cannot do, so a query must
+      // filter on the caller's own ownership or co-author role.
+      allow list: if request.auth != null && (
+        resource.data.ownerId == request.auth.uid ||
+        resource.data.members[request.auth.uid] == "Co-author"
+      );
+
       // Book creation is server-authoritative. The narrow self-create path exists
       // only for safe local/testing flows and prevents forged owner/member data.
       allow create: if isAdminRequest() || isValidBookCreate();
