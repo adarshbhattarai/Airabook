@@ -106,7 +106,7 @@ test("only media under /media/image|video/ counts towards storage", () => {
 
 test("storage prefixes are scoped to the book and skip unsafe ids", () => {
   assert.deepEqual(bookStoragePrefixes("b1", new Set(["owner", "coauthor"])),
-    ["owner/b1/", "coauthor/b1/", "renders/b1/"]);
+    ["owner/b1/", "owner/books/b1/", "coauthor/b1/", "coauthor/books/b1/", "renders/b1/"]);
   assert.deepEqual(bookStoragePrefixes("b1", new Set(["bad/uid"])), ["renders/b1/"]);
   assert.deepEqual(bookStoragePrefixes("", new Set(["owner"])), []);
   assert.deepEqual(bookStoragePrefixes("../x", new Set(["owner"])), []);
@@ -146,10 +146,13 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     "owner/b1/_album_/_album_/media/video/v.mp4": 900,
     "coauthor/b1/c2/p2/media/image/b.png": 50,
     "former/b1/c3/p3/media/image/gone-coauthor.jpg": 25,
+    "owner/books/b1/chapters/c1/pages/p1/narration/n1.mp3": 300,
+    "coauthor/books/b1/chapters/c1/pages/p1/music/n2.mp3": 400,
     "renders/b1/c1/p1/job/out.mp4": 7000,
     "renders/b1/movies/mov1/out.mp4": 9000,
     "owner/other/x/media/image/keep.jpg": 10,
     "owner/b10/c/p/media/image/not-this-book.jpg": 10,
+    "owner/books/b10/chapters/c/pages/p/narration/not-this-book.mp3": 10,
   });
   const result = await cleanupDeletedBook({
     db,
@@ -184,9 +187,10 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
   assert.deepEqual(db.docs.get("books/other/chapters/oc/pages/op").embeddedMedia, []);
 
   assert.deepEqual(Array.from(bucket.store.keys()).sort(),
-    ["owner/b10/c/p/media/image/not-this-book.jpg", "owner/other/x/media/image/keep.jpg"]);
+    ["owner/b10/c/p/media/image/not-this-book.jpg",
+      "owner/books/b10/chapters/c/pages/p/narration/not-this-book.mp3", "owner/other/x/media/image/keep.jpg"]);
   assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 5000 - 1075);
-  assert.equal(result.storage.deletedObjects, 6);
+  assert.equal(result.storage.deletedObjects, 8);
 
   for (const key of db.docs.keys()) assert.ok(!key.startsWith("books/b1/"), `left behind ${key}`);
   assert.ok(db.recursiveDeleted.indexOf("books/b1/chapters/c9/pages")
