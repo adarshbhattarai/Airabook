@@ -3,7 +3,7 @@
 // of books is known.
 import { test, expect } from '@playwright/test';
 import { mockPersonalWorkspaceAccess } from './helpers/personal-workspace.mjs';
-import { createAuthUser, deleteAuthUser, deleteDoc, queryBooksAs, writeDoc } from './helpers/emulator-admin.mjs';
+import { createAuthUser, deleteAuthUser, deleteDoc, queryBooksAs, readDoc, writeDoc } from './helpers/emulator-admin.mjs';
 
 const run = Date.now().toString(36);
 const uid = `library-e2e-${run}`;
@@ -13,6 +13,7 @@ const bookIdAt = (index) => `${uid}-book-${String(index).padStart(2, '0')}`;
 const sharedId = `${uid}-shared`;
 const foreignId = `${uid}-foreign`;
 const undatedId = `${uid}-undated`;
+const addedId = `${uid}-added`;
 const OWNED = 19;
 
 const bookDoc = (title, index, extra = {}) => ({
@@ -70,7 +71,7 @@ test.describe('Library pagination', () => {
   });
 
   test.afterAll(async () => {
-    const ids = [...Array.from({ length: OWNED }, (_, index) => bookIdAt(index)), sharedId, foreignId, undatedId];
+    const ids = [...Array.from({ length: OWNED }, (_, index) => bookIdAt(index)), sharedId, foreignId, undatedId, addedId];
     await Promise.all(ids.map((id) => deleteDoc(`books/${id}`)));
     await deleteAuthUser(uid);
     await deleteDoc(`users/${uid}`);
@@ -130,6 +131,29 @@ test.describe('Library pagination', () => {
     await page.getByTestId('library-next').click();
     await expect(page.getByTestId(`book-card-${undatedId}`)).toBeVisible();
     await deleteDoc(`books/${undatedId}`);
+  });
+
+  test('shows edits on return and new books while open, without a reload', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/books');
+    await expect(cards(page).first()).toContainText('Library book 19');
+
+    // An edit made elsewhere shows on the next visit.
+    await page.getByRole('link', { name: 'Movies', exact: true }).click();
+    await expect(page.getByTestId('movies-landing-shell')).toBeVisible();
+    await writeDoc(`books/${bookIdAt(4)}`, bookDoc('Freshly renamed', OWNED + 1));
+    await page.getByRole('link', { name: 'Books', exact: true }).click();
+    await expect(cards(page).first()).toContainText('Freshly renamed');
+
+    // A book added to the user's access list shows while the library is open.
+    const user = await readDoc(`users/${uid}`);
+    await writeDoc(`books/${addedId}`, bookDoc('Just added', OWNED + 2));
+    await writeDoc(`users/${uid}`, {
+      ...user, accessibleBookIds: [...user.accessibleBookIds, { bookId: addedId, title: 'Just added', coverImage: null }],
+    });
+    await expect(cards(page).first()).toContainText('Just added');
+    await writeDoc(`users/${uid}`, user);
+    await deleteDoc(`books/${addedId}`);
   });
 
   test('deleting the only book on the last page steps back to the previous page', async ({ page }) => {

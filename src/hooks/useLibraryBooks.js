@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { fetchLibraryBooksPage } from '@/services/libraryBooksService';
@@ -23,6 +23,8 @@ export const useLibraryBooks = ({ scope, pageSize }) => {
     getNextPageParam: (lastPage) => lastPage.cursor,
     enabled: !!uid,
     retry: 1,
+    // Refresh on every visit, so a book just created, shared or edited is there and in order.
+    staleTime: 0,
     refetchOnWindowFocus: false,
   });
   const pages = query.data?.pages;
@@ -32,6 +34,16 @@ export const useLibraryBooks = ({ scope, pageSize }) => {
   useEffect(() => {
     if (loadedPages > 0 && pageIndex >= loadedPages) setPageIndex(loadedPages - 1);
   }, [loadedPages, pageIndex]);
+
+  // The user document is live, so a book gained or lost while the library is open refreshes it.
+  const membership = (appUser?.accessibleBookIds || []).map((entry) => entry?.bookId || entry).sort().join('|');
+  const lastMembership = useRef(membership);
+  const { refetch } = query;
+  useEffect(() => {
+    if (lastMembership.current === membership) return;
+    lastMembership.current = membership;
+    if (uid) refetch();
+  }, [membership, refetch, uid]);
 
   const accessEntries = useMemo(() => new Map((appUser?.accessibleBookIds || [])
     .filter((entry) => entry?.bookId)
