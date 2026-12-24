@@ -37,7 +37,7 @@
     "seed:data": "node functions/seedData.js",
     "seed:emulator": "node functions/create_emulator_user.mjs && node functions/seed_emulator.mjs && node functions/seed_user.mjs",
     "test:auth": "cd functions && node test-auth.cjs",
-    "test:unit": "node --test src/lib/fileBooks.test.mjs src/lib/pageUtils.test.mjs src/lib/pageMedia.test.mjs src/lib/pageClipNotifications.test.mjs src/lib/bookMovie.test.mjs functions/tests/page-media-unit-tests.cjs functions/tests/chapter-summary-suggestions.test.cjs",
+    "test:unit": "node --test src/lib/fileBooks.test.mjs src/lib/pageUtils.test.mjs src/lib/pageMedia.test.mjs src/lib/pageClipNotifications.test.mjs src/lib/bookMovie.test.mjs src/lib/publications.test.mjs functions/tests/page-media-unit-tests.cjs functions/tests/chapter-summary-suggestions.test.cjs",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=80 --test-coverage-branches=60 --test-coverage-functions=80 src/lib/pageMedia.test.mjs functions/tests/page-media-unit-tests.cjs",
     "test:e2e": "npx playwright test",
     "test:enterprise-team": "playwright test --config playwright.enterprise.config.mjs",

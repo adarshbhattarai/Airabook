@@ -158,6 +158,7 @@ const { createUserDoc } = require("./createUserDoc");
 const { updateUserProfile } = require("./updateUserProfile");
 const { resolveUserPlanLimits } = require("./utils/limits");
 const { generateImage } = require("./generateImage");
+const { getPublishOptions, publishToDashboard, unpublishFromDashboard } = require("./publications");
 const { queryBookFlow, generateChapterSuggestions } = require("./genkit");
 
 
@@ -206,6 +207,9 @@ exports.onChapterDeleted = onChapterDeleted;
 exports.deleteMediaAsset = deleteMediaAsset;
 exports.deleteAlbumAssets = deleteAlbumAssets;
 exports.updateAlbum = updateAlbum;
+exports.getPublishOptions = getPublishOptions;
+exports.publishToDashboard = publishToDashboard;
+exports.unpublishFromDashboard = unpublishFromDashboard;
 exports.trackMediaUsage = trackMediaUsage;
 exports.untrackMediaUsage = untrackMediaUsage;
 exports.recalculateStorageUsage = require("./recalculateStorage").recalculateStorageUsage;

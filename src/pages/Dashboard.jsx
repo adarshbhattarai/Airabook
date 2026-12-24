@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import DashboardModeSwitch from '@/components/dashboard/DashboardModeSwitch';
 import DashboardTalkView from '@/components/dashboard/DashboardTalkView';
+import PublishedFeed from '@/components/publish/PublishedFeed';
 import Talk3DErrorBoundary from '@/components/dashboard/talk3d/Talk3DErrorBoundary';
 import useWebGLSupport from '@/components/dashboard/talk3d/useWebGLSupport';
 import { getVoiceAssistantUpgradeMessage, hasVoiceAssistantAccess } from '@/lib/billing';
@@ -112,6 +113,7 @@ const Dashboard = () => {
   const [historyNextPage, setHistoryNextPage] = useState(1);
   const [historySelectionLoadingId, setHistorySelectionLoadingId] = useState('');
   const [historyError, setHistoryError] = useState('');
+  const [feedScrolled, setFeedScrolled] = useState(false);
   const [talkVisualMode] = useState('face');
   const { checked: webGLChecked, supported: webGLSupported } = useWebGLSupport();
   const messagesEndRef = React.useRef(null);
@@ -310,6 +312,11 @@ const Dashboard = () => {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  useEffect(() => {
+    // A new layout starts at the top without firing a scroll event.
+    setFeedScrolled(false);
+  }, [isChatStarted, dashboardMode]);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -784,7 +791,7 @@ const Dashboard = () => {
 
   return (
     <div className={`relative flex flex-col h-[calc(100vh-4rem)] overflow-hidden ${dashboardMode === 'talk' ? 'dashboard-talk-page' : 'bg-white'}`}>
-      <div ref={historyPanelRef} className="absolute right-4 top-4 z-20 sm:right-8">
+      <div ref={historyPanelRef} className={`absolute right-4 top-4 z-20 sm:right-8 ${feedScrolled && !isChatStarted && dashboardMode === 'chat' && !isHistoryOpen ? 'invisible' : ''}`}>
         <div className="dashboard-top-controls">
           <Button
             type="button"
@@ -900,9 +907,15 @@ const Dashboard = () => {
           <DashboardTalkView initialVisualMode={talkVisualMode} bookId={voiceBookId} />
         )
       ) : (
-        <>
+        // Before a chat starts, the composer and the published feed scroll together. Afterwards this
+        // wrapper disappears from the layout and only the conversation scrolls.
+        // The floating controls hide while the feed is scrolled, so they never cover a card.
+        <div
+          className={isChatStarted ? 'contents' : 'flex min-h-0 flex-1 flex-col overflow-y-auto'}
+          onScroll={(event) => { if (event.target === event.currentTarget) setFeedScrolled(event.currentTarget.scrollTop > 48); }}
+        >
           {/* Chat History Area */}
-          <div className={`flex-1 overflow-y-auto p-4 sm:p-8 transition-opacity duration-500 ${isChatStarted ? 'opacity-100' : 'opacity-0'}`}>
+          <div className={isChatStarted ? 'flex-1 overflow-y-auto p-4 sm:p-8' : 'hidden'}>
             <div className="max-w-3xl mx-auto space-y-6">
               {messages.map((msg, idx) => (
                 <div key={msg.id || idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -982,13 +995,13 @@ const Dashboard = () => {
             </div>
           </div>
 
-          {/* Center the composer initially, then place it below the scrollable conversation. */}
+          {/* The composer leads the page, then moves below the scrollable conversation. */}
           <div
             className={`
-              w-full transition-all duration-700 ease-in-out
+              w-full shrink-0
               ${isChatStarted
-                ? 'relative shrink-0 pb-4 sm:pb-8'
-                : 'absolute top-1/2 -translate-y-1/2'}
+                ? 'relative pb-4 sm:pb-8'
+                : 'flex min-h-[78%] flex-col justify-center pb-10 pt-20'}
             `}
           >
             <div className="max-w-5xl mx-auto px-4 sm:px-8 w-full">
@@ -1218,7 +1231,8 @@ const Dashboard = () => {
               </div>
             </div>
           </div>
-        </>
+          {!isChatStarted && workspace?.mode !== 'enterprise' && <PublishedFeed />}
+        </div>
       )}
     </div>
   );

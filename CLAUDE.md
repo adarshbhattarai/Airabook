@@ -146,6 +146,7 @@ npx playwright test --ui
 - `e2e/movies.spec.mjs` — Movies workspace smoke tests
 - `e2e/manim-video-dialog.spec.mjs` — Manim video prompt dialog
 - `e2e/clip-generation.spec.mjs` — Full stack Manim render pipeline (requires Spring + Manim Docker running)
+- `e2e/publish.spec.mjs` — publish, dashboard feed, public page, security rules and removal on the emulators (Functions required)
 - `e2e/book-delete-cleanup.spec.mjs` / `e2e/book-delete-preview.spec.mjs` — book deletion cleanup on the emulators (Functions required) and the delete dialog
 
 **E2E gotchas:**
@@ -162,7 +163,8 @@ npx playwright test --ui
 ## Media and File Lifecycle (read before touching uploads, media, imports or deletion)
 Media and files are written and deleted from several places, so a change in one place can leave orphans or double-count storage:
 - Writers: client uploads to `{uid}/{bookId}/{chapterId}/{pageId}/media/...` and `{uid}/{bookId}/_album_/...`; `onMediaUpload` files them into `albums/{bookId}` and charges `quotaCounters.storageBytesUsed` to the book owner; `generateImage`; Spring video clips (`{uid}/{bookId}/.../media/video/` and `renders/{bookId}/`); Spring My files (`account-files/...`, Postgres `account_file`, pgvector) and PDF imports (`file_import_receipts`, `account_file_execution`).
-- Deleters: `onMediaDelete`, `deleteMediaAsset`, `deleteAlbumAssets`, and book deletion: `onBookDeleted` -> `functions/services/bookDeletionCleanup.js` (album, Storage prefixes, storage refund recorded on `bookDeletions/{bookId}.storageRelease`, leftover subcollections) -> Spring `BookDeletionCleanupWorker` (imports, references, My files source, pgvector, receipts).
+- Deleters: `onMediaDelete`, `deleteMediaAsset`, `deleteAlbumAssets`, and book deletion: `onBookDeleted` -> `functions/services/bookDeletionCleanup.js` (album, Storage prefixes, published copies, storage refund recorded on `bookDeletions/{bookId}.storageRelease`, leftover subcollections) -> Spring `BookDeletionCleanupWorker` (imports, references, My files source, pgvector, receipts).
+- Publishing: `functions/services/publicationService.js` is the only writer of `publications/{book|movie}_{bookId}` (a public copy, with pages or clips under `versions/{versionId}/parts`) and of `books/{id}.published`. Media is linked, not copied, so it goes with the book. Never publish by setting `isPublic`: that opens the live private book to every signed-in user.
 - Rule (Adarsh): deleting a book deletes everything made for it. A My files file is deleted only when it was created for that book and nothing else uses it; otherwise only its links go.
 - When you add a new place that writes media or files for a book, add it to the book-deletion cleanup and to `e2e/book-delete-cleanup.spec.mjs` in the same change.
 

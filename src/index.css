@@ -2662,3 +2662,20 @@ a:focus-visible {
 
 @media (max-width: 1100px) { .book-assistant-panel { position: absolute; right: .5rem; top: .5rem; bottom: .5rem; margin: 0; height: auto; border: 1px solid hsl(var(--border)); border-radius: .75rem; box-shadow: 0 16px 60px hsl(var(--foreground) / .18); } }
 @media (max-width: 640px) { .book-assistant-panel { position: fixed; top: 5rem; right: .5rem; bottom: .5rem; width: calc(100vw - 1rem) !important; max-width: none; } .book-assistant-launcher { right: 1rem; bottom: 1rem; } }
+
+/* Pages of a published book. Their HTML carries no classes, so the text styles live here. */
+.publication-page { font-size: 1.0625rem; line-height: 1.75; overflow-wrap: anywhere; }
+.publication-page p + p,
+.publication-page :is(ul, ol, blockquote, pre, table, figure, img, video) { margin-top: 1rem; }
+.publication-page :is(h1, h2, h3, h4, h5, h6) { margin: 2rem 0 0.75rem; font-weight: 600; line-height: 1.3; }
+.publication-page > :first-child { margin-top: 0; }
+.publication-page :is(h1, h2) { font-size: 1.5rem; }
+.publication-page h3 { font-size: 1.25rem; }
+.publication-page ul { list-style: disc; padding-left: 1.5rem; }
+.publication-page ol { list-style: decimal; padding-left: 1.5rem; }
+.publication-page a { color: hsl(var(--primary)); text-decoration: underline; }
+.publication-page blockquote { font-style: italic; padding-left: 1.5rem; }
+.publication-page :is(img, video) { display: block; max-width: 100%; height: auto; border-radius: 0.75rem; }
+.publication-page pre { overflow-x: auto; }
+.publication-page table { display: block; overflow-x: auto; border-collapse: collapse; }
+.publication-page :is(th, td) { border: 1px solid hsl(var(--border)); padding: 0.5rem 0.75rem; text-align: left; }

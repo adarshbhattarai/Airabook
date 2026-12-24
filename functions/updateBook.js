@@ -2,6 +2,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const FieldValue = require("firebase-admin/firestore").FieldValue;
+const { updatePublishedCover } = require("./services/publicationService");
 
 // Initialize Admin SDK if not already initialized
 if (!admin.apps.length) {
@@ -107,6 +108,14 @@ exports.updateBook = onCall({ region: "us-central1", cors: true }, async (reques
         // 2. Update Book Document
         await bookRef.update(updates);
         logger.log(`✅ Updated book ${bookId}`);
+
+        if (coverImageUrl !== undefined) {
+            try {
+                await updatePublishedCover({ db, bookId, coverUrl: coverImageUrl });
+            } catch (err) {
+                logger.error(`Could not update the published cover of book ${bookId}:`, err);
+            }
+        }
 
         // 3. Update Album Document
         const albumRef = db.collection("albums").doc(bookId);
