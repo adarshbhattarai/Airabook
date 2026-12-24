@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { doc, collection, getDocs, writeBatch, updateDoc, getDoc } from 'firebase/firestore';
 import { firestore } from '@/lib/firebase';
 import { Loader2, Trash2, Eye, Pencil, MoreVertical, Clapperboard, Globe, Play } from 'lucide-react';
+import MovieWatchDialog from '@/components/movies/MovieWatchDialog';
 import { bookMovieAction } from '@/lib/bookMovie';
 import { bookCoverPalette, editedLabel } from '@/lib/libraryBooks';
 import { Button } from '@/components/ui/button';
@@ -80,6 +81,8 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
     const edited = editedLabel(book.updatedAt);
     const movie = bookMovieAction(bookId, movieSummary);
     const MovieIcon = movie.state === 'ready' ? Play : Clapperboard;
+    const [watching, setWatching] = useState(false);
+    const openMovie = () => (movie.state === 'ready' ? setWatching(true) : navigate(movie.href));
 
     // Show what will be deleted (album media, My files source) when the confirmation opens.
     useEffect(() => {
@@ -262,7 +265,7 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     data-testid="book-card-movie-menu-item"
-                                    onClick={() => navigate(movie.href)}
+                                    onClick={openMovie}
                                     className="cursor-pointer"
                                 >
                                     <MovieIcon className="mr-2 h-4 w-4" />
@@ -298,7 +301,7 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
                         <Button
                             data-testid={`book-card-movie-action-${bookId}`}
                             variant={movie.state === 'ready' || movie.state === 'in-progress' ? 'outline' : 'appPrimary'}
-                            onClick={() => navigate(movie.href)}
+                            onClick={openMovie}
                             className="h-9 w-full gap-1.5 rounded-lg px-2 text-xs"
                         >
                             <MovieIcon aria-hidden="true" className="h-3.5 w-3.5" />
@@ -306,6 +309,10 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
                         </Button>
                     </div>
                 </div>
+
+                {movie.state === 'ready' && (
+                    <MovieWatchDialog bookId={bookId} bookTitle={title} movies={movie.movies} open={watching} onOpenChange={setWatching} />
+                )}
 
                 {/* Loading overlay for delete */}
                 {isDeleting && (

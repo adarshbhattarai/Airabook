@@ -55,6 +55,12 @@ export const useMovie = (bookId, movieId) => {
     client.setQueryData(['movie', uid, bookId, movieId], (current) => newerMovie(current, movie));
   }, [client, uid, bookId, movieId]);
 
+  // Library cards and book pages show the same movie from their own summary.
+  const status = query.data?.status;
+  useEffect(() => {
+    if (status) client.invalidateQueries({ queryKey: ['book-movie-summaries'] });
+  }, [client, status]);
+
   const active = isMovieActive(query.data);
   useEffect(() => {
     if (!active) return undefined;

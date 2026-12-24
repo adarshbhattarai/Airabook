@@ -2535,7 +2535,7 @@ const BookDetail = () => {
       >
         <div className="flex flex-col h-full overflow-hidden">
           {/* Header */}
-          <div className="shrink-0 py-3 px-4 border-b border-border bg-card flex items-center justify-between z-10">
+          <div className="shrink-0 py-3 px-4 border-b border-border bg-card flex flex-wrap items-center justify-between gap-2 z-10">
             <div className="min-w-0 flex items-center gap-3">
               <Button
                 variant="appGhost"
@@ -2571,7 +2571,7 @@ const BookDetail = () => {
 
             {!isForcedReadRoute && canEdit && (
               <div className="flex items-center gap-2">
-                <BookMovieButton bookId={bookId} beforeNavigate={navigateAfterSaving} />
+                <BookMovieButton bookId={bookId} bookTitle={book?.babyName} beforeNavigate={navigateAfterSaving} />
                 <Button
                   variant="outline"
                   onClick={() => navigateAfterSaving(`/book/${bookId}/view`)}
@@ -2616,22 +2616,27 @@ const BookDetail = () => {
                 )}
               </div>
             )}
-            {isForcedReadRoute && canEdit && (
+            {(isForcedReadRoute || !canEdit) && (
               <div className="flex items-center gap-2">
-                <VoiceAssistantButton
-                  bookId={bookId}
-                  chapterId={selectedChapterId}
-                  pageId={viewMode === 'pages' ? (activePageId || selectedPageId) : null}
-                  className="h-10 rounded-xl px-5 text-sm font-semibold"
-                />
-                <Button
-                  variant="outline"
-                  onClick={() => navigate(`/book/${bookId}`)}
-                  className="flex items-center gap-2 h-10 rounded-xl px-5 text-sm font-semibold"
-                >
-                  <Edit className="h-4 w-4" />
-                  Edit
-                </Button>
+                <BookMovieButton bookId={bookId} bookTitle={book?.babyName} canCreate={canEdit} className="h-10 rounded-xl px-3 text-sm font-semibold" />
+                {canEdit && (
+                  <>
+                    <VoiceAssistantButton
+                      bookId={bookId}
+                      chapterId={selectedChapterId}
+                      pageId={viewMode === 'pages' ? (activePageId || selectedPageId) : null}
+                      className="h-10 rounded-xl px-5 text-sm font-semibold"
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => navigate(`/book/${bookId}`)}
+                      className="flex items-center gap-2 h-10 rounded-xl px-5 text-sm font-semibold"
+                    >
+                      <Edit className="h-4 w-4" />
+                      Edit
+                    </Button>
+                  </>
+                )}
               </div>
             )}
           </div>

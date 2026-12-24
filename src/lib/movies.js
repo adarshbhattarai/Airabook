@@ -8,6 +8,8 @@ export const isMovieEditable = (movie) => EDITABLE.includes(movie?.status);
 export const movieUrl = (bookId, movieId) => (
   `/movies/${encodeURIComponent(bookId)}/${encodeURIComponent(movieId)}`
 );
+/** The same page with the timeline of a finished movie open. */
+export const movieEditUrl = (bookId, movieId) => `${movieUrl(bookId, movieId)}?edit=1`;
 
 const STATUS = {
   PLANNING: ['Planning', 'active'],
