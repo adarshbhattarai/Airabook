@@ -41,8 +41,9 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
   const narration = `${UID}/books/${bookId}/chapters/c1/pages/p1/narration/n1.mp3`;
   // Same uid, a book ID that only starts like this one: must survive the prefix delete.
   const neighbour = `${UID}/${bookId}x/c1/p1/media/image/keep.jpg`;
-  // Bytes onMediaUpload charges for the three /media/ uploads (the renders are not counted).
-  const chargedBytes = 1200 + 800 + 100;
+  // onMediaUpload charges the three /media/ uploads and onRenderFileSaved the clip and the movie.
+  const renderBytes = 500 + 500;
+  const chargedBytes = 1200 + 800 + 100 + renderBytes;
   let originalAccessible = [];
   let before = 0;
 
@@ -76,9 +77,9 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
       return (album?.images || []).length === 1 && (album?.videos || []).length === 1;
     }, 'onMediaUpload should add both uploads to the book album');
     // onMediaUpload files the album before it charges the bytes, and the neighbour is charged separately:
-    // wait for all three charges so the baseline below is not a partial total.
+    // wait for all charges so the baseline below is not a partial total.
     await eventually(async () => ((await readDoc(`users/${UID}`))?.quotaCounters?.storageBytesUsed || 0) === baseline + chargedBytes,
-      'onMediaUpload should charge all three media uploads');
+      'the triggers should charge the media uploads, the clip and the movie');
     before = baseline + chargedBytes;
   });
 
@@ -140,10 +141,12 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     await eventually(async () => (await listDocIds(`books/${bookId}/movies`)).length === 0
       && (await listDocIds(`books/${bookId}/movieBriefs`)).length === 0, 'movies and their briefs should be deleted');
 
-    // Exactly the two media uploads come back: onMediaDelete must not refund them a second time.
+    // Exactly the two media uploads, the clip and the movie come back, and nothing is refunded a second time.
+    await eventually(async () => (await readDoc(`users/${UID}`)).quotaCounters.storageBytesUsed <= before - 2000 - renderBytes,
+      'onRenderFileDeleted should give back the clip and the movie');
     await page.waitForTimeout(3_000);
     const user = await readDoc(`users/${UID}`);
-    expect(user.quotaCounters.storageBytesUsed).toBe(before - 2000);
+    expect(user.quotaCounters.storageBytesUsed).toBe(before - 2000 - renderBytes);
     expect((user.accessibleBookIds || []).some((entry) => entry?.bookId === bookId)).toBe(false);
     expect((user.accessibleAlbums || []).some((entry) => entry?.id === bookId)).toBe(false);
   });
