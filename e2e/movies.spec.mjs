@@ -57,6 +57,7 @@ test.describe('Movies workspace smoke', () => {
     test.skip(await emptyState.count(), 'No books were available for Movies workspace coverage.');
 
     const firstMovieCard = page.locator('[data-testid^="movies-book-card-"]').first();
+    await firstMovieCard.waitFor({ timeout: 15000 }).catch(() => {});
     test.skip(!(await firstMovieCard.count()), 'No movie card was available for Movies workspace coverage.');
 
     await expect(firstMovieCard).toBeEnabled();
@@ -80,7 +81,10 @@ test.describe('Movies workspace smoke', () => {
   test('shows the page-level create video entry when a book page is open', async ({ page }) => {
     await page.goto('/books');
 
-    const firstBookLink = page.locator('a[href^="/book/"]').first();
+    // The library lists the last edited book first, which may have no pages, so prefer the seeded one.
+    const seededBookId = process.env.PLAYWRIGHT_BOOK_ID || '';
+    const firstBookLink = page.locator(`a[href^="/book/${seededBookId}"]`).first();
+    await firstBookLink.waitFor({ timeout: 15000 }).catch(() => {});
     test.skip(!(await firstBookLink.count()), 'No visible book card was available for smoke coverage.');
 
     await firstBookLink.click();

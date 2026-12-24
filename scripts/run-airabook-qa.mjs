@@ -84,7 +84,7 @@ const stopLocalProfile = () => {
 
 const main = async () => {
   run(process.execPath, ['scripts/check-profile.mjs', 'local']);
-  run(process.execPath, ['--test', 'scripts/workspaceSelection.test.mjs', 'src/lib/pageWritingStats.test.mjs', 'functions/tests/chapter-summary-suggestions.test.cjs']);
+  run(process.execPath, ['--test', 'scripts/workspaceSelection.test.mjs', 'src/lib/pageWritingStats.test.mjs', 'src/lib/libraryBooks.test.mjs', 'functions/tests/chapter-summary-suggestions.test.cjs']);
 
   const missingPorts = [];
   for (const port of requiredPorts) {
@@ -153,6 +153,7 @@ const main = async () => {
       'e2e/my-files-upload.spec.mjs',
       'e2e/book-delete-preview.spec.mjs',
       'e2e/book-delete-cleanup.spec.mjs',
+      'e2e/library-pagination.spec.mjs',
       'e2e/knowledge-base-upload.spec.mjs',
       'e2e/auth.spec.mjs',
       'e2e/book-flow.spec.mjs',
