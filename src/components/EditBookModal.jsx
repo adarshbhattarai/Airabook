@@ -65,7 +65,8 @@ const EditBookModal = ({ isOpen, onClose, book, onUpdate }) => {
         setLoading(true);
         let coverUploadPath = '';
         try {
-            let newCoverImageUrl = undefined;
+            // Undefined leaves the saved cover alone. It must not be sent: a call turns undefined into null.
+            let newCoverImageUrl;
 
             // Handle Image Upload
             if (coverImageFile) {
@@ -89,16 +90,22 @@ const EditBookModal = ({ isOpen, onClose, book, onUpdate }) => {
 
             // Call Cloud Function
             const updateBookFn = httpsCallable(functions, 'updateBook');
-            await updateBookFn({
+            const coverChanged = newCoverImageUrl !== undefined;
+            const { data } = await updateBookFn({
                 bookId: book.id,
                 title: title.trim(),
                 subtitle: subtitle.trim() || null,
-                coverImageUrl: newCoverImageUrl,
-                layoutMode
+                layoutMode,
+                ...(coverChanged && { newCoverImageUrl })
             });
+            // Only a server that keeps files still in use knows `newCoverImageUrl` and reports it as saved.
+            const coverSaved = coverChanged && data?.coverImageUrl !== undefined;
 
-
-            toast({ title: "Success", description: "Book updated successfully." });
+            if (coverChanged && !coverSaved) {
+                toast({ title: "Cover not changed", description: "The other details were saved, but the cover could not be changed. Please try again later.", variant: "destructive" });
+            } else {
+                toast({ title: "Success", description: "Book updated successfully." });
+            }
 
             // Notify parent to refresh
             if (onUpdate) {
@@ -107,7 +114,7 @@ const EditBookModal = ({ isOpen, onClose, book, onUpdate }) => {
                     babyName: title.trim(),
                     title: title.trim(),
                     subtitle: subtitle.trim() || null,
-                    coverImageUrl: newCoverImageUrl !== undefined ? newCoverImageUrl : book.coverImageUrl,
+                    coverImageUrl: coverSaved ? newCoverImageUrl : book.coverImageUrl,
                     layoutMode
                 });
             }

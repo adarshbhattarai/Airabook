@@ -2,34 +2,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const FieldValue = require("firebase-admin/firestore").FieldValue;
-const { PUBLICATIONS, publicationId } = require("./services/publicationService");
-const { unusedCoverPath } = require("./services/albumCover");
-
-/** Deletes the old cover file, but only when nothing uses it any more. The album is read again, after the change. */
-async function deleteUnusedCover({ db, albumId, bookId, oldCover }) {
-    try {
-        const linked = bookId ? [
-            db.collection("books").doc(bookId),
-            ...["book", "movie"].map((kind) => db.collection(PUBLICATIONS).doc(publicationId(kind, bookId))),
-        ] : [];
-        const [albumSnap, ...others] = await db.getAll(db.collection("albums").doc(albumId), ...linked);
-        const coverPath = unusedCoverPath({
-            oldCover,
-            albumId,
-            album: albumSnap.data(),
-            otherLinks: others.flatMap((snap) => [snap.data()?.coverImageUrl, snap.data()?.coverUrl]),
-        });
-        if (!coverPath) {
-            logger.log(`Kept the old cover file of album ${albumId}`);
-            return;
-        }
-        await admin.storage().bucket().file(coverPath).delete({ ignoreNotFound: true });
-        logger.log(`🗑️ Deleted old cover image: ${coverPath}`);
-    } catch (err) {
-        logger.warn(`⚠️ Could not delete old cover image:`, err?.message);
-        // Don't fail the update if cover deletion fails
-    }
-}
+const { deleteUnusedCover } = require("./services/albumCover");
 
 exports.updateAlbum = onCall(
     { region: "us-central1", cors: true },
@@ -145,7 +118,9 @@ exports.updateAlbum = onCall(
             }
 
             if (coverImage !== undefined && coverImage !== albumData.coverImage && albumData.coverImage) {
-                await deleteUnusedCover({ db, albumId, bookId: albumData.bookId, oldCover: albumData.coverImage });
+                await deleteUnusedCover({
+                    db, bucket: admin.storage().bucket(), albumId, bookId: albumData.bookId, oldCover: albumData.coverImage, log: logger,
+                });
             }
 
             return {

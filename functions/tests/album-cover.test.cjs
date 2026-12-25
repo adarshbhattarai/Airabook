@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { storagePathOf, unusedCoverPath } = require("../services/albumCover");
+const { deleteUnusedCover, storagePathOf, unusedCoverPath } = require("../services/albumCover");
 
 const link = (path, token = "t1") => `https://firebasestorage.googleapis.com/v0/b/bucket/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 const PHOTO = "owner/a1/_album_/_album_/media/image/1_beach.png";
@@ -38,7 +38,7 @@ test("the file is kept when it cannot be told what it is or whose it is", () => 
   assert.equal(storagePathOf("https://x/v0/b/bucket/o/%E0%A4%A?alt=media"), null);
 });
 
-test("a link to someone else's file, or to another album's cover, never deletes it", () => {
+test("only this album's own cover folders qualify", () => {
   assert.equal(unused(link("someone-else/covers/1_theirs.png")), null);
   assert.equal(unused(link("owner/albums/a2/cover_1.png")), null);
   assert.equal(unused(link("owner/b1/c1/p1/media/image/1_page.png")), null);
@@ -48,4 +48,29 @@ test("reads the path from every link form the app stores", () => {
   assert.equal(storagePathOf(link(PHOTO)), PHOTO);
   assert.equal(storagePathOf(`http://127.0.0.1:9199/v0/b/bucket/o/${encodeURIComponent(PHOTO)}?alt=media`), PHOTO);
   assert.equal(storagePathOf(`https://storage.googleapis.com/bucket/${PHOTO}?x=1`), PHOTO);
+});
+
+const run = async (docs, change = {}) => {
+  const deleted = [];
+  const db = {
+    collection: (name) => ({ doc: (id) => `${name}/${id}` }),
+    getAll: async (...paths) => paths.map((path) => ({ data: () => docs[path] })),
+  };
+  const bucket = { file: (path) => ({ delete: async () => { deleted.push(path); } }) };
+  await deleteUnusedCover({ db, bucket, albumId: "a1", bookId: "a1", ownerId: "owner", oldCover: link(COVER), log: { log() {}, warn() {} }, ...change });
+  return deleted;
+};
+
+test("a book's old cover is deleted once the book, its album and its published pages use another", async () => {
+  const docs = { "albums/a1": album(), "books/a1": { coverImageUrl: null }, "publications/book_a1": { coverUrl: null } };
+  assert.deepEqual(await run(docs), [COVER]);
+  assert.deepEqual(await run({}), [COVER]);
+  assert.deepEqual(await run({ ...docs, "publications/movie_a1": { coverUrl: link(COVER) } }), []);
+  assert.deepEqual(await run({ ...docs, "books/a1": { coverImageUrl: link(COVER) } }), []);
+  assert.deepEqual(await run(docs, { oldCover: link(PHOTO) }), []);
+  assert.deepEqual(await run(docs, { ownerId: undefined, albumId: "missing" }), []);
+});
+
+test("an error while checking keeps the file and does not fail the update", async () => {
+  assert.deepEqual(await run({}, { db: { collection: () => { throw new Error("offline"); } } }), []);
 });
