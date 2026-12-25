@@ -1,7 +1,7 @@
 import { useWorkspace } from '@/context/WorkspaceContext';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Check, Loader2, LogOut, ShieldCheck, User } from 'lucide-react';
+import { Building2, Check, ChevronsUpDown, Loader2, LogOut, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspaceMenu } from '@/hooks/useWorkspaceMenu';
 import {
@@ -9,6 +9,7 @@ import {
   DropdownMenuPortal, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent,
   DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
 const menuClass = 'w-72 max-w-[calc(100vw-2rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto border border-border bg-card p-2 text-foreground shadow-xl';
 const itemClass = 'min-h-11 gap-3 px-3 py-2.5 text-base focus:bg-muted';
@@ -33,8 +34,12 @@ const DestinationItems = ({ menu, onSelected, disabled = false }) => (
   </>
 );
 
-/** Shared profile menu across Personal, Enterprise, and platform administration. */
-export const WorkspaceProfileMenu = ({ mode: suppliedMode, account }) => {
+/**
+ * Shared profile menu across Personal, Enterprise, and platform administration.
+ * `placement` is where its button sits: the phone header or the sidebar's account row.
+ */
+export const WorkspaceProfileMenu = ({ mode: suppliedMode, account, placement = 'header', collapsed = false }) => {
+  const inSidebar = placement === 'sidebar';
   const workspace = useWorkspace();
   const mode = suppliedMode || workspace?.mode || 'personal';
   const { user, appUser, logout } = useAuth();
@@ -69,13 +74,20 @@ export const WorkspaceProfileMenu = ({ mode: suppliedMode, account }) => {
   }}>
     <DropdownMenuTrigger asChild>
       <button type="button" aria-label="Open profile menu" disabled={loggingOut}
-        className="flex shrink-0 items-center min-h-11 gap-2 rounded-[4px] p-1 pr-2 text-foreground transition hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-        {user?.photoURL ? <img src={user.photoURL} alt="" className="h-8 w-8 rounded-full object-cover" />
-          : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-app-iris text-base font-semibold text-white">{name.charAt(0).toUpperCase()}</span>}
-        <span className="hidden max-w-28 truncate text-base font-medium sm:block">{name}</span>
+        title={inSidebar && collapsed ? name : undefined}
+        className={cn(
+          'flex items-center rounded-control text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          inSidebar ? 'h-10 w-full gap-[9px] px-2 data-[state=open]:bg-accent' : 'h-11 min-w-11 shrink-0 justify-center gap-2 px-1.5',
+          collapsed && 'justify-center px-0',
+        )}>
+        {user?.photoURL ? <img src={user.photoURL} alt="" className="h-[26px] w-[26px] shrink-0 rounded-full object-cover" />
+          : <span className="app-avatar-fallback flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-app-iris text-small font-semibold text-[var(--app-action-text)]">{name.charAt(0).toUpperCase()}</span>}
+        {inSidebar
+          ? !collapsed && <><span className="min-w-0 flex-1 truncate text-left text-control font-medium">{name}</span><ChevronsUpDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /></>
+          : <span className="hidden max-w-28 truncate text-control font-medium sm:block">{name}</span>}
       </button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className={menuClass} collisionPadding={12}>
+    <DropdownMenuContent side={inSidebar ? 'top' : 'bottom'} align={inSidebar ? 'start' : 'end'} className={menuClass} collisionPadding={12}>
       <DropdownMenuLabel className="px-3 py-3"><span className="block text-base font-semibold">{name}</span><span className="mt-1 block truncate text-sm font-normal text-muted-foreground">{email}</span></DropdownMenuLabel>
       <DropdownMenuSeparator />
       {compact ? <>

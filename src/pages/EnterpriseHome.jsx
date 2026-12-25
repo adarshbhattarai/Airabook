@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { WorkspaceBadge, WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
+import { WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
 import { ArrowUpRight, Building2, Globe2, ShieldCheck, Users } from 'lucide-react';
 import EnterpriseTeamManagement from '@/components/workspace/EnterpriseTeamManagement';
 import EnterpriseApiKeyDialog from '@/components/workspace/EnterpriseApiKeyDialog';
@@ -76,7 +76,7 @@ const EnterpriseHome = () => {
       <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">Management Studio · Enterprise</p>
-        <div className="mt-2 flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold tracking-[-0.035em] text-foreground sm:text-3xl">Organization Overview</h1><WorkspaceBadge status="ACTIVE">All systems operational</WorkspaceBadge></div>
+        <h1 className="mt-2 text-2xl font-semibold tracking-[-0.035em] text-foreground sm:text-3xl">Organization Overview</h1>
         <p className="mt-2 text-base text-muted-foreground">{account?.name || 'Loading workspace…'} · Manage your team and account access.</p>
         {websiteUrl && <div className="mt-2 flex items-start gap-2 text-sm">
           <Globe2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />

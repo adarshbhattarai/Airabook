@@ -1735,6 +1735,60 @@ test('Admin mobile drawer closes after navigation and can be reopened and dismis
   expect(state.crashes).toEqual([]);
 });
 
+test('phone sidebar opens below the header with every item and large touch targets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  const navigation = page.getByRole('navigation', { name: 'Enterprise navigation' });
+  const menuButton = page.getByRole('button', { name: 'Open enterprise navigation' });
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+  await menuButton.click();
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+  for (const name of ['Dashboard', 'Books', 'Asset Registry', 'My files', 'Knowledge Base', 'Administration', 'Invitations & requests', 'Upgrade']) {
+    const box = await navigation.getByRole('link', { name, exact: true }).boundingBox();
+    expect(box.height, name).toBeGreaterThanOrEqual(44);
+    expect(box.y, name).toBeGreaterThanOrEqual(49);
+  }
+  expect((await navigation.getByRole('button', { name: 'Usage' }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('button', { name: 'Open profile menu' })).toHaveCount(1);
+  await menuButton.click();
+  await expect(navigation).toHaveCount(0);
+  expect(state.crashes).toEqual([]);
+});
+
+test('desktop frame sizes, theme menu and the account row of a collapsed sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/books' });
+  const sidebar = page.locator('aside');
+  await expect(sidebar).toHaveCSS('width', '244px');
+  await expect(page.getByTestId('header-page-name')).toHaveText('Books');
+  expect((await page.locator('header').filter({ visible: true }).boundingBox()).height).toBe(49);
+  const books = sidebar.getByRole('link', { name: 'Books', exact: true });
+  await expect(books).toHaveCSS('height', '31px');
+  await expect(books).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('button', { name: 'Light mode', exact: true }).click();
+  const themes = page.getByRole('menuitemradio');
+  await expect(themes).toHaveText(['Light', 'Dark', 'Matrix']);
+  await expect(page.getByRole('menu')).toHaveCSS('width', '172px');
+  await expect(themes.first()).toHaveAttribute('aria-checked', 'true');
+  await themes.nth(1).click();
+  await expect(page.locator('html')).toHaveClass(/theme-dark/);
+  await expect(page.getByRole('button', { name: 'Dark mode', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+  await expect(sidebar).toHaveCSS('width', '60px');
+  await expect(books).toHaveAttribute('title', 'Books');
+  const account = sidebar.getByRole('button', { name: 'Open profile menu' });
+  await expect(account).toHaveAttribute('title', /.+/);
+  await account.click();
+  await expect(page.getByRole('menuitem', { name: 'Profile Settings' })).toBeVisible();
+  const menu = await page.getByRole('menu').boundingBox();
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.y).toBeGreaterThanOrEqual(0);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(900);
+  expect(state.crashes).toEqual([]);
+});
+
 for (const [path, heading] of [['/dashboard', 'Dashboard page'], ['/books', 'Books page'], ['/media', 'Media page']]) {
   test(`Personal ${path} loads and refreshes without a workspace-access gate`, async ({ page }) => {
     let release;

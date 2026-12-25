@@ -15,7 +15,11 @@ const source = `
   import { Checkbox } from '@/components/ui/checkbox';
   import { Input } from '@/components/ui/input';
   import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+  import { EmptyState, ErrorState, LoadingState } from '@/components/app/PageStates';
+  import PageTitle, { PageContent } from '@/components/app/PageTitle';
+  import { BookOpen } from 'lucide-react';
   const App = () => {
+    const [tries, setTries] = useState(0);
     const [picked, setPicked] = useState(false);
     return <main style={{ padding: 24 }}>
       {['default', 'destructive', 'outline', 'secondary', 'ghost', 'appPrimary', 'appOutline', 'appGhost', 'appSuccess']
@@ -39,6 +43,12 @@ const source = `
         <TabsContent value="two">Second panel</TabsContent>
         <TabsContent value="three">Third panel</TabsContent>
       </Tabs>
+      <PageContent data-testid="page-content">
+        <PageTitle title="Your books" description="Everything you have written" actions={<Button>New book</Button>} />
+        <EmptyState data-testid="empty" icon={BookOpen} title="No books yet" description="Start with an idea."><Button>Create a book</Button></EmptyState>
+        <ErrorState title="Books couldn't load" description={'Tries: ' + tries} onRetry={() => setTries(tries + 1)} />
+        <LoadingState label="Loading books…" />
+      </PageContent>
     </main>;
   };
   createRoot(document.getElementById('root')).render(<App />);
@@ -130,4 +140,32 @@ test('checkbox works through its label and the keyboard', async ({ page }) => {
   await expect(page.locator('output')).toHaveText('picked');
   await checkbox.press('Space');
   await expect(page.locator('output')).toHaveText('not picked');
+});
+
+test('page title, empty, error and loading parts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, 'light');
+  const title = page.getByRole('heading', { level: 1, name: 'Your books' });
+  await expect(title).toHaveCSS('font-size', '23px');
+  await expect(title).toHaveCSS('font-weight', '600');
+  await expect(page.getByTestId('page-content')).toHaveCSS('max-width', '1130px');
+  await expect(page.getByTestId('page-content')).toHaveCSS('padding', '32px');
+
+  const empty = page.getByTestId('empty');
+  await expect(empty.getByRole('heading', { name: 'No books yet' })).toHaveCSS('font-size', '17px');
+  await expect(empty.locator('span').first()).toHaveCSS('width', '46px');
+  await expect(empty.getByRole('button', { name: 'Create a book' })).toBeVisible();
+
+  const error = page.getByRole('alert');
+  await expect(error).toContainText("Books couldn't load");
+  await error.getByRole('button', { name: 'Try again' }).click();
+  await expect(error).toContainText('Tries: 1');
+
+  const block = page.getByRole('status', { name: 'Loading books…' }).locator('div').first();
+  await expect(block).toHaveCSS('animation-name', 'pulse');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(block).toHaveCSS('animation-name', 'none');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId('page-content')).toHaveCSS('padding', '24px 16px');
 });

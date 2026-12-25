@@ -15,7 +15,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
 } from '@/components/ui/dialog';
 import BlockEditor from '@/components/BlockEditor';
-import ConfirmationModal from '@/components/ui/ConfirmationModal';
+import ConfirmationModal from '@/components/app/ConfirmationModal';
 import { stripHtml, convertToEmulatorURL, textToHtml } from '@/lib/pageUtils';
 import { extractEmbeddedMedia } from '@/lib/pageMedia';
 import { validatePageContentLimits } from '@/lib/pageContentValidation';

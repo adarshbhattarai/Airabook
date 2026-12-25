@@ -12,7 +12,7 @@ When a feature crosses both repos, inspect both before changing behavior.
 3. UI role: capture audio (PCM), stream to backend, receive TTS audio back + structured page/event updates, render HITL approval prompts for destructive actions
 
 **Active branch: `dev-video-flow`** (checkout before touching any video/movies work)
-Video/movies files: `src/pages/Movies.jsx`, `src/services/videoJobsService.js`, changes in `src/App.jsx`, `src/components/PageEditor/index.jsx`, `src/config/serviceEndpoints.js`, `src/components/navigation/Sidebar.jsx`
+Video/movies files: `src/pages/Movies.jsx`, `src/services/videoJobsService.js`, changes in `src/App.jsx`, `src/components/PageEditor/index.jsx`, `src/config/serviceEndpoints.js`, `src/layouts/frame/Sidebar.jsx`
 
 **Future idea (not yet started):** Backend-driven UI execution by voice — user speaks and the backend literally drives the frontend UI actions (browser automation / event replay from voice commands). Needs design/verification pass before implementation.
 
