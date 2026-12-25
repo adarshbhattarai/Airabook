@@ -2,22 +2,29 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const FieldValue = require("firebase-admin/firestore").FieldValue;
+const { PUBLICATIONS, publicationId } = require("./services/publicationService");
+const { unusedCoverPath } = require("./services/albumCover");
 
-/**
- * Helper function to delete a cover image from storage
- */
-async function deleteCoverImage(coverImageUrl) {
-    if (!coverImageUrl) return;
+/** Deletes the old cover file, but only when nothing uses it any more. The album is read again, after the change. */
+async function deleteUnusedCover({ db, albumId, bookId, oldCover }) {
     try {
-        const bucket = admin.storage().bucket();
-        // Extract storage path from URL
-        const urlMatch = coverImageUrl.match(/\/o\/(.+?)\?/) || coverImageUrl.match(/\.com\/([^?]+)/);
-        if (urlMatch) {
-            const coverPath = decodeURIComponent(urlMatch[1]);
-            const coverFile = bucket.file(coverPath);
-            await coverFile.delete({ ignoreNotFound: true });
-            logger.log(`🗑️ Deleted old cover image: ${coverPath}`);
+        const linked = bookId ? [
+            db.collection("books").doc(bookId),
+            ...["book", "movie"].map((kind) => db.collection(PUBLICATIONS).doc(publicationId(kind, bookId))),
+        ] : [];
+        const [albumSnap, ...others] = await db.getAll(db.collection("albums").doc(albumId), ...linked);
+        const coverPath = unusedCoverPath({
+            oldCover,
+            albumId,
+            album: albumSnap.data(),
+            otherLinks: others.flatMap((snap) => [snap.data()?.coverImageUrl, snap.data()?.coverUrl]),
+        });
+        if (!coverPath) {
+            logger.log(`Kept the old cover file of album ${albumId}`);
+            return;
         }
+        await admin.storage().bucket().file(coverPath).delete({ ignoreNotFound: true });
+        logger.log(`🗑️ Deleted old cover image: ${coverPath}`);
     } catch (err) {
         logger.warn(`⚠️ Could not delete old cover image:`, err?.message);
         // Don't fail the update if cover deletion fails
@@ -40,7 +47,10 @@ exports.updateAlbum = onCall(
             );
         }
 
-        const { albumId, name, coverImage } = data;
+        const { albumId, name } = data;
+        // The page sends `newCoverImage`, which versions of this function that delete photos do not know and ignore.
+        // `coverImage` still comes from browser tabs opened before that.
+        const coverImage = data.newCoverImage !== undefined ? data.newCoverImage : data.coverImage;
         const userId = auth.uid;
 
         if (!albumId) {
@@ -60,12 +70,6 @@ exports.updateAlbum = onCall(
             const albumData = albumDoc.data();
             if (albumData.accessPermission.ownerId !== userId) {
                 throw new HttpsError("permission-denied", "You do not have permission to update this album.");
-            }
-
-            // Delete old cover if we're updating to a new one
-            if (coverImage !== undefined && coverImage !== albumData.coverImage && albumData.coverImage) {
-                logger.log(`🗑️ Deleting old album cover before update`);
-                await deleteCoverImage(albumData.coverImage);
             }
 
             const updates = {
@@ -140,8 +144,14 @@ exports.updateAlbum = onCall(
                 logger.log(`👤 User ${userId} accessibleAlbums updated`);
             }
 
+            if (coverImage !== undefined && coverImage !== albumData.coverImage && albumData.coverImage) {
+                await deleteUnusedCover({ db, albumId, bookId: albumData.bookId, oldCover: albumData.coverImage });
+            }
+
             return {
                 success: true,
+                // Tells the page that the cover was saved.
+                ...(coverImage !== undefined && { coverImage }),
                 message: "Album updated successfully",
             };
 
