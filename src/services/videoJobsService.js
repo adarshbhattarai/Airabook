@@ -4,7 +4,7 @@ import { SERVICE_ENDPOINTS, buildServiceUrl } from '@/config/serviceEndpoints';
 const ABSOLUTE_URL_PATTERN = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//;
 const BARE_HOST_PATTERN = /^(localhost|127\.0\.0\.1|\[::1\]|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})(:\d+)?(?:\/.*)?$/i;
 
-const unwrapResponse = (payload) => {
+export const unwrapResponse = (payload) => {
   if (payload && typeof payload === 'object' && 'data' in payload) {
     return payload.data;
   }
@@ -50,7 +50,7 @@ const withQuery = (url, params = {}) => {
   }
 };
 
-const springUrl = (pathTemplate, pathParams = {}, queryParams = {}) => {
+export const springUrl = (pathTemplate, pathParams = {}, queryParams = {}) => {
   let resolvedPath = pathTemplate;
   Object.entries(pathParams).forEach(([key, value]) => {
     resolvedPath = replacePathParam(resolvedPath, key, value);
@@ -125,7 +125,7 @@ const normalizeTransportError = (error, fallbackMessage) => {
   return error;
 };
 
-const request = async (url, { method = 'GET', body, signal, headers = {} } = {}) => {
+export const request = async (url, { method = 'GET', body, signal, headers = {} } = {}) => {
   const token = await apiService.getAuthToken();
   let response;
   try {
@@ -314,6 +314,41 @@ export const listBookVideoSummaries = async (bookIds, { signal } = {}) => {
   return Object.fromEntries(books.filter((book) => book?.bookId).map((book) => [book.bookId, book]));
 };
 
+/** Reads a Spring event stream until it closes. An `error` event ends it with an exception. */
+export const readEventStream = async (response, onEvent) => {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    let separatorIndex = buffer.indexOf('\n\n');
+
+    while (separatorIndex !== -1) {
+      const rawEvent = buffer.slice(0, separatorIndex).replace(/\r/g, '').trim();
+      buffer = buffer.slice(separatorIndex + 2);
+      separatorIndex = buffer.indexOf('\n\n');
+
+      if (!rawEvent) continue;
+      const parsed = parseSseEvent(rawEvent);
+      if (!parsed) continue;
+
+      const payload = parsed.data || {};
+      const eventName = payload?.type || parsed.event || 'message';
+      onEvent(eventName, payload);
+
+      if (eventName === 'error') {
+        const error = new Error(payload?.message || 'Video stream failed.');
+        error.response = payload;
+        throw error;
+      }
+    }
+  }
+};
+
 export const streamPageClip = async ({ bookId, jobId, onEvent, signal }) => {
   const token = await apiService.getAuthToken();
   let response;
@@ -352,42 +387,10 @@ export const streamPageClip = async ({ bookId, jobId, onEvent, signal }) => {
     return job;
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-  let buffer = '';
   let latestJob = null;
-
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    let separatorIndex = buffer.indexOf('\n\n');
-
-    while (separatorIndex !== -1) {
-      const rawEvent = buffer.slice(0, separatorIndex).replace(/\r/g, '').trim();
-      buffer = buffer.slice(separatorIndex + 2);
-      separatorIndex = buffer.indexOf('\n\n');
-
-      if (!rawEvent) continue;
-      const parsed = parseSseEvent(rawEvent);
-      if (!parsed) continue;
-
-      const payload = parsed.data || {};
-      const eventName = payload?.type || parsed.event || 'message';
-      const job = payload?.job || null;
-      if (job) {
-        latestJob = job;
-      }
-      onEvent?.(eventName, payload);
-
-      if (eventName === 'error') {
-        const error = new Error(payload?.message || 'Video stream failed.');
-        error.response = payload;
-        throw error;
-      }
-    }
-  }
-
+  await readEventStream(response, (eventName, payload) => {
+    if (payload.job) latestJob = payload.job;
+    onEvent?.(eventName, payload);
+  });
   return latestJob;
 };

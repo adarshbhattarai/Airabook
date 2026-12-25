@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bookCoverPalette, editedLabel, pagerState, toLibraryBook } from './libraryBooks.js';
+
+test('a library book prefers the book document over the user document entry', () => {
+  const book = toLibraryBook('b1', {
+    ownerId: 'u1', babyName: 'New title', coverImageUrl: 'book.png', published: { movie: 1 }, updatedAt: { toMillis: () => 5 },
+  }, { title: 'Old title', coverImage: 'old.png' });
+  assert.deepEqual(book, { bookId: 'b1', ownerId: 'u1', title: 'New title', coverImage: 'book.png', published: true, updatedAt: 5 });
+});
+
+test('a library book falls back to the user document entry, then to defaults', () => {
+  assert.equal(toLibraryBook('b1', {}, { title: 'Entry', coverImage: 'media.png' }).coverImage, 'media.png');
+  assert.deepEqual(toLibraryBook('b1'), {
+    bookId: 'b1', ownerId: null, title: 'Untitled Book', coverImage: null, published: false, updatedAt: null,
+  });
+});
+
+test('the edited label shows the year only for other years', () => {
+  const now = new Date(2026, 11, 24);
+  assert.equal(editedLabel(new Date(2026, 11, 20).getTime(), now), 'Edited Dec 20');
+  assert.equal(editedLabel(new Date(2025, 0, 2).getTime(), now), 'Edited Jan 2, 2025');
+  assert.equal(editedLabel(null, now), '');
+});
+
+test('the pager knows its range and its ends', () => {
+  assert.deepEqual(pagerState({ pageIndex: 0, pageSize: 8, total: 19 }),
+    { pageCount: 3, first: 1, last: 8, hasPrevious: false, hasNext: true });
+  assert.deepEqual(pagerState({ pageIndex: 2, pageSize: 8, total: 19 }),
+    { pageCount: 3, first: 17, last: 19, hasPrevious: true, hasNext: false });
+  assert.equal(pagerState({ pageIndex: 0, pageSize: 8, total: 8 }).hasNext, false);
+  assert.deepEqual(pagerState({ pageIndex: 0, pageSize: 8, total: 0 }),
+    { pageCount: 1, first: 0, last: 0, hasPrevious: false, hasNext: false });
+});
+
+test('a book keeps the same fallback cover', () => {
+  assert.equal(bookCoverPalette('abc'), bookCoverPalette('abc'));
+  assert.match(bookCoverPalette(), /^from-/);
+});

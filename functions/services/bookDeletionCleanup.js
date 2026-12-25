@@ -7,8 +7,12 @@
  * Storage layout this relies on:
  * - {uploaderUid}/{bookId}/... : page media, album media (_album_), video clips, written by the
  *   owner and by co-authors under their own uid.
- * - renders/{bookId}/...      : Manim renders written by Spring.
+ * - {uid}/books/{bookId}/...  : page narration and music, written by Spring under the uid of whoever made it.
+ * - renders/{bookId}/...      : clips, narration and finished movies written by Spring and the renderer. Their
+ *   bytes are given back by onRenderFileDeleted (renderStorage.js), not by the storage release below.
  */
+
+const { deleteBookPublications } = require("./publicationService");
 
 const BOOK_DELETIONS = "bookDeletions";
 const MEDIA_SEGMENTS = ["/media/image/", "/media/video/"];
@@ -23,7 +27,7 @@ function bookStoragePrefixes(bookId, userIds) {
   if (!isSafeId(bookId)) return [];
   const prefixes = Array.from(userIds)
     .filter(isSafeId)
-    .map((uid) => `${uid}/${bookId}/`);
+    .flatMap((uid) => [`${uid}/${bookId}/`, `${uid}/books/${bookId}/`]);
   prefixes.push(`renders/${bookId}/`);
   return prefixes;
 }
@@ -260,6 +264,8 @@ async function cleanupDeletedBook({ db, bucket, FieldValue, bookId, bookData, lo
   };
 
   await step("springCleanup", () => queueSpringCleanup({ db, FieldValue, bookId, bookData }).then(() => ({ queued: true })));
+  // Before the media goes, so nobody opens a public copy with missing pictures.
+  await step("publications", () => deleteBookPublications({ db, bookId }));
   await step("album", () => deleteBookAlbum({ db, bookId, userIds, log }));
   (result.album?.uploaderIds || []).forEach((uid) => userIds.add(uid));
   await step("storage", async () => {

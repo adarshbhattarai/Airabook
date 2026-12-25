@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useAuth } from '@/context/AuthContext';
+import { fetchLibraryBooksPage } from '@/services/libraryBooksService';
+import { pagerState, toLibraryBook } from '@/lib/libraryBooks';
+
+/** Shared start of every library query key, for refreshing the lists after a book changes. */
+export const LIBRARY_BOOKS_KEY = 'library-books';
+
+/**
+ * One page at a time of the books a user owns (`owned`) or co-authors (`shared`). Pages already
+ * visited come from memory, so going back costs no reads.
+ */
+export const useLibraryBooks = ({ scope, pageSize }) => {
+  const { user, appUser } = useAuth();
+  const uid = user?.uid;
+  const [pageIndex, setPageIndex] = useState(0);
+
+  const query = useInfiniteQuery({
+    queryKey: [LIBRARY_BOOKS_KEY, uid, scope, pageSize],
+    queryFn: ({ pageParam }) => fetchLibraryBooksPage({ uid, scope, pageSize, cursor: pageParam }),
+    initialPageParam: null,
+    getNextPageParam: (lastPage) => lastPage.cursor,
+    enabled: !!uid,
+    retry: 1,
+    // Refresh on every visit, so a book just created, shared or edited is there and in order.
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const pages = query.data?.pages;
+  const loadedPages = pages?.length || 0;
+
+  // Deleting the only book on the last page removes that page.
+  useEffect(() => {
+    if (loadedPages > 0 && pageIndex >= loadedPages) setPageIndex(loadedPages - 1);
+  }, [loadedPages, pageIndex]);
+
+  // The user document is live, so a book gained or lost while the library is open refreshes it.
+  const membership = (appUser?.accessibleBookIds || []).map((entry) => entry?.bookId || entry).sort().join('|');
+  const lastMembership = useRef(membership);
+  const { refetch } = query;
+  useEffect(() => {
+    if (lastMembership.current === membership) return;
+    lastMembership.current = membership;
+    if (uid) refetch();
+  }, [membership, refetch, uid]);
+
+  const accessEntries = useMemo(() => new Map((appUser?.accessibleBookIds || [])
+    .filter((entry) => entry?.bookId)
+    .map((entry) => [entry.bookId, entry])), [appUser?.accessibleBookIds]);
+  const books = useMemo(
+    () => (pages?.[pageIndex]?.docs || []).map(({ id, data }) => toLibraryBook(id, data, accessEntries.get(id))),
+    [pages, pageIndex, accessEntries],
+  );
+
+  const total = pages?.[0]?.total ?? null;
+  const pager = pagerState({ pageIndex, pageSize, total: total ?? 0 });
+  const { fetchNextPage } = query;
+
+  const goNext = useCallback(async () => {
+    if (pageIndex + 1 >= loadedPages) {
+      const result = await fetchNextPage();
+      if (result.isError || (result.data?.pages.length || 0) <= pageIndex + 1) return;
+    }
+    setPageIndex(pageIndex + 1);
+  }, [fetchNextPage, loadedPages, pageIndex]);
+  const goPrevious = useCallback(() => setPageIndex((index) => Math.max(0, index - 1)), []);
+
+  return {
+    books,
+    total,
+    pageIndex,
+    pager,
+    goNext,
+    goPrevious,
+    loading: query.isPending,
+    loadingNext: query.isFetchingNextPage,
+    nextFailed: query.isFetchNextPageError,
+    failed: query.isError && !pages,
+    retry: query.refetch,
+  };
+};
+
+export default useLibraryBooks;

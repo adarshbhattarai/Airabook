@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   HelpCircle,
-  Music2,
   Clapperboard,
   Film,
   Layers3,
@@ -19,6 +18,9 @@ import {
   X,
 } from 'lucide-react';
 import AppLoader from '@/components/app/AppLoader';
+import BookLibrary from '@/components/library/BookLibrary';
+import BookVideos from '@/components/movies/BookVideos';
+import { useMovieFormats } from '@/hooks/useMovies';
 import MovieLibraryCard from '@/components/movies/MovieLibraryCard';
 import MoviePreview from '@/components/movies/MoviePreview';
 import PageEditor from '@/components/PageEditor';
@@ -34,6 +36,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
+import { useBookMovieSummaries } from '@/hooks/useBookMovieSummaries';
+import { useLibraryBooks } from '@/hooks/useLibraryBooks';
 import { firestore } from '@/lib/firebase';
 import {
   createPageClip,
@@ -44,6 +48,8 @@ import {
   streamPageClip,
   updatePageClipCode,
 } from '@/services/videoJobsService';
+
+const LIBRARY_PAGE_SIZE = 9;
 
 const STATUS_STYLES = {
   QUEUED: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -131,11 +137,33 @@ const latestJobsByPage = (jobs) => {
   return byPage;
 };
 
+/** The landing grid: one page of books at a time, each of which plays its movie or offers the next step. */
+const MovieLibrary = () => {
+  const [scope, setScope] = useState('owned');
+  const owned = useLibraryBooks({ scope: 'owned', pageSize: LIBRARY_PAGE_SIZE });
+  const shared = useLibraryBooks({ scope: 'shared', pageSize: LIBRARY_PAGE_SIZE });
+  const lists = { owned, shared };
+  // One call for the movies of the cards on the page being shown.
+  const shownBooks = lists[scope].books;
+  const shownBookIds = useMemo(() => shownBooks.map((book) => book.bookId), [shownBooks]);
+  const { summaries, loading } = useBookMovieSummaries(shownBookIds);
+  return (
+    <BookLibrary
+      lists={lists}
+      scope={scope}
+      onScopeChange={setScope}
+      pageSize={LIBRARY_PAGE_SIZE}
+      gridClassName="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
+      skeletonClassName="aspect-video"
+      renderBook={(book) => <MovieLibraryCard book={book} summary={summaries[book.bookId]} summaryLoading={loading} />}
+    />
+  );
+};
+
 const Movies = () => {
   const { appUser, appLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const playMovieId = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const books = useMemo(() => normalizeBooks(appUser), [appUser]);
   const requestedBookId = searchParams.get('bookId') || '';
@@ -155,6 +183,8 @@ const Movies = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [structureError, setStructureError] = useState('');
+  const [showClips, setShowClips] = useState(false);
+  const videosAvailable = useMovieFormats().data?.available === true;
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createBookId, setCreateBookId] = useState('');
   const [moviePrompt, setMoviePrompt] = useState('');
@@ -185,7 +215,12 @@ const Movies = () => {
     || 'Movie workspace';
   useEffect(() => {
     if (!requestedBookId) {
-      playMovieId.current = null;
+      // The next book opened to edit starts with its prompt panel open and empty.
+      setInspectorOpen(true);
+      setActiveInspectorTab('prompt');
+      setActiveEditorTab('movie');
+      setRevisionInstruction('');
+      setPromptHistory([]);
       setSelectedBookId('');
       setSelectedChapterId('');
       setSelectedPageId('');
@@ -389,16 +424,15 @@ const Movies = () => {
     }, { replace: true });
   };
 
-  const openMovieWorkspace = (bookId, mode) => {
-    if (!bookId) return;
-    setInspectorOpen(mode === 'edit');
-    setActiveInspectorTab('prompt');
-    setActiveEditorTab('movie');
-    setRevisionInstruction('');
-    setPromptHistory([]);
-    playMovieId.current = mode === 'play' ? bookId : null;
-    setSearchParams({ bookId, ...(mode ? { mode } : {}) });
+  const setCreatingVideo = (open) => {
+    setSearchParams({ bookId: selectedBookId, ...(open ? { create: 'video' } : {}) }, { replace: true });
   };
+
+  /** An account without movies still makes clips page by page. */
+  const openClipEditor = useCallback(() => {
+    setInspectorOpen(true);
+    setSearchParams({ bookId: requestedBookId, mode: 'edit' }, { replace: true });
+  }, [requestedBookId, setSearchParams]);
 
   const handleOpenCreateModal = () => {
     setCreateBookId(selectedBookId || books[0]?.bookId || '');
@@ -408,7 +442,7 @@ const Movies = () => {
   const handleCreateMovie = () => {
     if (!createBookId) return;
     setCreateModalOpen(false);
-    openMovieWorkspace(createBookId);
+    setSearchParams({ bookId: createBookId, create: 'video' });
   };
 
   const handleBackToLibrary = () => {
@@ -555,6 +589,8 @@ const Movies = () => {
   };
 
   const editing = Boolean(requestedPageId || requestedJobId || searchParams.get('mode') === 'edit');
+  // A book without page clips starts with its narrated videos only, so there is one clear thing to do.
+  const clipsTucked = !editing && !showClips && !error && videosAvailable && jobs.length === 0;
   const renderedCount = pages.filter(page => jobByPageId.get(page.id)?.previewUrl).length;
 
   if (appLoading) return <AppLoader />;
@@ -591,7 +627,7 @@ const Movies = () => {
             <div>
               <h1 className="text-[28px] font-semibold leading-tight text-app-gray-900">Movie library</h1>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-app-gray-600">
-                {books.length} {books.length === 1 ? 'movie' : 'movies'}
+                Play a finished movie, or turn a book into a new one.
               </p>
             </div>
             <Button
@@ -605,11 +641,7 @@ const Movies = () => {
             </Button>
           </header>
 
-          <section aria-label="Movies" className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {books.map(book => (
-              <MovieLibraryCard key={book.bookId} book={book} onOpen={openMovieWorkspace} />
-            ))}
-          </section>
+          <MovieLibrary />
         </div>
 
         <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
@@ -620,11 +652,11 @@ const Movies = () => {
                 Create new movie
               </DialogTitle>
               <DialogDescription className="text-sm text-app-gray-600">
-                Choose the book that should become a movie workspace. Clips are created page by page.
+                Choose the book to make a movie from.
               </DialogDescription>
             </DialogHeader>
             <div className="mt-5 space-y-5">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
                 {books.map((book) => (
                   <button
                     key={book.bookId}
@@ -668,7 +700,32 @@ const Movies = () => {
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="mx-auto max-w-[1400px] space-y-5" data-testid="movies-workspace-shell">
-        <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-preview-panel">
+        {clipsTucked && (
+          <div>
+            <button type="button" onClick={handleBackToLibrary} className="inline-flex items-center gap-1 text-xs font-medium text-app-gray-600 hover:text-app-iris"><ChevronLeft size={14} />Movie library</button>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-app-gray-900 sm:text-3xl">{selectedBook?.title || 'Movie'}</h1>
+          </div>
+        )}
+        {!editing && (
+          <BookVideos
+            bookId={selectedBookId}
+            bookTitle={selectedBook?.title}
+            instruction={moviePrompt}
+            creating={searchParams.get('create') === 'video'}
+            onCreatingChange={setCreatingVideo}
+            onUnavailable={openClipEditor}
+          />
+        )}
+        {clipsTucked && (
+          <section className="movies-card flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-clips-tucked">
+            <div>
+              <h2 className="text-sm font-semibold text-app-gray-900">Clip of one page</h2>
+              <p className="text-sm text-app-gray-600">Pick a page and make a single clip from it.</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => setShowClips(true)} data-testid="movies-show-clips">Choose a page</Button>
+          </section>
+        )}
+        {!clipsTucked && <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft" data-testid="movies-preview-panel">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <button onClick={handleBackToLibrary} className="inline-flex items-center gap-1 text-xs font-medium text-app-gray-600 hover:text-app-iris"><ChevronLeft size={14} />Movie library</button>
@@ -687,7 +744,7 @@ const Movies = () => {
           {editing && selectedJob?.latestError ? <div className="movies-feedback-error mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{selectedJob.latestError}</div> : null}
           {editing && latestWarning ? <div className="movies-feedback-warning mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">{latestWarning}</div> : null}
 
-          {!editing ? <div className="mt-5"><MoviePreview key={selectedBookId} startPlaying={searchParams.get('mode') === 'play' && playMovieId.current === selectedBookId} pages={pages} jobsByPage={jobByPageId} cover={selectedBook?.coverImage} loading={loadingJobs || loadingStructure} onEdit={handleSelectPage} /></div> : <>
+          {!editing ? <div className="mt-5"><MoviePreview key={selectedBookId} pages={pages} jobsByPage={jobByPageId} cover={selectedBook?.coverImage} loading={loadingJobs || loadingStructure} onEdit={handleSelectPage} /></div> : <>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             <Button
               variant={inspectorOpen && activeInspectorTab === 'prompt' ? 'appPrimary' : 'outline'}
@@ -914,9 +971,9 @@ const Movies = () => {
             ) : null}
           </div>
           </>}
-        </section>
+        </section>}
 
-        <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-4 shadow-appSoft" data-testid="movies-page-strip" aria-busy={loadingJobs || loadingStructure}>
+        {!clipsTucked && <section className="movies-card rounded-2xl border border-app-gray-100 bg-white p-4 shadow-appSoft" data-testid="movies-page-strip" aria-busy={loadingJobs || loadingStructure}>
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Film className="h-4 w-4 text-app-iris" />
@@ -966,8 +1023,7 @@ const Movies = () => {
               </div>
             ) : null}
           </div>
-          <div className="mt-3 flex items-center gap-3 rounded-lg border border-dashed border-app-gray-200 px-3 py-2 text-xs text-app-gray-600"><Music2 size={16} /><span className="font-medium">Audio track</span><span className="ml-auto">Coming later</span></div>
-        </section>
+        </section>}
 
         {editing && !directClip && <section className="grid gap-4 lg:grid-cols-2">
           <div className="movies-card-soft rounded-2xl border border-app-gray-100 bg-app-gray-50 p-4">

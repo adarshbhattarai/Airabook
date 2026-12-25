@@ -5,7 +5,7 @@
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "start": "npm run shell",
-    "test": "node --test tests/chapter-summary-suggestions.test.cjs tests/book-deletion-cleanup.test.cjs",
+    "test": "node --test tests/ai-client.test.cjs tests/chapter-summary-suggestions.test.cjs tests/book-deletion-cleanup.test.cjs tests/publications.test.cjs tests/render-storage.test.cjs",
     "genkit:local": "bash ./scripts/start-genkit-local.sh",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log"
@@ -30,6 +30,7 @@
     "form-data": "^4.0.0",
     "genkit": "^1.24.0",
     "openai": "^4.56.0",
+    "sanitize-html": "^2.19.0",
     "stripe": "^16.12.0"
   },
   "devDependencies": {

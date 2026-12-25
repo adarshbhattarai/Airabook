@@ -30,6 +30,13 @@ const MODEL_NAME = 'gemini-2.5-flash';
 
 console.log(`dY- AI Client initialized for project: ${PROJECT_ID}`);
 
+const DEFAULT_OPENAI_MODEL = 'gpt-6-luna';
+
+// OpenAI shuts gpt-4o and gpt-4.1 (and their minis) down on 2027-01-14, so a setting that still names one is not used.
+const openAIModelName = (requested = process.env.OPENAI_MODEL) => (
+  !requested || requested.startsWith('gpt-4') ? DEFAULT_OPENAI_MODEL : requested
+);
+
 let vertex = null;
 let generativeModel = null;
 let openai = null;
@@ -105,17 +112,17 @@ async function callOpenAI(prompt, options = {}) {
     throw new Error('OpenAI client not initialized');
   }
 
-  const model = options.model || process.env.OPENAI_MODEL || 'gpt-6-luna';
+  const model = openAIModelName(options.model || process.env.OPENAI_MODEL);
   const maxTokens = options.maxTokens || 1024;
   const temperature = options.temperature || 0.7;
 
   const response = await client.chat.completions.create({
     model,
     messages: [{ role: 'user', content: prompt }],
+    // gpt-6-luna rejects max_tokens, and takes a temperature only with reasoning off.
     max_completion_tokens: maxTokens,
+    reasoning_effort: 'none',
     temperature,
-    // Luna accepts a temperature only when its reasoning is off. Other models may reject this setting.
-    ...(model.startsWith('gpt-6-luna') && { reasoning_effort: 'none' }),
   });
 
   return response.choices[0].message.content;
@@ -169,7 +176,13 @@ async function callAI(prompt, options = {}) {
   throw new Error('No AI client available. Please configure OpenAI API key or Vertex AI credentials.');
 }
 
+/** The model callAI uses when no other is asked for, for usage records. */
+function activeModelName() {
+  return initOpenAI() ? openAIModelName() : MODEL_NAME;
+}
+
 module.exports = {
+  activeModelName,
   getOpenAIClient,
   getVertexAIModel,
   callOpenAI,

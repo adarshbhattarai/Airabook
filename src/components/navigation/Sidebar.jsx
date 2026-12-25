@@ -54,6 +54,7 @@ const adminSections = [
     items: [
       { name: 'Enterprise requests', icon: Building2, to: '/admin/enterprise-approvals' },
       { name: 'Users & resources', icon: Users, to: '/admin' },
+      { name: 'Usage and cost', icon: BarChart3, to: '/admin/usage' },
     ],
   },
 ];
