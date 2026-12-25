@@ -99,6 +99,45 @@ const chooseFileFromMenu = async (page, buttonName, file, buttonScope = page) =>
 };
 
 test.describe('My files upload', () => {
+  test('filters, sorts and sizes the list, and moves between location tabs with the keyboard', async ({ page }) => {
+    const api = await setupFileApi(page, {});
+    api.files = [
+      { id: 'big', name: 'Big report.pdf', documentType: 'PDF', sizeBytes: 3 * 1024 * 1024, createdAt: '2026-11-13T12:00:00Z' },
+      { id: 'small', name: 'Small notes.md', documentType: 'MARKDOWN', sizeBytes: 1024, createdAt: '2026-11-14T12:00:00Z' },
+    ].map((file) => ({ ...file, mimeType: '', scope: 'library', canDelete: true, references: [] }));
+    await signIn(page);
+    await page.goto('/files');
+    const rows = page.getByRole('table').getByRole('row');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText('Small notes.md');
+
+    await page.getByRole('columnheader', { name: /File/ }).first().getByRole('button').click();
+    await expect(rows.nth(1)).toContainText('Big report.pdf');
+
+    await page.getByLabel('Search files').fill('small');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText('Small notes.md');
+    await page.getByLabel('Search files').fill('');
+    await page.getByLabel('File type').selectOption('PDF');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText('Big report.pdf');
+    await page.getByLabel('File type').selectOption('');
+
+    await page.getByLabel('Min size (MB)').fill('1');
+    await expect(rows).toHaveCount(2);
+    await page.getByLabel('Max size (MB)').fill('0.5');
+    await expect(page.getByRole('alert')).toContainText('Enter a valid size range.');
+    await page.getByLabel('Min size (MB)').fill('');
+    await page.getByLabel('Max size (MB)').fill('');
+    await expect(rows).toHaveCount(3);
+
+    const tabs = page.getByRole('tablist', { name: 'Filter files' });
+    await tabs.getByRole('tab', { name: 'All' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(tabs.getByRole('tab', { name: 'Conversations' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'No files match these filters' })).toBeVisible();
+  });
+
   test('vectorizes PDF, Markdown, and Word independently from book creation and retries failures', async ({ page }) => {
     const api = await setupFileApi(page, {});
     api.files = ['PDF', 'MARKDOWN', 'DOCX'].map((type) => ({ id: type, name: `source.${type === 'PDF' ? 'pdf' : type === 'MARKDOWN' ? 'md' : 'docx'}`, documentType: type, mimeType: '', canDelete: true, sizeBytes: 1024 }));

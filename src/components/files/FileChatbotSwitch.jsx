@@ -8,10 +8,9 @@ export default function FileChatbotSwitch({ name, available, enabled, busy, onCh
       : enabled ? 'Website chatbot visitors can get answers from this file. Publish the chatbot again to apply changes.'
         : 'Allow website chatbot visitors to get answers from this file.';
 
-  return <label className="flex items-center gap-1.5 text-xs font-medium text-app-gray-700" title={title}>
+  return <label className="flex items-center gap-1.5 text-small text-muted-foreground" title={title}>
     <Switch aria-label={`Use ${name} in chatbot`} checked={enabled} disabled={!available || !onChange || busy}
-      onCheckedChange={(checked) => onChange?.(checked)}
-      className="h-5 w-9 data-[state=checked]:bg-app-iris data-[state=unchecked]:bg-app-gray-300 [&>span]:h-4 [&>span]:w-4 [&>span]:data-[state=checked]:translate-x-4" />
+      onCheckedChange={(checked) => onChange?.(checked)} size="sm" />
     <span>Chatbot</span>
   </label>;
 }

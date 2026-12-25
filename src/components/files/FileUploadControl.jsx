@@ -6,7 +6,7 @@ import { acceptedFilesLabel, formatFileSize, getAccountFileValidationError, uplo
 
 const makeId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `file-${Date.now()}-${Math.random()}`);
 
-const FileUploadControl = ({ accountId, scope = 'library', onChange, label = 'Add files', disabled = false, compact = false, allowRemoveReady = true }) => {
+const FileUploadControl = ({ accountId, scope = 'library', onChange, label = 'Add files', disabled = false, compact = false, buttonVariant = 'ghost', buttonClassName = 'text-app-gray-600 hover:bg-app-iris/10 hover:text-app-iris', allowRemoveReady = true }) => {
   const inputRef = useRef(null);
   const controllersRef = useRef(new Map());
   const itemsRef = useRef([]);
@@ -82,7 +82,7 @@ const FileUploadControl = ({ accountId, scope = 'library', onChange, label = 'Ad
     <input ref={inputRef} type="file" multiple accept=".pdf,.md,.markdown,.docx,application/pdf,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" aria-label="Choose files" onChange={(event) => { void uploadFiles(Array.from(event.target.files || [])); event.target.value = ''; }} />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size={compact ? 'icon' : 'sm'} aria-label={label} title={label} disabled={disabled || !accountId} className="text-app-gray-600 hover:bg-app-iris/10 hover:text-app-iris">
+        <Button type="button" variant={buttonVariant} size={compact ? 'icon' : buttonVariant === 'ghost' ? 'sm' : 'default'} aria-label={label} title={label} disabled={disabled || !accountId} className={buttonClassName}>
           {compact ? <Plus className="h-4 w-4" /> : <><Paperclip className="mr-2 h-4 w-4" />{label}</>}
         </Button>
       </DropdownMenuTrigger>

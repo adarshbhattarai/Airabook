@@ -11,7 +11,7 @@ export const Checkbox = React.forwardRef(({ className, ...props }, ref) => (
       type="checkbox"
       className={
         'peer h-full w-full cursor-pointer appearance-none rounded border border-input bg-background transition-colors ' +
-        'checked:border-primary checked:bg-primary focus-visible:outline-none focus-visible:ring-2 ' +
+        'checked:!border-primary checked:!bg-primary focus-visible:outline-none focus-visible:ring-2 ' +
         'focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ' +
         'disabled:cursor-not-allowed disabled:opacity-50'
       }

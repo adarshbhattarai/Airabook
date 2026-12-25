@@ -19,9 +19,9 @@ const StateLayout = ({ icon: Icon, title, description, children, className, ...p
 export const EmptyState = (props) => <StateLayout {...props} />;
 
 /** Says what failed and offers another try. */
-export const ErrorState = ({ title, description, onRetry, retryLabel = 'Try again', ...props }) => (
+export const ErrorState = ({ title, description, onRetry, retryLabel = 'Try again', retryTestId, retryDisabled, ...props }) => (
   <StateLayout role="alert" icon={AlertCircle} title={title} description={description} {...props}>
-    {onRetry && <Button variant="outline" onClick={onRetry}>{retryLabel}</Button>}
+    {onRetry && <Button variant="outline" data-testid={retryTestId} disabled={retryDisabled} onClick={onRetry}>{retryLabel}</Button>}
   </StateLayout>
 );
 

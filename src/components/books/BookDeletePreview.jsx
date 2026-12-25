@@ -8,7 +8,7 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const BookDeletePreview = ({ preview, loading }) => {
   if (loading) {
     return (
-      <div data-testid="book-delete-preview-loading" className="flex items-center justify-center gap-2 py-3 text-sm text-gray-500">
+      <div data-testid="book-delete-preview-loading" className="flex items-center gap-2 pt-4 text-control text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" /> Checking what will be deleted...
       </div>
     );
@@ -25,8 +25,8 @@ const BookDeletePreview = ({ preview, loading }) => {
     : 'Its album and media in the Assets Registry';
 
   return (
-    <div data-testid="book-delete-preview" className="mt-4 text-left text-sm text-gray-700">
-      <p className="font-medium text-gray-800">This permanently deletes:</p>
+    <div data-testid="book-delete-preview" className="mt-4 text-left text-control text-muted-foreground">
+      <p className="font-medium text-foreground">This permanently deletes:</p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         <li>All its chapters and pages</li>
         <li data-testid="book-delete-preview-media">{mediaLine}</li>
@@ -44,7 +44,7 @@ const BookDeletePreview = ({ preview, loading }) => {
       </ul>
       {kept.length > 0 && (
         <>
-          <p className="mt-3 font-medium text-gray-800">Stays in My files:</p>
+          <p className="mt-3 font-medium text-foreground">Stays in My files:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {kept.map((file) => (
               <li key={file.fileId} data-testid="book-delete-preview-file-kept">

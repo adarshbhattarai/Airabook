@@ -69,6 +69,9 @@ export const DialogContent = React.forwardRef(({ className, overlayClassName, ch
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+// The card look for a dialog: add it to DialogContent with a max-width.
+export const dialogCardClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto border border-border bg-card p-6 text-card-foreground shadow-appFloating";
+
 export const DialogHeader = ({ className, ...props }) => (
   <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
 );

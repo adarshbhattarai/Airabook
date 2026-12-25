@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useId, useState } from 'react';
 import { cn } from '@/lib/utils';
 
+// variant 'underline' (default) sits on a line; 'pill' fills the selected tab.
 const TabsContext = createContext(null);
 
 const useTabs = () => {
@@ -10,7 +11,7 @@ const useTabs = () => {
 };
 
 // Pass value + onValueChange to control it, or defaultValue to let it keep its own state.
-export const Tabs = ({ value, defaultValue, onValueChange, children, ...props }) => {
+export const Tabs = ({ variant = 'underline', value, defaultValue, onValueChange, children, ...props }) => {
   const id = useId();
   const [ownValue, setOwnValue] = useState(defaultValue);
   const selected = value === undefined ? ownValue : value;
@@ -20,14 +21,22 @@ export const Tabs = ({ value, defaultValue, onValueChange, children, ...props })
     onValueChange?.(next);
   };
   return (
-    <TabsContext.Provider value={{ id, selected, select }}>
+    <TabsContext.Provider value={{ id, selected, select, variant }}>
       <div {...props}>{children}</div>
     </TabsContext.Provider>
   );
 };
 
 // Left/Right, Home and End move between tabs and open them.
+/** The filled tab look, also used by filter buttons that act like tabs. */
+export const pillTabClass = (active) => cn(
+  'inline-flex h-[31px] items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-control font-medium text-muted-foreground',
+  'transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+  active && 'bg-selected text-foreground hover:bg-selected',
+);
+
 export const TabsList = React.forwardRef(({ className, onKeyDown, ...props }, ref) => {
+  const { variant } = useTabs();
   const handleKeyDown = (event) => {
     onKeyDown?.(event);
     if (event.defaultPrevented) return;
@@ -50,15 +59,16 @@ export const TabsList = React.forwardRef(({ className, onKeyDown, ...props }, re
       ref={ref}
       role="tablist"
       onKeyDown={handleKeyDown}
-      className={cn('flex items-center gap-5 border-b border-border', className)}
+      className={cn('flex items-center', variant === 'pill' ? 'flex-wrap gap-1' : 'gap-5 border-b border-border', className)}
       {...props}
     />
   );
 });
 TabsList.displayName = 'TabsList';
 
-export const TabsTrigger = React.forwardRef(({ className, value, onClick, ...props }, ref) => {
-  const { id, selected, select } = useTabs();
+// `count` is an optional muted number after the label.
+export const TabsTrigger = React.forwardRef(({ className, value, count, onClick, children, ...props }, ref) => {
+  const { id, selected, select, variant } = useTabs();
   const active = selected === value;
   return (
     <button
@@ -74,14 +84,18 @@ export const TabsTrigger = React.forwardRef(({ className, value, onClick, ...pro
         if (!event.defaultPrevented) select(value);
       }}
       className={cn(
-        '-mb-px inline-flex items-center gap-1.5 border-b-2 border-transparent py-2 text-control font-medium text-muted-foreground',
+        variant === 'pill' ? pillTabClass(active)
+          : '-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent py-2 text-control font-medium text-muted-foreground',
         'transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         'disabled:pointer-events-none disabled:opacity-50',
-        active && 'border-primary text-foreground',
+        active && variant !== 'pill' && 'border-primary text-foreground',
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+      {count !== undefined && count !== null && <span className="font-normal text-muted-foreground">{count}</span>}
+    </button>
   );
 });
 TabsTrigger.displayName = 'TabsTrigger';

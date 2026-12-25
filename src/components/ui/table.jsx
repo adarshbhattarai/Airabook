@@ -1,6 +1,10 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+// Cell sizes for list tables: a 37px header row and 45px rows.
+export const listHeadClass = "h-[37px] whitespace-nowrap px-3 text-small font-medium text-muted-foreground"
+export const listCellClass = "h-[45px] px-3 py-1.5 text-control"
+
 const Table = React.forwardRef(({ className, ...props }, ref) => (
     <div className="relative w-full overflow-auto">
         <table

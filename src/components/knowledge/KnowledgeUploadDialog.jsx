@@ -2,7 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Check, FileText, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { inputClassName } from '@/components/ui/input';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, dialogCardClass } from '@/components/ui/dialog';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const mimeTypes = {
@@ -96,42 +96,41 @@ export default function KnowledgeUploadDialog({ collections, collectionId = '', 
 
   return <Dialog open={open} onOpenChange={changeOpen}>
     <DialogTrigger asChild><Button type="button" size={triggerSize} className="gap-2" disabled={!collections.length} title={!collections.length ? 'Create a collection before adding files' : undefined}><Upload aria-hidden="true" className="h-4 w-4" />{triggerLabel}</Button></DialogTrigger>
-    <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground shadow-2xl sm:p-8" onCloseAutoFocus={onCloseAutoFocus}>
+    <DialogContent className={`${dialogCardClass} max-w-2xl`} onCloseAutoFocus={onCloseAutoFocus}>
       <DialogHeader className="pr-8 !text-left">
-        <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary"><Upload aria-hidden="true" className="h-6 w-6" /></span>
-        <DialogTitle className="!text-2xl">Upload files</DialogTitle>
-        <DialogDescription className="mt-2 !text-base leading-7 text-muted-foreground">Keep your team’s documents together in a collection.</DialogDescription>
+        <DialogTitle>Upload files</DialogTitle>
+        <DialogDescription className="mt-2 text-muted-foreground">Keep your team’s documents together in a collection.</DialogDescription>
       </DialogHeader>
       <DialogClose asChild><Button variant="ghost" size="icon" className="absolute right-3 top-3 h-8 w-8" aria-label="Close upload dialog" disabled={uploading}><X aria-hidden="true" className="h-4 w-4" /></Button></DialogClose>
-      <div className="mt-6 space-y-5">
-        <div className="space-y-2"><label htmlFor={`${id}-collection`} className="text-base font-medium">Collection</label>
+      <div className="mt-5 space-y-5">
+        <div className="space-y-2"><label htmlFor={`${id}-collection`} className="text-control font-medium">Collection</label>
           <select id={`${id}-collection`} className={inputClassName} value={destination} disabled={!!collectionId || uploading || hasUploads} onChange={(event) => { setDestination(event.target.value); setMessage(''); }}>
             <option value="">Choose a collection</option>{collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
           </select>
         </div>
         <div role="group" aria-label="File drop zone" onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true); }} onDragLeave={() => setDragging(false)}
           onDrop={(event) => { event.preventDefault(); setDragging(false); addFiles(event.dataTransfer.files); }}
-          className={`rounded-2xl border border-dashed px-4 py-7 sm:py-8 text-center ${dragging ? 'border-primary bg-primary/10' : 'border-border bg-muted/30'}`}>
-          <Upload aria-hidden="true" className="mx-auto mb-3 h-7 w-7 text-primary" />
-          <p className="text-base font-semibold">Drag and drop your documents here</p>
-          <p className="mt-2 text-sm text-muted-foreground">PDF, DOCX, MD · Maximum 5 MiB per file</p>
+          className={`rounded-card border border-dashed px-4 py-7 sm:py-8 text-center ${dragging ? 'border-primary bg-accent' : 'border-input'}`}>
+          <Upload aria-hidden="true" className="mx-auto mb-3 h-5 w-5 text-muted-foreground" />
+          <p className="text-control font-medium">Drag and drop your documents here</p>
+          <p className="mt-2 text-small text-muted-foreground">PDF, DOCX, MD · Maximum 5 MiB per file</p>
           <input ref={input} type="file" multiple accept=".pdf,.docx,.md,.markdown" className="sr-only" tabIndex={-1} aria-label="Choose upload files" disabled={uploading}
             onChange={(event) => { addFiles(event.target.files); event.target.value = ''; }} />
           <Button type="button" variant="outline" size="sm" className="mt-5" disabled={uploading} onClick={() => input.current?.click()}>Choose files</Button>
         </div>
-        {items.length > 0 && <div><p className="mb-3 text-sm font-medium">Selected files ({items.length})</p><ul aria-label="Selected files" className="max-h-56 space-y-2 overflow-y-auto">
-          {items.map((item) => <li key={item.id} className="rounded-xl border border-border p-3">
-            <div className="flex items-start gap-2"><FileText aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-primary" />
-              <div className="min-w-0 flex-1"><p className="break-all text-base font-medium">{item.file.name}</p><p className="mt-2 text-sm text-muted-foreground">{sizeLabel(item.file.size)} · {statusLabels[item.status]}</p></div>
-              {item.status === 'uploaded' && <Check aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-primary" />}
+        {items.length > 0 && <div><p className="mb-3 text-control font-medium">Selected files ({items.length})</p><ul aria-label="Selected files" className="max-h-56 space-y-2 overflow-y-auto">
+          {items.map((item) => <li key={item.id} className="rounded-card border border-border p-3">
+            <div className="flex items-start gap-2"><FileText aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1"><p className="break-all text-control font-medium">{item.file.name}</p><p className="mt-2 text-small text-muted-foreground">{sizeLabel(item.file.size)} · {statusLabels[item.status]}</p></div>
+              {item.status === 'uploaded' && <Check aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" />}
               {item.status !== 'uploaded' && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`Remove ${item.file.name}`} disabled={uploading} onClick={() => setItems((previous) => previous.filter((entry) => entry.id !== item.id))}><X aria-hidden="true" className="h-4 w-4" /></Button>}
             </div>
-            {item.error && <p role="alert" className="mt-2 text-sm text-destructive">{item.error}</p>}
+            {item.error && <p role="alert" className="mt-2 text-control text-destructive">{item.error}</p>}
           </li>)}
         </ul></div>}
-        {message && <p role="status" className="text-base text-primary">{message}</p>}
+        {message && <p role="status" className="text-control text-foreground">{message}</p>}
       </div>
-      <DialogFooter className="mt-6 gap-3 border-t border-border pt-5 sm:gap-2">
+      <DialogFooter className="mt-6 gap-2">
         <DialogClose asChild><Button type="button" variant="outline" disabled={uploading}>{hasUploads ? 'Done' : 'Cancel'}</Button></DialogClose>
         <Button type="button" disabled={uploading || !hasPendingFiles || !destination} onClick={addDocuments}>{uploading ? 'Uploading…' : hasPendingFiles && !hasNewFiles ? 'Retry failed uploads' : 'Add files'}</Button>
       </DialogFooter>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookCoverPalette, editedLabel, pagerState, toLibraryBook } from './libraryBooks.js';
+import { bookCoverColors, bookCoverPalette, editedLabel, pagerState, toLibraryBook } from './libraryBooks.js';
 
 test('a library book prefers the book document over the user document entry', () => {
   const book = toLibraryBook('b1', {
@@ -36,4 +36,11 @@ test('the pager knows its range and its ends', () => {
 test('a book keeps the same fallback cover', () => {
   assert.equal(bookCoverPalette('abc'), bookCoverPalette('abc'));
   assert.match(bookCoverPalette(), /^from-/);
+});
+
+test('a book without a cover always gets the same colors, and all colors are used', () => {
+  assert.deepEqual(bookCoverColors('book-1'), bookCoverColors('book-1'));
+  const seen = new Set(Array.from({ length: 200 }, (_, index) => bookCoverColors(`book-${index}`).backgroundColor));
+  assert.equal(seen.size, 8);
+  assert.ok(bookCoverColors().color);
 });

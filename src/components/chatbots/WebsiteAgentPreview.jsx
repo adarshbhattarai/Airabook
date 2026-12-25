@@ -99,7 +99,7 @@ export default function WebsiteAgentPreview({ configuration, onPreviewQuestion }
 
   if (!frameUrl) {
     return (
-      <div role="alert" className="flex min-h-[24rem] flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+      <div role="alert" className="flex min-h-[24rem] flex-col items-center justify-center gap-3 p-6 text-center text-small text-muted-foreground">
         <AlertTriangle aria-hidden="true" className="h-5 w-5 text-destructive" />
         <p>Chatbot Preview could not load. Check the ChatSDK frame URL configuration.</p>
       </div>
@@ -107,9 +107,9 @@ export default function WebsiteAgentPreview({ configuration, onPreviewQuestion }
   }
 
   return (
-    <div className="relative min-h-[30rem] flex-1 overflow-hidden rounded-2xl border border-border bg-muted/30">
+    <div className="relative min-h-[30rem] flex-1 overflow-hidden rounded-card border border-border bg-background">
       {frameError && (
-        <div role="alert" className="absolute inset-x-3 top-3 z-10 flex items-center gap-2 rounded-lg border border-destructive/30 bg-background/95 p-3 text-sm text-destructive shadow-sm">
+        <div role="alert" className="absolute inset-x-3 top-3 z-10 flex items-center gap-2 rounded-control border border-destructive/30 bg-background/95 p-3 text-control text-destructive shadow-sm">
           <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />{frameError}
         </div>
       )}
@@ -124,7 +124,7 @@ export default function WebsiteAgentPreview({ configuration, onPreviewQuestion }
         sandbox="allow-scripts allow-same-origin"
       />
       {!frameError && (
-        <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
+        <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-pill border border-border bg-background px-2.5 py-0.5 text-tiny text-muted-foreground">
           <Loader2 aria-hidden="true" className="mr-1 inline h-3 w-3 animate-spin" />Live preview
         </div>
       )}

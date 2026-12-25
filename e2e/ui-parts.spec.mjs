@@ -142,6 +142,19 @@ test('checkbox works through its label and the keyboard', async ({ page }) => {
   await expect(page.locator('output')).toHaveText('not picked');
 });
 
+test('a ticked checkbox is filled in every theme', async ({ page }) => {
+  for (const theme of ['light', 'dark', 'matrix']) {
+    await open(page, theme);
+    const checkbox = page.getByRole('checkbox', { name: 'Pick me' });
+    const background = () => checkbox.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const empty = await background();
+    await checkbox.check();
+    const primary = await page.getByRole('button', { name: 'default', exact: true }).evaluate((element) => getComputedStyle(element).backgroundColor);
+    await expect.poll(background, theme).toBe(primary);
+    expect(primary, theme).not.toBe(empty);
+  }
+});
+
 test('page title, empty, error and loading parts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 'light');

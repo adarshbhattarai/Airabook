@@ -316,6 +316,20 @@ test('keeps the Agent Window usable on a narrow mobile viewport', async ({ page 
   expect(dimensions.preview.width).toBeGreaterThan(240);
 });
 
+test('keeps Publish in view while the settings scroll and switches tabs with the arrow keys', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 600 });
+  await fixture(page, { direct: true });
+  await page.getByRole('switch', { name: /contact/i }).scrollIntoViewIfNeeded();
+  await page.getByTestId('website-agent-preview-frame').evaluate((element) => element.scrollIntoView({ block: 'end' }));
+  await expect(page.getByLabel('Chatbot instructions')).not.toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('tab', { name: 'Configure' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Style' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Chatbot title')).toBeVisible();
+});
+
 test('publishes both tabs once with the previous version and reloads the normalized publication', async ({ page }) => {
   const { state } = await fixture(page, { direct: true });
   await expect(editorPath(page)).toBeVisible();
@@ -341,7 +355,7 @@ test('publishes both tabs once with the previous version and reloads the normali
     collectionIds: ['collection-trekking'],
     style: { title: 'Published Gurkha Agent', primaryColor: blue },
   });
-  await expect(page.locator('footer [role="status"]')).toContainText('Your website agent has been published.');
+  await expect(page.locator('header [role="status"]')).toContainText('Your website agent has been published.');
 
   await page.goto('/e2e/fixtures/websiteAgent.html?role=OWNER&direct=1');
   await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Publish the approved travel guidance.');
@@ -372,7 +386,7 @@ test('retries a timed-out publication with the original body and idempotency key
   const retry = page.getByRole('button', { name: 'Retry Publish', exact: true });
   await expect(retry).toBeEnabled();
   await retry.click();
-  await expect(page.locator('footer [role="status"]')).toContainText('Your website agent has been published.');
+  await expect(page.locator('header [role="status"]')).toContainText('Your website agent has been published.');
   expect(state.publishRequests).toHaveLength(2);
   expect(state.publishRequests[1].headers['idempotency-key']).toBe(state.publishRequests[0].headers['idempotency-key']);
   expect(state.publishRequests[1].body).toEqual(state.publishRequests[0].body);

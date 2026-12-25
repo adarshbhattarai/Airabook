@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronDown, ChevronRight, FileText, Folder, FolderOpen }
 import { Button } from '@/components/ui/button';
 import { KnowledgeDocumentPreviewDialog } from '@/components/knowledge/KnowledgeDocumentDialog';
 
-const interactiveClass = 'rounded-md hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+const interactiveClass = 'rounded-control hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 function CollectionFolder({ collection, current, files, hasFileData, path, onPreview }) {
   const [expanded, setExpanded] = useState(current);
@@ -13,9 +13,9 @@ function CollectionFolder({ collection, current, files, hasFileData, path, onPre
   const FolderIcon = expanded ? FolderOpen : Folder;
 
   return <li>
-    <div className={`flex items-stretch rounded-md ${current ? 'bg-primary/10 text-primary' : ''}`}>
+    <div className={`flex items-stretch rounded-control ${current ? 'bg-selected' : ''}`}>
       <button type="button" aria-expanded={expanded} aria-controls={filesId} aria-current={current ? 'page' : undefined}
-        className={`${interactiveClass} flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm font-medium`}
+        className={`${interactiveClass} flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-control font-medium`}
         onClick={() => setExpanded(!expanded)}>
         <Chevron aria-hidden="true" className="h-4 w-4 shrink-0" />
         <FolderIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -28,12 +28,12 @@ function CollectionFolder({ collection, current, files, hasFileData, path, onPre
     </div>
     <ul id={filesId} role="list" hidden={!expanded} aria-label={`Files in ${collection.name}`} className="ml-4 border-l border-border pl-2">
       {expanded && (files.length ? files.map((file) => <li key={file.id}>
-        <button type="button" aria-haspopup="dialog" className={`${interactiveClass} flex min-h-9 w-full items-center gap-2 px-2 py-1.5 text-left text-sm`}
+        <button type="button" aria-haspopup="dialog" className={`${interactiveClass} flex min-h-9 w-full items-center gap-2 px-2 py-1.5 text-left text-control`}
           onClick={() => onPreview(file.id)}>
           <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
         </button>
-      </li>) : <li className="px-2 py-2 text-sm text-muted-foreground">{hasFileData ? 'No files in this collection' : 'Documents unavailable'}</li>)}
+      </li>) : <li className="px-2 py-2 text-small text-muted-foreground">{hasFileData ? 'No files in this collection' : 'Documents unavailable'}</li>)}
     </ul>
   </li>;
 }
@@ -92,18 +92,18 @@ export default function KnowledgeCollectionSwitcher({ accountId, collection, col
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpenMode(null);
       }}>
-      <Button ref={trigger} type="button" variant="ghost" aria-label="Browse collection files and switch collections"
+      <Button ref={trigger} type="button" variant="outline" aria-label="Browse collection files and switch collections"
         aria-expanded={isOpen} aria-controls={panelId}
-        className="h-11 gap-1.5 rounded-xl bg-primary/10 px-3 text-primary hover:bg-primary/20 hover:text-primary aria-expanded:bg-primary/20"
+        className="gap-1.5 aria-expanded:bg-accent"
         onPointerEnter={(event) => {
           if (event.pointerType === 'mouse') setOpenMode((mode) => mode ?? 'hover');
         }}
         onClick={() => setOpenMode((mode) => mode === 'toggle' ? null : 'toggle')}>
-        <FolderOpen aria-hidden="true" className="h-5 w-5" />
+        <FolderOpen aria-hidden="true" className="h-4 w-4" />
         <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
       </Button>
       <div hidden={!isOpen} className="absolute left-0 top-full z-20 w-80 max-w-[calc(100vw-2.5rem)] pt-1">
-        <section ref={panel} id={panelId} aria-label="Collection shortcuts" className="max-h-[min(23rem,55dvh)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
+        <section ref={panel} id={panelId} aria-label="Collection shortcuts" className="max-h-[min(23rem,55dvh)] overflow-y-auto overscroll-contain rounded-menu border border-border bg-popover p-1.5 text-popover-foreground shadow-appCard">
           <ul role="list" aria-label="Collections" className="space-y-0.5">
             {orderedCollections.map((item) => <CollectionFolder key={item.id} collection={item} current={item.id === collection.id}
               files={filesByCollection.get(item.id) || []} hasFileData={hasFileData} path={collectionPath(item.id)} onPreview={preview} />)}

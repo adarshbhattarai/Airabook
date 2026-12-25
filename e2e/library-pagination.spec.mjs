@@ -101,6 +101,21 @@ test.describe('Library pagination', () => {
     await expect(page.getByTestId('library-range')).toHaveText('9–16 of 19 books');
   });
 
+  test('a book without a cover image keeps a readable colored cover in every theme', async ({ page }) => {
+    await signIn(page);
+    for (const theme of ['light', 'dark', 'matrix']) {
+      await page.evaluate((value) => localStorage.setItem('airabook-theme', value), theme);
+      await page.goto('/books');
+      await expect(page.locator('html')).toHaveClass(new RegExp(`theme-${theme}`));
+      const cover = cards(page).first().locator('span[style*="background-color"]').first();
+      const colors = await cover.evaluate((element) => {
+        const title = [...element.querySelectorAll('span')].find((node) => node.textContent === 'Library book 19' && !node.children.length);
+        return { chosen: element.style.color, title: getComputedStyle(title).color };
+      });
+      expect(colors.title, theme).toBe(colors.chosen);
+    }
+  });
+
   test('lists shared books in their own tab', async ({ page }) => {
     await signIn(page);
     await page.goto('/books');

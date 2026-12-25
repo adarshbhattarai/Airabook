@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, dialogCardClass,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -69,7 +69,7 @@ export default function TestQuestionDialog({ draft, onSave, onClose }) {
     <Dialog open onOpenChange={(open) => { if (!open && !submitting.current) onClose(); }}>
       <DialogContent
         data-testid="test-question-dialog"
-        className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-5 text-foreground shadow-2xl sm:p-6"
+        className={`${dialogCardClass} max-w-lg`}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           (draft.question && !draft.id && needsAnswer ? answerInput : questionInput).current?.focus();
@@ -90,17 +90,17 @@ export default function TestQuestionDialog({ draft, onSave, onClose }) {
             <Textarea ref={questionInput} id={`${id}-question`} data-testid="test-question-input" rows={2} maxLength={4000} value={question} disabled={saving}
               placeholder="e.g. How many days is the trek?" aria-invalid={Boolean(errors.question)} aria-describedby={errors.question ? `${id}-question-error` : undefined}
               onChange={(event) => { setQuestion(event.target.value); setErrors({}); }} />
-            {errors.question && <p id={`${id}-question-error`} role="alert" className="text-xs text-destructive">{errors.question}</p>}
+            {errors.question && <p id={`${id}-question-error`} role="alert" className="text-small text-destructive">{errors.question}</p>}
           </div>
 
           <fieldset className="space-y-2" disabled={saving}>
-            <legend className="text-sm font-medium">What should the chatbot do?</legend>
+            <legend className="text-control font-medium">What should the chatbot do?</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {BEHAVIORS.map((behavior) => (
-                <label key={behavior.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${expectedBehavior === behavior.value ? 'border-app-iris bg-app-iris/5' : 'border-border hover:bg-muted/60'}`}>
+                <label key={behavior.value} className={`flex cursor-pointer items-start gap-3 rounded-card border p-3 ${expectedBehavior === behavior.value ? 'border-primary bg-accent' : 'border-border hover:bg-accent'}`}>
                   <input type="radio" name={`${id}-behavior`} value={behavior.value} aria-label={behavior.title} checked={expectedBehavior === behavior.value}
-                    onChange={() => { setExpectedBehavior(behavior.value); setErrors({}); }} className="mt-0.5 h-4 w-4 accent-app-iris" />
-                  <span className="min-w-0"><span className="block text-sm font-medium">{behavior.title}</span><span className="mt-0.5 block text-xs text-muted-foreground">{behavior.help}</span></span>
+                    onChange={() => { setExpectedBehavior(behavior.value); setErrors({}); }} className="mt-0.5 h-4 w-4 accent-primary" />
+                  <span className="min-w-0"><span className="block text-control font-medium">{behavior.title}</span><span className="mt-0.5 block text-small text-muted-foreground">{behavior.help}</span></span>
                 </label>
               ))}
             </div>
@@ -111,11 +111,11 @@ export default function TestQuestionDialog({ draft, onSave, onClose }) {
             <Textarea ref={answerInput} id={`${id}-answer`} data-testid="test-answer-input" rows={3} maxLength={2000} value={expectedAnswer} disabled={saving}
               placeholder="e.g. 4 to 6 days" aria-invalid={Boolean(errors.expectedAnswer)} aria-describedby={`${id}-answer-help`}
               onChange={(event) => { setExpectedAnswer(event.target.value); setErrors({}); }} />
-            <p id={`${id}-answer-help`} className="text-xs text-muted-foreground">Include only the facts that matter. The chatbot can use different words.</p>
-            {errors.expectedAnswer && <p role="alert" className="text-xs text-destructive">{errors.expectedAnswer}</p>}
+            <p id={`${id}-answer-help`} className="text-small text-muted-foreground">Include only the facts that matter. The chatbot can use different words.</p>
+            {errors.expectedAnswer && <p role="alert" className="text-small text-destructive">{errors.expectedAnswer}</p>}
           </div>}
 
-          {errors.form && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{errors.form}</p>}
+          {errors.form && <p role="alert" className="rounded-control border border-destructive/30 bg-destructive/10 px-3 py-2 text-control text-destructive">{errors.form}</p>}
           <DialogFooter className="gap-2 sm:gap-0">
             <Button type="button" variant="outline" disabled={saving} data-testid="test-question-cancel" onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={saving} aria-busy={saving} data-testid="test-question-save">{saving ? 'Saving…' : 'Save question'}</Button>
