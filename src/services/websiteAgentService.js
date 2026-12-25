@@ -18,3 +18,20 @@ export const publishWebsiteAgent = ({ accountId, request, idempotencyKey, signal
   `${pathFor(accountId)}/publications`, request,
   { headers: { 'Idempotency-Key': idempotencyKey }, signal },
 );
+
+const testQuestionPath = (accountId, id) => `${pathFor(accountId)}/test-questions${id ? `/${encodeURIComponent(id)}` : ''}`;
+const testRunPath = (accountId, id) => `${pathFor(accountId)}/test-runs${id ? `/${encodeURIComponent(id)}` : ''}`;
+
+export const listTestQuestions = ({ accountId, signal }) => apiService.get(testQuestionPath(accountId), { signal });
+
+export const createTestQuestion = ({ accountId, question }) => apiService.post(testQuestionPath(accountId), question);
+
+export const updateTestQuestion = ({ accountId, id, question }) => apiService.put(testQuestionPath(accountId, id), question);
+
+export const deleteTestQuestion = ({ accountId, id }) => apiService.delete(testQuestionPath(accountId, id));
+
+export const startTestRun = ({ accountId, configuration }) => apiService.post(testRunPath(accountId), { configuration });
+
+export const listTestRuns = ({ accountId, signal }) => apiService.get(testRunPath(accountId), { signal });
+
+export const getTestRun = ({ accountId, id, signal }) => apiService.get(testRunPath(accountId, id), { signal });
