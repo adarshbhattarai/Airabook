@@ -345,6 +345,11 @@ const AlbumDetail = () => {
     }
   };
 
+  // An album without a book belongs to its owner. Only a book album needs the book's owner looked up.
+  const resolveUploadOwner = async () => (hasBook
+    ? resolveStorageUploadAuthorization({ targetId: bookId, actorUid: user?.uid || '' })
+    : { storageOwnerUid: album.accessPermission?.ownerId, targetKind: 'standalone_album' });
+
   const handleUpdateAlbum = async (e) => {
     e.preventDefault();
     if (!editingName.trim()) return;
@@ -353,35 +358,38 @@ const AlbumDetail = () => {
     let coverUploadPath = '';
     let coverAuthTrace = null;
     try {
-      let coverImageUrl = album.coverImage;
+      // Undefined leaves the saved cover alone. The server may have chosen one since this page loaded.
+      let newCoverImage;
 
       // Upload new cover if selected
       if (editingCover) {
         await auth.currentUser?.getIdToken(true);
-        coverAuthTrace = await resolveStorageUploadAuthorization({
-          targetId: bookId,
-          actorUid: user?.uid || '',
-        });
+        coverAuthTrace = await resolveUploadOwner();
         const storageOwnerUid = coverAuthTrace.storageOwnerUid || user.uid;
         coverUploadPath = `${storageOwnerUid}/albums/${bookId}/cover_${Date.now()}_${editingCover.name}`;
         const storageRef = ref(storage, coverUploadPath);
         const uploadTask = await uploadBytesResumable(storageRef, editingCover);
-        coverImageUrl = await getDownloadURL(uploadTask.ref);
+        newCoverImage = await getDownloadURL(uploadTask.ref);
+      } else if (album.coverImage && !coverPreview) {
+        newCoverImage = null;
       }
 
       const updateAlbumFn = httpsCallable(functions, 'updateAlbum');
-      await updateAlbumFn({
-        albumId: bookId,
-        name: editingName,
-        coverImage: coverImageUrl,
-      });
+      const coverChanged = newCoverImage !== undefined;
+      const { data } = await updateAlbumFn({ albumId: bookId, name: editingName, ...(coverChanged && { newCoverImage }) });
+      // Only a server that keeps photos which are also the cover knows `newCoverImage` and reports it as saved.
+      const coverSaved = coverChanged && data?.coverImage !== undefined;
 
       setAlbum(prev => ({
         ...prev,
         name: editingName,
-        coverImage: coverImageUrl,
+        ...(coverSaved && { coverImage: newCoverImage }),
       }));
-      toast({ title: 'Success', description: 'Asset updated successfully.' });
+      if (coverChanged && !coverSaved) {
+        toast({ title: 'Cover not changed', description: 'The name was saved, but the cover could not be changed. Please try again later.', variant: 'destructive' });
+      } else {
+        toast({ title: 'Success', description: 'Asset updated successfully.' });
+      }
       setEditModalOpen(false);
     } catch (error) {
       if (editingCover && coverUploadPath) {
@@ -440,10 +448,7 @@ const AlbumDetail = () => {
     setUploading(true);
     const mediaType = file.type.startsWith('video') ? 'video' : 'image';
     const uniqueFileName = `${Date.now()}_${file.name}`;
-    // An album without a book belongs to its owner. Only a book album needs the book's owner looked up.
-    const authTrace = hasBook
-      ? await resolveStorageUploadAuthorization({ targetId: bookId, actorUid: user?.uid || '' })
-      : { storageOwnerUid: album.accessPermission?.ownerId, targetKind: 'standalone_album' };
+    const authTrace = await resolveUploadOwner();
     const storageOwnerUid = authTrace.storageOwnerUid || user.uid;
     // Construct path to match mediaProcessor expectation: {userId}/{bookId}/{chapterId}/{pageId}/media/{type}/{filename}
     // For albums, we use albumId as bookId, and '_album_' as placeholders for chapter/page
