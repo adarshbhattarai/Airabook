@@ -9,6 +9,8 @@ const login = async (page) => {
   await page.getByPlaceholder(/email address/i).fill(email);
   await page.getByPlaceholder(/password/i).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  // Opening another page before sign-in finishes would cancel it.
+  await page.waitForURL((url) => !url.pathname.includes('login'), { timeout: 20000 });
 };
 
 /** Answers the summary call, so a test does not depend on which books already have movies. */
