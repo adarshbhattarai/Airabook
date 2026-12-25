@@ -4,11 +4,11 @@ import { cva } from 'class-variance-authority';
 import React from 'react';
 
 const buttonVariants = cva(
-	'inline-flex items-center justify-center rounded-[4px] text-base font-semibold ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+	'inline-flex items-center justify-center rounded-control text-control font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
 	{
 		variants: {
 			variant: {
-				default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+				default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
 				destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive/90',
 				outline:
@@ -18,19 +18,19 @@ const buttonVariants = cva(
 				ghost: 'hover:bg-accent hover:text-accent-foreground',
 				link: 'text-primary underline-offset-4 hover:underline',
         appPrimary:
-          'app-primary-btn bg-[var(--app-action)] text-[var(--app-action-text)] hover:bg-[var(--app-action-hover)] border border-[var(--app-action-border)] shadow-sm',
+          'app-primary-btn bg-[var(--app-action)] text-[var(--app-action-text)] hover:bg-[var(--app-action-hover)] border border-[var(--app-action-border)]',
         appOutline:
-          'border border-app-iris text-app-iris bg-transparent hover:bg-app-iris hover:text-white',
+          'border border-app-iris text-app-iris bg-transparent hover:bg-app-iris hover:text-[var(--app-action-text)]',
         appGhost:
           'text-app-gray-600 hover:bg-app-gray-100',
         appSuccess:
-          'bg-[var(--app-action)] text-white hover:bg-[var(--app-action-hover)] focus-visible:ring-[var(--app-action-ring)] shadow-sm',
+          'bg-[var(--app-action)] text-[var(--app-success-text)] hover:bg-[var(--app-action-hover)] focus-visible:ring-[var(--app-action-ring)]',
 			},
 			size: {
-				default: 'h-11 px-5 py-2.5',
-				sm: 'h-10 px-4 text-sm',
-				lg: 'h-12 px-7',
-				icon: 'h-11 w-11',
+				default: 'h-control px-3.5',
+				sm: 'h-[29px] px-2.5 text-small',
+				lg: 'h-10 px-5',
+				icon: 'h-control w-control',
 			},
 		},
 		defaultVariants: {

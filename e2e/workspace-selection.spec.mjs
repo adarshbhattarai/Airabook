@@ -1599,8 +1599,8 @@ test('Enterprise request submission uses only canonical request APIs and does no
   // Prime an empty request cache before submitting, then verify it is refreshed.
   await expect(page.getByText('You have not submitted an Enterprise registration request.')).toBeVisible();
   await page.getByRole('link', { name: 'Request workspace', exact: true }).click();
-  await expect(page.getByLabel('Enterprise name', { exact: true })).toHaveCSS('border-radius', '6px');
-  await expect(page.getByRole('button', { name: 'Submit for System Administrator approval' })).toHaveCSS('border-radius', '4px');
+  await expect(page.getByLabel('Enterprise name', { exact: true })).toHaveCSS('border-radius', '7px');
+  await expect(page.getByRole('button', { name: 'Submit for System Administrator approval' })).toHaveCSS('border-radius', '7px');
   await page.getByLabel('Enterprise name', { exact: true }).fill('Example Business');
   await page.getByLabel('Requested workspace URL', { exact: true }).fill('example-business');
   await page.getByLabel('Enterprise website', { exact: true }).fill('https://example.test');
@@ -2177,7 +2177,7 @@ test('Enterprise choice opens the shared dashboard and Administration survives r
   const second = { ...enterprise, id: 'team-two', name: 'Second Team', slug: 'team-two' };
   const state = await fixture(page, { accounts: [personal, enterprise, second] });
   await login(page);
-  await expect(page.getByRole('button', { name: 'Second Team', exact: true })).toHaveCSS('border-radius', '4px');
+  await expect(page.getByRole('button', { name: 'Second Team', exact: true })).toHaveCSS('border-radius', '7px');
   await page.getByRole('button', { name: 'Second Team', exact: true }).click();
   await expect(page).toHaveURL(/\/v2\/enterprise-home\?accountId=team-two$/);
   await expect(page.getByRole('heading', { name: 'Dashboard page' })).toBeVisible();
@@ -2445,8 +2445,8 @@ test('Invitations page preserves the desktop sidebar and top navigation through 
   await expect(page.getByRole('button', { name: 'Open profile menu' })).toBeVisible();
   await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Invitations for you' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Request workspace', exact: true })).toHaveCSS('border-radius', '4px');
-  await expect(page.locator('article').first()).toHaveCSS('border-radius', '24px');
+  await expect(page.getByRole('link', { name: 'Request workspace', exact: true })).toHaveCSS('border-radius', '7px');
+  await expect(page.locator('article').first()).toHaveCSS('border-radius', '10px');
   await page.screenshot({ path: '/tmp/airabook-invitations-with-layout.png' });
   await page.reload();
   await expect(page.locator('aside')).toBeVisible();
@@ -2694,7 +2694,7 @@ for (const [mode, initialRoute] of [['Personal', '/dashboard'], ['Enterprise', '
     const state = await fixture(page, { signedIn: true, systemRole: 'SYSTEM_ADMIN', initialRoute });
     await openProfileWorkspaces(page);
     await expect(page.getByRole('menu')).toHaveCount(1);
-    await expect(page.getByRole('menu')).toHaveCSS('border-radius', '6px');
+    await expect(page.getByRole('menu')).toHaveCSS('border-radius', '9px');
     const menuBox = await page.getByRole('menu').boundingBox();
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
     expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);

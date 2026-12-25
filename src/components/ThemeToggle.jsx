@@ -17,7 +17,7 @@ const themeOptions = [
   {
     value: 'light',
     label: 'Light',
-    description: 'Original bright look',
+    description: 'Clean and white',
     icon: SunMedium,
   },
   {
@@ -29,7 +29,7 @@ const themeOptions = [
   {
     value: 'dark',
     label: 'Dark',
-    description: 'Black with green text',
+    description: 'Neutral dark gray',
     icon: MoonStar,
   },
 ];
@@ -48,8 +48,8 @@ const ThemeToggle = ({ align = 'end', variant = 'ghost', className }) => {
         <Button
           variant={variant}
           className={cn(
-            'flex items-center gap-2 rounded-full px-3 text-sm font-medium',
-            theme !== 'light'
+            'flex items-center gap-2 rounded-full px-3 font-medium',
+            theme === 'matrix'
               ? 'bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20 border border-emerald-400/30'
               : 'text-app-gray-900 hover:bg-app-gray-100',
             className,

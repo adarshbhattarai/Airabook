@@ -33,7 +33,7 @@ const AppHeader = () => {
   const searchTimeoutRef = useRef(null);
   const searchRunRef = useRef(0);
 
-  const isNeonTheme = theme !== 'light';
+  const isNeonTheme = theme === 'matrix';
   const pendingInvitesCount = Math.max(0, Number(appUser?.notificationCounters?.pendingInvites || 0));
   const { request: enterpriseRequest, dismiss: dismissEnterpriseRequest } = useEnterpriseOnboardingNotification();
   const notificationCount = pendingInvitesCount + (enterpriseRequest ? 1 : 0);

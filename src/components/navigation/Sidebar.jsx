@@ -127,7 +127,7 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
         aria-label={isAdmin ? 'Airabook Admin home' : isEnterprise ? 'Airabook Enterprise home' : 'Airabook Personal home'}
         className={`flex items-center gap-2 px-4 pt-4 pb-6 ${collapsed ? 'justify-center px-0' : ''}`}
       >
-        <div className="sidebar-brand-mark h-9 w-9 min-w-[36px] rounded-2xl bg-app-iris text-white flex items-center justify-center text-lg font-semibold shadow-appCard overflow-hidden">
+        <div className="sidebar-brand-mark h-9 w-9 min-w-[36px] rounded-card bg-brand text-white flex items-center justify-center text-lg font-semibold overflow-hidden">
           <img
             src="/brand/airabook-mark.svg"
             alt="Airabook logo"
@@ -171,11 +171,11 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
                       const isActiveRoute = isActive || isBookDetailRoute;
 
                       return [
-                        'flex items-center gap-3 px-3 py-2 text-sm rounded-xl border-l-4 transition-colors',
+                        'sidebar-link flex h-control items-center gap-3 px-3 text-control rounded-control transition-colors',
                         collapsed ? 'justify-center px-0' : '',
                         isActiveRoute
-                          ? 'bg-app-iris/10 border-app-iris text-app-iris font-medium'
-                          : 'border-transparent text-app-gray-600 hover:bg-app-gray-50 hover:text-app-gray-900',
+                          ? 'sidebar-link-active bg-selected text-foreground font-medium'
+                          : 'text-app-gray-600 hover:bg-accent hover:text-app-gray-900',
                       ].join(' ');
                     }}
                     onClick={onNavigate}
@@ -196,7 +196,7 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
         {!isAdmin && <button
           type="button"
           onClick={openUsageDialog}
-          className={`flex items-center gap-3 px-3 py-2 text-sm text-app-gray-600 hover:bg-app-gray-50 rounded-xl w-full transition-colors ${collapsed ? 'justify-center' : ''}`}
+          className={`flex items-center gap-3 px-3 py-2 text-sm text-app-gray-600 hover:bg-accent rounded-control w-full transition-colors ${collapsed ? 'justify-center' : ''}`}
           title={collapsed ? 'Usage' : ''}
         >
           <BarChart3 className="h-4 w-4 min-w-[16px]" />
@@ -214,7 +214,7 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
             type="button"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={toggleCollapse}
-            className={`flex items-center gap-3 px-3 py-2 text-sm text-app-gray-500 hover:bg-app-gray-50 rounded-xl w-full transition-colors ${collapsed ? 'justify-center' : ''}`}
+            className={`flex items-center gap-3 px-3 py-2 text-sm text-app-gray-500 hover:bg-accent rounded-control w-full transition-colors ${collapsed ? 'justify-center' : ''}`}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
@@ -231,7 +231,7 @@ const SidebarContent = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode 
       </div>
 
       <Dialog open={usageDialogOpen} onOpenChange={setUsageDialogOpen}>
-        <DialogContent className="max-w-lg rounded-3xl bg-white p-6 shadow-xl">
+        <DialogContent className="max-w-lg rounded-dialog border bg-card p-6 shadow-appFloating">
           <DialogHeader>
             <DialogTitle>Current usage</DialogTitle>
             <DialogDescription>
@@ -350,7 +350,7 @@ const Sidebar = ({ open, onClose, mode: suppliedMode }) => {
     <>
       {/* Desktop sidebar */}
       <aside
-        className={`hidden md:flex flex-col bg-white border-r border-app-gray-300 shadow-sm transition-all duration-300 ${collapsed ? 'w-20' : 'w-64'
+        className={`hidden md:flex app-sidebar flex-col bg-sidebar border-r border-border transition-all duration-300 ${collapsed ? 'w-20' : 'w-64'
           } matrix-surface-soft`}
       >
         <SidebarContent collapsed={collapsed} toggleCollapse={toggleCollapse} isMobile={false} mode={mode} />
@@ -365,7 +365,7 @@ const Sidebar = ({ open, onClose, mode: suppliedMode }) => {
             className="fixed inset-0 bg-black/30"
             onClick={onClose}
           />
-          <div className="relative z-50 h-full w-72 bg-white border-r border-app-gray-300 shadow-appCard matrix-surface-soft">
+          <div className="relative z-50 h-full app-sidebar w-72 bg-sidebar border-r border-border shadow-appCard matrix-surface-soft">
             <SidebarContent onNavigate={onClose} collapsed={false} isMobile={true} mode={mode} />
           </div>
         </div>

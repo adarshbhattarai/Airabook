@@ -72,8 +72,8 @@ test('required verification gates approval and a passed review unlocks it', asyn
   await page.getByRole('button', { name: 'Review', exact: true }).click();
   await expect(page.getByText('A passed verification is required before approval.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve Enterprise' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Approve Enterprise' })).toHaveCSS('border-radius', '4px');
-  await expect(page.getByLabel('Verification outcome')).toHaveCSS('border-radius', '6px');
+  await expect(page.getByRole('button', { name: 'Approve Enterprise' })).toHaveCSS('border-radius', '7px');
+  await expect(page.getByLabel('Verification outcome')).toHaveCSS('border-radius', '7px');
   await page.getByRole('button', { name: 'Record verification' }).click();
   await expect(page.getByRole('button', { name: 'Approve Enterprise' })).toBeEnabled();
   expect(state.calls.find((call) => call.path.endsWith('/verifications') && call.method === 'POST').body)

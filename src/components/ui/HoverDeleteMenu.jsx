@@ -28,7 +28,7 @@ const HoverDeleteMenu = ({ onDelete, side = 'left' }) => {
         type="button"
         variant="ghost"
         size="icon"
-        className="h-7 w-7 data-[state=open]:bg-violet-100"
+        className="h-7 w-7 data-[state=open]:bg-accent"
         onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
         onClick={(e) => {
           e.stopPropagation();
@@ -39,11 +39,11 @@ const HoverDeleteMenu = ({ onDelete, side = 'left' }) => {
       </Button>
 
       {isOpen && (
-        <div className={`absolute top-full mt-1 w-28 bg-white rounded-md shadow-2xl z-[9999] border ${side === 'right' ? 'right-0' : 'left-0'}`}>
+        <div className={`absolute top-full mt-1 w-28 bg-popover rounded-menu shadow-appCard z-[9999] border ${side === 'right' ? 'right-0' : 'left-0'}`}>
           <Button
             type="button"
             variant="ghost"
-            className="w-full justify-start text-red-600 hover:bg-red-50 hover:text-red-700 text-sm px-2 py-1.5"
+            className="w-full justify-start text-destructive hover:bg-destructive/10 hover:text-destructive px-2"
             onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
             onClick={handleDeleteClick}
           >
