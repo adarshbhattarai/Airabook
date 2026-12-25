@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Image as ImageIcon, Video, Loader2, Trash2, UploadCloud, Edit, X, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { auth, firestore, storage } from '@/lib/firebase';
+import { albumMedia } from '@/lib/albumMedia';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
@@ -97,9 +98,11 @@ const AlbumDetail = () => {
   const [album, setAlbum] = useState(null);
   const [loading, setLoading] = useState(true);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewIndex, setPreviewIndex] = useState(0);
-  const [previewType, setPreviewType] = useState('image'); // 'image' or 'video'
-  const [allMedia, setAllMedia] = useState([]); // Combined images and videos for preview
+  const [previewKey, setPreviewKey] = useState('');
+  const [mediaToDelete, setMediaToDelete] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // The grid and the preview share this list, and every action names its item, never its position.
+  const allMedia = useMemo(() => albumMedia(album, convertToEmulatorURL), [album]);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingAlbumDelete, setConfirmingAlbumDelete] = useState(false);
   const [deletingMedia, setDeletingMedia] = useState(false);
@@ -114,6 +117,7 @@ const AlbumDetail = () => {
   const [canEditAlbum, setCanEditAlbum] = useState(false);
   const [canDeleteAlbumAssets, setCanDeleteAlbumAssets] = useState(false);
   const [permissionHint, setPermissionHint] = useState('');
+  const [hasBook, setHasBook] = useState(false);
   const fileInputRef = useRef(null);
   const coverInputRef = useRef(null);
 
@@ -146,6 +150,7 @@ const AlbumDetail = () => {
 
       try {
         setLoading(true);
+        setLoadFailed(false);
         // Query single album document
         const albumRef = doc(firestore, 'albums', bookId);
         console.log('Album reference:', albumRef.path);
@@ -161,7 +166,7 @@ const AlbumDetail = () => {
             description: `Album not found for ID: ${bookId}. The album may not exist yet.`,
             variant: 'destructive',
           });
-          // Don't navigate away immediately - let user see the error
+          setLoadFailed(true);
           return;
         }
 
@@ -172,12 +177,12 @@ const AlbumDetail = () => {
 
         const albumOwnerId = albumData?.accessPermission?.ownerId || '';
         const isAlbumOwner = !!user?.uid && albumOwnerId === user.uid;
-        let hasBook = false;
+        let linkedToBook = false;
         let canManageBookMedia = false;
         try {
           const bookSnap = await getDoc(doc(firestore, 'books', bookId));
           if (bookSnap.exists()) {
-            hasBook = true;
+            linkedToBook = true;
             const bookData = bookSnap.data() || {};
             const isOwner = bookData.ownerId === user.uid || bookData.members?.[user.uid] === 'Owner';
             const isCoAuthor = bookData.members?.[user.uid] === 'Co-author';
@@ -188,9 +193,10 @@ const AlbumDetail = () => {
           console.warn('Failed to resolve book permissions for album upload:', permErr);
         }
 
-        const uploadAllowed = hasBook ? canManageBookMedia : isAlbumOwner;
+        setHasBook(linkedToBook);
+        const uploadAllowed = linkedToBook ? canManageBookMedia : isAlbumOwner;
         const editAllowed = isAlbumOwner;
-        const deleteAllowed = !hasBook && isAlbumOwner;
+        const deleteAllowed = !linkedToBook && isAlbumOwner;
 
         setCanUploadMedia(uploadAllowed);
         setCanEditAlbum(editAllowed);
@@ -198,11 +204,11 @@ const AlbumDetail = () => {
 
         if (!uploadAllowed) {
           setPermissionHint(
-            hasBook
+            linkedToBook
               ? 'You need owner access or co-author media permission to upload here.'
               : 'Only the album owner can upload media to this asset.'
           );
-        } else if (hasBook) {
+        } else if (linkedToBook) {
           setPermissionHint('This album is linked to a book. Delete the book to remove this album.');
         } else if (!deleteAllowed) {
           setPermissionHint('Only the album owner can delete this asset.');
@@ -214,30 +220,8 @@ const AlbumDetail = () => {
         console.log('Images array:', albumData.images);
         console.log('Videos array:', albumData.videos);
 
-        // Combine images and videos for preview navigation
-        // Handle both old string format and new object format {url, storagePath}
-        const images = (albumData.images || []).map(item => {
-          const url = typeof item === 'string' ? item : item.url;
-          return {
-            url: convertToEmulatorURL(url),
-            storagePath: typeof item === 'string' ? null : item.storagePath,
-            type: 'image'
-          };
-        });
-        const videos = (albumData.videos || []).map(item => {
-          const url = typeof item === 'string' ? item : item.url;
-          return {
-            url: convertToEmulatorURL(url),
-            storagePath: typeof item === 'string' ? null : item.storagePath,
-            type: 'video'
-          };
-        });
-        setAllMedia([...images, ...videos]);
-
-        console.log('Extracted images:', images);
-        console.log('Extracted videos:', videos);
-        console.log('All media:', [...images, ...videos]);
       } catch (error) {
+        setLoadFailed(true);
         console.error('Error fetching album:', error);
         console.error('Error details:', {
           code: error.code,
@@ -257,28 +241,22 @@ const AlbumDetail = () => {
     fetchAlbum();
   }, [bookId, navigate, toast, user]);
 
-  const openPreview = (index, type) => {
-    // Find index in combined media array
-    const images = album.images || [];
-    const videos = album.videos || [];
-
-    if (type === 'image') {
-      setPreviewIndex(index);
-    } else {
-      setPreviewIndex(images.length + index);
-    }
-    setPreviewType(type);
+  const openPreview = (item) => {
+    setPreviewKey(item.key);
     setPreviewOpen(true);
   };
 
   const closePreview = () => setPreviewOpen(false);
-  const requestDelete = () => setConfirmingDelete(true);
+  const requestDelete = (item) => {
+    setMediaToDelete(item);
+    setConfirmingDelete(true);
+  };
   const cancelDelete = () => setConfirmingDelete(false);
   const requestAlbumDelete = () => setConfirmingAlbumDelete(true);
   const cancelAlbumDelete = () => setConfirmingAlbumDelete(false);
 
   const handleDelete = async () => {
-    const item = allMedia[previewIndex];
+    const item = mediaToDelete;
     if (!item || !item.storagePath) {
       toast({ title: 'Delete failed', description: 'Missing media reference.', variant: 'destructive' });
       setConfirmingDelete(false);
@@ -299,19 +277,6 @@ const AlbumDetail = () => {
       const deletedStoragePath = item.storagePath;
       const deletedType = item.type;
       const deletedUrl = item.url;
-
-      setAllMedia((prev) => {
-        const next = prev.filter((_, idx) => idx !== previewIndex);
-        // Keep previewIndex safe in case user re-opens preview quickly
-        if (previewIndex >= next.length && next.length > 0) {
-          setPreviewIndex(next.length - 1);
-          setPreviewType(next[next.length - 1]?.type || 'image');
-        } else if (next.length === 0) {
-          setPreviewIndex(0);
-          setPreviewType('image');
-        }
-        return next;
-      });
 
       setAlbum((prev) => {
         if (!prev) return prev;
@@ -475,10 +440,10 @@ const AlbumDetail = () => {
     setUploading(true);
     const mediaType = file.type.startsWith('video') ? 'video' : 'image';
     const uniqueFileName = `${Date.now()}_${file.name}`;
-    const authTrace = await resolveStorageUploadAuthorization({
-      targetId: bookId,
-      actorUid: user?.uid || '',
-    });
+    // An album without a book belongs to its owner. Only a book album needs the book's owner looked up.
+    const authTrace = hasBook
+      ? await resolveStorageUploadAuthorization({ targetId: bookId, actorUid: user?.uid || '' })
+      : { storageOwnerUid: album.accessPermission?.ownerId, targetKind: 'standalone_album' };
     const storageOwnerUid = authTrace.storageOwnerUid || user.uid;
     // Construct path to match mediaProcessor expectation: {userId}/{bookId}/{chapterId}/{pageId}/media/{type}/{filename}
     // For albums, we use albumId as bookId, and '_album_' as placeholders for chapter/page
@@ -570,13 +535,6 @@ const AlbumDetail = () => {
               return updated;
             });
 
-            // Update allMedia for preview
-            setAllMedia(prev => [...prev, {
-              url: convertToEmulatorURL(downloadURL),
-              storagePath,
-              type: mediaType
-            }]);
-
             toast({ title: 'Upload Success', description: `"${file.name}" uploaded.` });
           } catch (error) {
             console.error('Local state update error:', error);
@@ -588,18 +546,17 @@ const AlbumDetail = () => {
     );
   };
 
+  const previewIndex = allMedia.findIndex((item) => item.key === previewKey);
+  const previewItem = allMedia[previewIndex] || null;
+
   const goPrev = () => {
-    if (allMedia.length === 0) return;
-    const newIndex = (previewIndex - 1 + allMedia.length) % allMedia.length;
-    setPreviewIndex(newIndex);
-    setPreviewType(allMedia[newIndex].type);
+    if (!previewItem) return;
+    setPreviewKey(allMedia[(previewIndex - 1 + allMedia.length) % allMedia.length].key);
   };
 
   const goNext = () => {
-    if (allMedia.length === 0) return;
-    const newIndex = (previewIndex + 1) % allMedia.length;
-    setPreviewIndex(newIndex);
-    setPreviewType(allMedia[newIndex].type);
+    if (!previewItem) return;
+    setPreviewKey(allMedia[(previewIndex + 1) % allMedia.length].key);
   };
 
   // Keyboard navigation for preview
@@ -614,24 +571,20 @@ const AlbumDetail = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [previewOpen, allMedia.length, previewIndex]);
 
-  const previewItem = allMedia[previewIndex] || null;
-  // Handle both old string format and new object format {url, storagePath}
-  // Convert URLs to emulator format if needed
-  const images = (album?.images || []).map(item => {
-    const url = typeof item === 'string' ? item : item.url;
-    return {
-      url: convertToEmulatorURL(url),
-      storagePath: typeof item === 'string' ? null : item.storagePath,
-    };
-  }).filter(item => item.url); // Filter out null/undefined URLs
-  const videos = (album?.videos || []).map(item => {
-    const url = typeof item === 'string' ? item : item.url;
-    return {
-      url: convertToEmulatorURL(url),
-      storagePath: typeof item === 'string' ? null : item.storagePath,
-    };
-  }).filter(item => item.url); // Filter out null/undefined URLs
+  const images = allMedia.filter((item) => item.type === 'image');
+  const videos = allMedia.filter((item) => item.type === 'video');
   const hasMedia = images.length > 0 || videos.length > 0;
+
+  if (loadFailed && !loading) {
+    return (
+      <div className="text-center py-16">
+        <ImageIcon className="h-16 w-16 mx-auto text-gray-400 mb-4" />
+        <h1 className="text-2xl font-bold text-gray-700 mb-2">This album could not be opened</h1>
+        <p className="text-gray-600 mb-6">It may have been deleted, or you may not have access to it.</p>
+        <Button variant="appPrimary" onClick={() => navigate('/media')}>Back to assets</Button>
+      </div>
+    );
+  }
 
   if (loading || !album) {
     return (
@@ -766,7 +719,7 @@ const AlbumDetail = () => {
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.3, delay: index * 0.05 }}
-                      onClick={() => openPreview(index, 'image')}
+                      onClick={() => openPreview(item)}
                       className="relative aspect-square bg-gray-200 rounded-lg overflow-hidden cursor-pointer group hover:shadow-xl transition-all duration-300"
                     >
                       <img
@@ -787,9 +740,7 @@ const AlbumDetail = () => {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            setPreviewIndex(index);
-                            setPreviewType('image');
-                            requestDelete();
+                            requestDelete(item);
                           }}
                           className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 group-hover:bg-red-600 transition-all"
                         >
@@ -817,7 +768,7 @@ const AlbumDetail = () => {
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ duration: 0.3, delay: index * 0.05 }}
-                      onClick={() => openPreview(index, 'video')}
+                      onClick={() => openPreview(item)}
                       className="relative aspect-square bg-gray-200 rounded-lg overflow-hidden cursor-pointer group hover:shadow-xl transition-all duration-300"
                     >
                       <video
@@ -840,9 +791,7 @@ const AlbumDetail = () => {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            setPreviewIndex(images.length + index);
-                            setPreviewType('video');
-                            requestDelete();
+                            requestDelete(item);
                           }}
                           className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-2 opacity-0 group-hover:opacity-100 group-hover:bg-red-600 transition-all"
                         >
