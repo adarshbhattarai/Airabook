@@ -14,7 +14,7 @@ const AppHeader = () => {
       <HeaderSearch />
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
-        <NotificationsMenu pageSize={15} />
+        <NotificationsMenu pageSize={15} backdrop />
       </div>
     </header>
   );

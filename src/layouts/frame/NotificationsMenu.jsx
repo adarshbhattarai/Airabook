@@ -38,8 +38,11 @@ const Invitation = ({ item, busy, onAction }) => (
   </div>
 );
 
-/** The bell and its panel, used by the desktop and phone headers. */
-const NotificationsMenu = ({ pageSize, className }) => {
+/**
+ * The bell and its panel, used by the desktop and phone headers. With `backdrop`, the first
+ * click outside only closes the panel and does not reach the page underneath.
+ */
+const NotificationsMenu = ({ pageSize, className, backdrop = false }) => {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
@@ -64,7 +67,7 @@ const NotificationsMenu = ({ pageSize, className }) => {
         type="button"
         size="icon"
         variant="ghost"
-        className={cn('relative text-muted-foreground', className)}
+        className={cn('relative text-muted-foreground', backdrop && 'z-50', className)}
         aria-label="Notifications"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
@@ -77,6 +80,7 @@ const NotificationsMenu = ({ pageSize, className }) => {
         )}
       </Button>
 
+      {open && backdrop && <div aria-hidden="true" className="fixed inset-0 z-40" onClick={close} />}
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-96 max-w-[calc(100vw-5rem)] rounded-card border border-border bg-popover shadow-appCard">
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">

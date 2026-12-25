@@ -2785,6 +2785,22 @@ for (const mobile of [false, true]) {
   });
 }
 
+test('the first click outside the desktop notifications panel only closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard', notificationPreview: { notifications: [] } });
+  const panel = page.getByText('No notifications yet');
+  const books = page.locator('aside').getByRole('link', { name: 'Books', exact: true });
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await expect(panel).toBeVisible();
+  const box = await books.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await books.click();
+  await expect(page).toHaveURL(/\/books$/);
+  expect(state.crashes).toEqual([]);
+});
+
 for (const mobile of [false, true]) {
   test(`Deleting an enterprise notification persists on ${mobile ? 'mobile' : 'desktop'} without affecting other users`, async ({ page }) => {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
