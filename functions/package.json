@@ -5,7 +5,7 @@
     "serve": "firebase emulators:start --only functions",
     "shell": "firebase functions:shell",
     "start": "npm run shell",
-    "test": "node --test tests/ai-client.test.cjs tests/chapter-summary-suggestions.test.cjs tests/book-deletion-cleanup.test.cjs tests/publications.test.cjs tests/render-storage.test.cjs",
+    "test": "node --test tests/ai-client.test.cjs tests/page-search.test.cjs tests/chapter-summary-suggestions.test.cjs tests/book-deletion-cleanup.test.cjs tests/publications.test.cjs tests/render-storage.test.cjs",
     "genkit:local": "bash ./scripts/start-genkit-local.sh",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log"

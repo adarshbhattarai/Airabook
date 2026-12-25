@@ -1,3 +1,5 @@
+const { EMBEDDING_MODEL } = require('../utils/embeddingsClient');
+
 let cachedBookPagesRetriever = null;
 
 const getBookPagesRetriever = ({ ai, z, db, generateEmbeddings }) => {
@@ -28,6 +30,8 @@ const getBookPagesRetriever = ({ ai, z, db, generateEmbeddings }) => {
       try {
         const snapshot = await coll
           .where('createdBy', '==', userId)
+          // Vectors of another model cannot be compared with this one.
+          .where('embeddingModel', '==', EMBEDDING_MODEL)
           .findNearest('embeddings', queryEmbedding, {
             limit: k,
             distanceMeasure: 'COSINE',
