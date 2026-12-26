@@ -172,16 +172,19 @@ const DashboardTalk3DView = ({ bookId, chapterId, pageId }) => {
           <MicIcon className={cn('h-6 w-6', status === 'connecting' && 'animate-spin')} />
         </button>
 
-        <p className="dashboard-talk-status" aria-live="polite">{statusCopy.label}</p>
-        <p className="dashboard-talk-status-sub">{statusCopy.helper}</p>
-        <VoiceIdSelector
-          voices={voices}
-          selectedVoiceId={selectedVoiceId}
-          onChange={setSelectedVoiceId}
-          disabled={isActive}
-          loading={isVoiceOptionsLoading}
-          className="pointer-events-auto relative z-20 mt-3 w-full max-w-xs"
-        />
+        <div className="w-full max-w-xs rounded-card border border-border bg-popover px-4 py-3 text-popover-foreground shadow-appCard">
+          <p className="text-body font-medium" aria-live="polite">{statusCopy.label}</p>
+          <p className="text-small text-muted-foreground">{statusCopy.helper}</p>
+          <VoiceIdSelector
+            voices={voices}
+            selectedVoiceId={selectedVoiceId}
+            onChange={setSelectedVoiceId}
+            disabled={isActive}
+            loading={isVoiceOptionsLoading}
+            className="pointer-events-auto relative z-20 mt-3 w-full text-left"
+            selectClassName="max-md:h-10"
+          />
+        </div>
       </div>
     </div>
   );

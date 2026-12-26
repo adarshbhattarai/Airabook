@@ -28,10 +28,10 @@ const MessageContent = ({
   return (
     <div className="space-y-3">
       {hasStreamingContent ? (
-        <div className="rounded-xl border border-app-iris/15 bg-white/60">
+        <div className="rounded-card border border-border">
           <button
             type="button"
-            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.16em] text-app-iris"
+            className="flex w-full items-center justify-between gap-3 rounded-card px-3 py-2 text-left text-small font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-[40px]"
             onClick={() => setIsThinkingOpen((current) => !current)}
           >
             <span className="inline-flex items-center gap-2">
@@ -41,9 +41,9 @@ const MessageContent = ({
             {isThinkingOpen ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
           </button>
           {isThinkingOpen ? (
-            <div className="border-t border-app-iris/10 px-3 py-3">
+            <div className="border-t border-border px-3 py-2.5">
               <div className={cn(
-                'whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-xs leading-5 text-app-gray-600',
+                'whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-xs leading-5 text-muted-foreground',
                 streamingClassName,
               )}
               >
@@ -65,7 +65,7 @@ const MessageContent = ({
       ) : null}
 
       {!hasContent && isStreaming && !hasStreamingContent ? (
-        <div className="text-xs text-app-gray-500">Waiting for first tokens...</div>
+        <div className="text-small text-muted-foreground">Waiting for first tokens...</div>
       ) : null}
     </div>
   );

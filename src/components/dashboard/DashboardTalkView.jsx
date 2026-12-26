@@ -114,17 +114,18 @@ const DashboardTalkView = ({
           <MicIcon className={cn('h-7 w-7', status === 'connecting' && 'animate-spin')} />
         </button>
 
-        <p className="dashboard-talk-status" aria-live="polite">
-          {statusCopy.label}
-        </p>
-        <p className="dashboard-talk-status-sub">{statusCopy.helper}</p>
+        <div>
+          <p className="text-body font-medium text-foreground" aria-live="polite">{statusCopy.label}</p>
+          <p className="text-small text-muted-foreground">{statusCopy.helper}</p>
+        </div>
         <VoiceIdSelector
           voices={voices}
           selectedVoiceId={selectedVoiceId}
           onChange={setSelectedVoiceId}
           disabled={isActive}
           loading={isVoiceOptionsLoading}
-          className="mt-3 w-full max-w-xs"
+          className="mt-3 w-full max-w-xs text-left"
+          selectClassName="max-md:h-10"
         />
       </div>
     </div>

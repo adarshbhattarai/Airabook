@@ -78,7 +78,7 @@ const FileUploadControl = ({ accountId, scope = 'library', onChange, label = 'Ad
 
   const remove = (localId) => { controllersRef.current.get(localId)?.abort(); update((current) => current.filter((item) => item.localId !== localId)); };
 
-  return <div className="space-y-2">
+  return <div className={compact ? 'flex flex-col items-start gap-2' : 'space-y-2'}>
     <input ref={inputRef} type="file" multiple accept=".pdf,.md,.markdown,.docx,application/pdf,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" aria-label="Choose files" onChange={(event) => { void uploadFiles(Array.from(event.target.files || [])); event.target.value = ''; }} />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
