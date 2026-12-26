@@ -59,6 +59,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     await writeDoc(`books/${bookId}/movieJobs/job1/runs/run1`, { status: 'COMPLETED' });
     await writeDoc(`books/${bookId}/movies/mov1`, { status: 'CLIPS_READY' });
     await writeDoc(`books/${bookId}/movieBriefs/hash1`, { json: '{}' });
+    await writeDoc(`books/${bookId}/bookDrafts/bd_1`, { status: 'CHAPTER_READY' });
     await writeDoc(`publications/book_${bookId}`, { kind: 'book', bookId, title });
     await writeDoc(`publications/book_${bookId}/versions/v1/parts/0001`, { html: '<p>Hi</p>' });
     await writeDoc(`users/${UID}`, {
@@ -140,6 +141,8 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
       && (await listDocIds(`books/${bookId}/movieJobs/job1/runs`)).length === 0, 'movieJobs and runs should be deleted');
     await eventually(async () => (await listDocIds(`books/${bookId}/movies`)).length === 0
       && (await listDocIds(`books/${bookId}/movieBriefs`)).length === 0, 'movies and their briefs should be deleted');
+    await eventually(async () => (await listDocIds(`books/${bookId}/bookDrafts`)).length === 0,
+      'outlines and chapters that Aira was writing should be deleted');
 
     // Exactly the two media uploads, the clip and the movie come back, and nothing is refunded a second time.
     await eventually(async () => (await readDoc(`users/${UID}`)).quotaCounters.storageBytesUsed <= before - 2000 - renderBytes,
