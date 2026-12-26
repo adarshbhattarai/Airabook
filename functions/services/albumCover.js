@@ -60,4 +60,35 @@ async function deleteUnusedCover({ db, bucket, albumId, bookId, ownerId, oldCove
   }
 }
 
-module.exports = { storagePathOf, unusedCoverPath, deleteUnusedCover };
+/**
+ * Deletes the cover of an album or a book that was just deleted, when the owner uploaded it as a cover and no other
+ * album, book or published page uses it. Call it after the documents are gone. A failure keeps the file.
+ */
+async function deleteCoverOfDeleted({ db, bucket, id, ownerId, cover, log = console }) {
+  try {
+    if (!unusedCoverPath({ oldCover: cover, albumId: id, ownerId })) return { deleted: false };
+    const find = async (name, field, value) => (await db.collection(name).where(field, "==", value).get()).docs.map((doc) => doc.data());
+    const [albums, ...others] = await Promise.all([
+      find("albums", "accessPermission.ownerId", ownerId),
+      find("albums", "coverImage", cover),
+      find("books", "ownerId", ownerId),
+      find("books", "coverImageUrl", cover),
+      find(PUBLICATIONS, "coverUrl", cover),
+    ]);
+    const path = unusedCoverPath({
+      oldCover: cover,
+      albumId: id,
+      ownerId,
+      album: { images: albums.flatMap((album) => album.images || []), videos: albums.flatMap((album) => album.videos || []) },
+      otherLinks: [...albums, ...others.flat()].flatMap((data) => [data.coverImage, data.coverImageUrl, data.coverUrl]),
+    });
+    if (path) await bucket.file(path).delete({ ignoreNotFound: true });
+    log.log(path ? `Deleted the cover ${path}` : `Kept the cover file of ${id}`);
+    return { deleted: !!path };
+  } catch (err) {
+    log.warn(`Could not delete the cover of ${id}:`, err?.message);
+    return { deleted: false };
+  }
+}
+
+module.exports = { storagePathOf, unusedCoverPath, deleteUnusedCover, deleteCoverOfDeleted };

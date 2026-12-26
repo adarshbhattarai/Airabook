@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { deleteUnusedCover, storagePathOf, unusedCoverPath } = require("../services/albumCover");
+const { deleteCoverOfDeleted, deleteUnusedCover, storagePathOf, unusedCoverPath } = require("../services/albumCover");
 
 const link = (path, token = "t1") => `https://firebasestorage.googleapis.com/v0/b/bucket/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 const PHOTO = "owner/a1/_album_/_album_/media/image/1_beach.png";
@@ -73,4 +73,40 @@ test("a book's old cover is deleted once the book, its album and its published p
 
 test("an error while checking keeps the file and does not fail the update", async () => {
   assert.deepEqual(await run({}, { db: { collection: () => { throw new Error("offline"); } } }), []);
+});
+
+/** Runs deleteCoverOfDeleted for the deleted album a1 and lists the deleted files. */
+const runDeleted = async (docs, change = {}) => {
+  const deleted = [];
+  const db = {
+    collection: (name) => ({
+      where: (field, op, value) => ({
+        get: async () => ({
+          docs: Object.entries(docs)
+            .filter(([path, data]) => path.startsWith(`${name}/`) && field.split(".").reduce((at, key) => at?.[key], data) === value)
+            .map(([, data]) => ({ data: () => data })),
+        }),
+      }),
+    }),
+  };
+  const bucket = { file: (path) => ({ delete: async () => { deleted.push(path); } }) };
+  await deleteCoverOfDeleted({ db, bucket, id: "a1", ownerId: "owner", cover: link(COVER), log: { log() {}, warn() {} }, ...change });
+  return deleted;
+};
+
+test("the cover of a deleted album goes when nothing else uses it", async () => {
+  assert.deepEqual(await runDeleted({}), [COVER]);
+  assert.deepEqual(await runDeleted({ "albums/a2": album() }), [COVER]);
+  assert.deepEqual(await runDeleted({ "albums/a2": album({ coverImage: link(COVER, "t2") }) }), []);
+  assert.deepEqual(await runDeleted({ "albums/a2": album({ videos: [link(COVER)] }) }), []);
+  assert.deepEqual(await runDeleted({ "albums/a1": album({ coverImage: link(COVER) }) }), [], "the album could not be deleted");
+  assert.deepEqual(await runDeleted({ "books/b2": { ownerId: "someone", coverImageUrl: link(COVER) } }), []);
+});
+
+test("the cover of a deleted album is kept when it is not clearly the owner's", async () => {
+  assert.deepEqual(await runDeleted({}, { ownerId: undefined }), []);
+  assert.deepEqual(await runDeleted({}, { cover: link("someone/covers/1.png") }), []);
+  assert.deepEqual(await runDeleted({}, { cover: "https://images.example/beach.png" }), []);
+  assert.deepEqual(await runDeleted({}, { cover: null }), []);
+  assert.deepEqual(await runDeleted({}, { db: { collection: () => { throw new Error("offline"); } } }), []);
 });

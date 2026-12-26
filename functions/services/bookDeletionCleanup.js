@@ -13,6 +13,7 @@
  */
 
 const { deleteBookPublications } = require("./publicationService");
+const { deleteCoverOfDeleted } = require("./albumCover");
 
 const BOOK_DELETIONS = "bookDeletions";
 const MEDIA_SEGMENTS = ["/media/image/", "/media/video/"];
@@ -74,8 +75,9 @@ async function queueSpringCleanup({ db, FieldValue, bookId, bookData }) {
  * Remove albums/{bookId}. Pages in OTHER books that embed this album's media lose those items,
  * and users lose the album from accessibleAlbums. The album document goes first so that
  * onMediaDelete finds no album and does not decrement storage a second time.
+ * An album that belongs to another account than the book is left alone.
  */
-async function deleteBookAlbum({ db, bookId, userIds, log = console }) {
+async function deleteBookAlbum({ db, bookId, ownerId: bookOwnerId, userIds, log = console }) {
   const albumRef = db.collection("albums").doc(bookId);
   const albumSnap = await albumRef.get();
   const affectedUsers = new Set(userIds);
@@ -86,6 +88,10 @@ async function deleteBookAlbum({ db, bookId, userIds, log = console }) {
   if (albumSnap.exists) {
     const album = albumSnap.data() || {};
     const ownerId = album.accessPermission?.ownerId;
+    if (ownerId && ownerId !== bookOwnerId) {
+      log.log(`bookDeletion: kept album ${bookId}, it belongs to another account`);
+      return { albumDeleted: false, pagesCleaned, uploaderIds, otherOwnerId: ownerId };
+    }
     if (ownerId) affectedUsers.add(ownerId);
     Object.keys(album.accessPermission?.members || {}).forEach((uid) => affectedUsers.add(uid));
 
@@ -93,7 +99,7 @@ async function deleteBookAlbum({ db, bookId, userIds, log = console }) {
     for (const item of [...(album.images || []), ...(album.videos || [])]) {
       if (!item || typeof item !== "object" || !item.storagePath) continue;
       const [uploader, pathBookId] = String(item.storagePath).split("/");
-      if (pathBookId === bookId && isSafeId(uploader) && !uploaderIds.includes(uploader)) uploaderIds.push(uploader);
+      if (ownerId && pathBookId === bookId && isSafeId(uploader) && !uploaderIds.includes(uploader)) uploaderIds.push(uploader);
       for (const usage of item.usedIn || []) {
         if (!usage?.bookId || usage.bookId === bookId || !usage.chapterId || !usage.pageId) continue;
         const key = `${usage.bookId}/${usage.chapterId}/${usage.pageId}`;
@@ -266,8 +272,9 @@ async function cleanupDeletedBook({ db, bucket, FieldValue, bookId, bookData, lo
   await step("springCleanup", () => queueSpringCleanup({ db, FieldValue, bookId, bookData }).then(() => ({ queued: true })));
   // Before the media goes, so nobody opens a public copy with missing pictures.
   await step("publications", () => deleteBookPublications({ db, bookId }));
-  await step("album", () => deleteBookAlbum({ db, bookId, userIds, log }));
+  await step("album", () => deleteBookAlbum({ db, bookId, ownerId: bookData?.ownerId, userIds, log }));
   (result.album?.uploaderIds || []).forEach((uid) => userIds.add(uid));
+  if (result.album?.otherOwnerId) userIds.delete(result.album.otherOwnerId);
   await step("storage", async () => {
     const { files, countedBytes } = await listBookStorage({ bucket, bookId, userIds, log });
     let created = false;
@@ -283,6 +290,12 @@ async function cleanupDeletedBook({ db, bucket, FieldValue, bookId, bookData, lo
     return { deletedObjects, countedBytes: deletedCountedBytes };
   });
   await step("storageUsage", () => applyStorageRelease({ db, bookId }));
+  // After the album and the published copies are gone, so only uses elsewhere keep the cover.
+  if (bookData?.coverImageUrl) {
+    await step("cover", () => deleteCoverOfDeleted({
+      db, bucket, id: bookId, ownerId: bookData.ownerId, cover: bookData.coverImageUrl, log,
+    }));
+  }
   await step("subcollections", () => deleteBookSubcollections({ db, bookId }));
   return result;
 }
