@@ -15,3 +15,8 @@ export const albumMedia = (album, resolveUrl = (url) => url) => {
   });
   return [...entries(album?.images, 'image'), ...entries(album?.videos, 'video')];
 };
+
+export const mediaCountLabel = (count) => {
+  if (!count) return 'No media yet';
+  return `${count} ${count === 1 ? 'item' : 'items'}`;
+};
