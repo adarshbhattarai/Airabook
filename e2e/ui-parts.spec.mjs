@@ -149,7 +149,14 @@ test('a ticked checkbox is filled in every theme', async ({ page }) => {
     const background = () => checkbox.evaluate((element) => getComputedStyle(element).backgroundColor);
     const empty = await background();
     await checkbox.check();
-    const primary = await page.getByRole('button', { name: 'default', exact: true }).evaluate((element) => getComputedStyle(element).backgroundColor);
+    // The theme's primary color. Filled buttons have their own color in matrix.
+    const primary = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.backgroundColor = 'hsl(var(--primary))';
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
     await expect.poll(background, theme).toBe(primary);
     expect(primary, theme).not.toBe(empty);
   }

@@ -8,7 +8,8 @@ const buttonVariants = cva(
 	{
 		variants: {
 			variant: {
-				default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+				default:
+          'bg-[var(--app-action)] text-[var(--app-action-text)] shadow-[inset_0_0_0_1px_var(--app-action-border)] hover:bg-[var(--app-action-hover)]',
 				destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive/90',
 				outline:
@@ -24,7 +25,7 @@ const buttonVariants = cva(
         appGhost:
           'text-app-gray-600 hover:bg-app-gray-100',
         appSuccess:
-          'bg-[var(--app-action)] text-[var(--app-success-text)] hover:bg-[var(--app-action-hover)] focus-visible:ring-[var(--app-action-ring)]',
+          'bg-[var(--app-action)] text-[var(--app-success-text)] shadow-[inset_0_0_0_1px_var(--app-action-border)] hover:bg-[var(--app-action-hover)] focus-visible:ring-[var(--app-action-ring)]',
 			},
 			size: {
 				default: 'h-control px-3.5',
