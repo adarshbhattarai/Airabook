@@ -138,6 +138,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     "books/b1/movieJobs/j1": { status: "DONE" },
     "books/b1/movieJobs/j1/runs/r1": { status: "DONE" },
     "books/b1/movies/mov1": { status: "CLIPS_READY" },
+    "books/b1/movies/mov1/versions/ex_1": { items: [] },
     "books/b1/movieBriefs/hash1": { json: "{}" },
     "books/b1/chapters/c9": { title: "missed" },
     "books/b1/chapters/c9/pages/p9": { title: "missed" },
@@ -151,6 +152,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     "coauthor/books/b1/chapters/c1/pages/p1/music/n2.mp3": 400,
     "renders/b1/c1/p1/job/out.mp4": 7000,
     "renders/b1/movies/mov1/out.mp4": 9000,
+    "renders/b1/movies/mov1/ex_1/movie.mp4": 9000,
     "owner/other/x/media/image/keep.jpg": 10,
     "owner/b10/c/p/media/image/not-this-book.jpg": 10,
     "owner/books/b10/chapters/c/pages/p/narration/not-this-book.mp3": 10,
@@ -191,7 +193,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     ["owner/b10/c/p/media/image/not-this-book.jpg",
       "owner/books/b10/chapters/c/pages/p/narration/not-this-book.mp3", "owner/other/x/media/image/keep.jpg"]);
   assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 5000 - 1075);
-  assert.equal(result.storage.deletedObjects, 8);
+  assert.equal(result.storage.deletedObjects, 9);
 
   for (const key of db.docs.keys()) assert.ok(!key.startsWith("books/b1/"), `left behind ${key}`);
   assert.ok(db.recursiveDeleted.indexOf("books/b1/chapters/c9/pages")
