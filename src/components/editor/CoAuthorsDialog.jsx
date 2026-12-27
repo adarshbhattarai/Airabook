@@ -148,13 +148,13 @@ export default function CoAuthorsDialog({
                         <div className="flex items-center gap-2">
                           <p className="font-medium text-foreground truncate">{searchUser.displayName || 'Unknown User'}</p>
                           {isOwnerResult && (
-                            <span className="coauthor-search-result-badge coauthor-search-result-badge-owner text-[10px] px-2 py-0.5 rounded-full">Owner</span>
+                            <span className="coauthor-search-result-badge coauthor-search-result-badge-owner text-[10px] px-2 py-0.5 rounded-control">Owner</span>
                           )}
                           {isCoAuthorResult && (
-                            <span className="coauthor-search-result-badge coauthor-search-result-badge-member text-[10px] px-2 py-0.5 rounded-full">Already co-author</span>
+                            <span className="coauthor-search-result-badge coauthor-search-result-badge-member text-[10px] px-2 py-0.5 rounded-control">Already co-author</span>
                           )}
                           {isSelfResult && (
-                            <span className="coauthor-search-result-badge coauthor-search-result-badge-self text-[10px] px-2 py-0.5 rounded-full">Your account</span>
+                            <span className="coauthor-search-result-badge coauthor-search-result-badge-self text-[10px] px-2 py-0.5 rounded-control">Your account</span>
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground truncate">{searchUser.email}</p>
@@ -204,7 +204,7 @@ export default function CoAuthorsDialog({
                             <p className="text-sm font-medium text-foreground">{coAuthorUser.displayName || 'Unknown User'}</p>
                             <p className="text-xs text-muted-foreground">{coAuthorUser.email}</p>
                           </div>
-                          <span className="rounded-full bg-secondary px-2 py-0.5 text-tiny text-secondary-foreground">Co-author</span>
+                          <span className="rounded-control bg-secondary px-2 py-0.5 text-tiny text-secondary-foreground">Co-author</span>
                         </div>
                         {collaborationPermissions.canRemoveCoAuthors && (
                           <Button

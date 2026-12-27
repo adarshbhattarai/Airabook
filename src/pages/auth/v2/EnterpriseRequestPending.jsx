@@ -47,7 +47,7 @@ const EnterpriseRequestPending = () => {
     <PageContent className="max-w-2xl">
       <div className="text-center">
         <span className="mx-auto flex h-[46px] w-[46px] items-center justify-center rounded-card border border-border text-muted-foreground"><Icon aria-hidden="true" className="h-5 w-5" /></span>
-        <WorkspaceBadge status={requestStatus || "SUBMITTED"} className="mt-4 rounded-control">{state.label}</WorkspaceBadge>
+        <WorkspaceBadge status={requestStatus || "SUBMITTED"} className="mt-4">{state.label}</WorkspaceBadge>
         <h1 className="mt-3 text-title text-foreground">{state.title}</h1>
         <p className="mt-1.5 break-words text-control text-muted-foreground">{request ? <>Your request for <strong className="font-semibold text-foreground">{request.requestedSlug}.airabook.com</strong> is {requestStatus === 'SUBMITTED' ? 'waiting for a System Administrator' : requestStatus === 'UNDER_REVIEW' ? 'being reviewed by a System Administrator' : requestStatus === 'VERIFIED' ? 'verified and awaiting a final decision' : requestStatus === 'APPROVED' ? 'approved' : requestStatus === 'DECLINED' ? 'declined' : 'cancelled'}.</> : 'Your request status is not available yet. Open the workspace hub to refresh it.'}</p>
       </div>
@@ -69,7 +69,7 @@ const RequestStatusStep = ({ icon: Icon, title, description, complete = false, a
   <div className="flex items-start gap-3">
     <span data-tone={declined ? 'danger' : complete ? 'success' : active ? 'warning' : 'neutral'} className="workspace-tone workspace-badge flex h-9 w-9 shrink-0 items-center justify-center rounded-card border"><Icon className="h-4 w-4" /></span>
     <div className="min-w-0 text-left">
-      <p className="text-body font-semibold text-foreground">{title}{active && <WorkspaceBadge tone="warning" className="ml-2 rounded-control">Current</WorkspaceBadge>}</p>
+      <p className="text-body font-semibold text-foreground">{title}{active && <WorkspaceBadge tone="warning" className="ml-2">Current</WorkspaceBadge>}</p>
       <p className="mt-0.5 text-control text-muted-foreground">{description}</p>
     </div>
   </div>

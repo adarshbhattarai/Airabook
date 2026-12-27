@@ -34,7 +34,7 @@ export function PublicationCard({ item }) {
     >
       <div className="relative">
         <PublicationCover title={item.title} coverUrl={item.coverUrl} className="aspect-[4/3] rounded-xl transition-shadow group-hover:shadow-appCard" />
-        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">
+        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-control bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">
           <Icon aria-hidden="true" className="h-3 w-3" fill={movie ? 'currentColor' : 'none'} />
           {movie ? 'Movie' : 'Book'}
         </span>

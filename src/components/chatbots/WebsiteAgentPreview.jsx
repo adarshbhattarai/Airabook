@@ -124,7 +124,7 @@ export default function WebsiteAgentPreview({ configuration, onPreviewQuestion }
         sandbox="allow-scripts allow-same-origin"
       />
       {!frameError && (
-        <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-pill border border-border bg-background px-2.5 py-0.5 text-tiny text-muted-foreground">
+        <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-control border border-border bg-background px-2.5 py-0.5 text-tiny text-muted-foreground">
           <Loader2 aria-hidden="true" className="mr-1 inline h-3 w-3 animate-spin" />Live preview
         </div>
       )}

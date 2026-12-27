@@ -13,7 +13,7 @@ import { bookMovieAction } from '@/lib/bookMovie';
 import { editedLabel } from '@/lib/libraryBooks';
 import { cn } from '@/lib/utils';
 
-const badgeClass = 'inline-flex items-center gap-1.5 rounded-pill bg-black/70 px-2 py-0.5 text-tiny font-medium text-white backdrop-blur-sm';
+const badgeClass = 'inline-flex items-center gap-1.5 rounded-control bg-black/70 px-2 py-0.5 text-tiny font-medium text-white backdrop-blur-sm';
 
 /** One book in the library. `book` comes from `useLibraryBooks`. */
 const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = false }) => {

@@ -136,7 +136,7 @@ export default function PublishDialog({ bookId, open, onOpenChange, onChanged })
                         <span className="block text-control font-medium">{id === 'movie' ? 'Movie' : 'Book'}</span>
                         <span className="mt-0.5 block text-small text-muted-foreground">{summary(id, item)}</span>
                       </span>
-                      {item.published && <span className="shrink-0 rounded-full border border-border bg-card px-2 py-0.5 text-tiny text-card-foreground" data-testid={`publish-live-${id}`}>Public</span>}
+                      {item.published && <span className="shrink-0 rounded-control border border-border bg-card px-2 py-0.5 text-tiny text-card-foreground" data-testid={`publish-live-${id}`}>Public</span>}
                     </label>
                   );
                 })}
