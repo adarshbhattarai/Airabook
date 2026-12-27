@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, dialogCardClass } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -139,44 +139,42 @@ const EditBookModal = ({ isOpen, onClose, book, onUpdate }) => {
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-[500px] bg-white rounded-2xl shadow-lg p-8">
-                <DialogHeader>
-                    <DialogTitle className="text-xl">Edit Book Details</DialogTitle>
+            <DialogContent className={`${dialogCardClass} sm:max-w-[500px]`}>
+                <DialogHeader className="mb-4">
+                    <DialogTitle>Edit Book Details</DialogTitle>
                     <DialogDescription>
                         Update your book's title and cover image.
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="grid gap-6 py-4">
+                <div className="grid gap-5 py-2">
                     {/* Title Input */}
-                    <div className="space-y-3">
-                        <Label htmlFor="title" className="text-base">Book Title</Label>
+                    <div className="space-y-2">
+                        <Label htmlFor="title">Book Title</Label>
                         <Input
                             id="title"
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder="Enter book title"
-                            className="h-11"
                         />
                     </div>
 
                     {/* Subtitle Input */}
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                            <Label htmlFor="subtitle" className="text-base">Subtitle</Label>
-                            <span className="text-xs text-app-gray-500">Optional</span>
+                            <Label htmlFor="subtitle">Subtitle</Label>
+                            <span className="text-xs text-muted-foreground">Optional</span>
                         </div>
                         <Input
                             id="subtitle"
                             value={subtitle}
                             onChange={(e) => setSubtitle(e.target.value)}
                             placeholder="A short phrase to add flavor"
-                            className="h-11"
                         />
                     </div>
 
                     {/* Layout Mode Selector */}
-                    {/*<div className="space-y-3">*/}
+                    {/*<div className="space-y-2">*/}
                     {/*    <Label htmlFor="layoutMode" className="text-base">Book Layout</Label>*/}
                     {/*    <select*/}
                     {/*        id="layoutMode"*/}
@@ -188,23 +186,23 @@ const EditBookModal = ({ isOpen, onClose, book, onUpdate }) => {
                     {/*        /!*<option value="a4">A4 (Print Ready)</option>*!/*/}
                     {/*        /!*<option value="scrapbook">Scrapbook (Square 1:1)</option>*!/*/}
                     {/*    </select>*/}
-                    {/*    <p className="text-xs text-app-gray-500">*/}
+                    {/*    <p className="text-xs text-muted-foreground">*/}
                     {/*        Controls the page shape in the editor.*/}
                     {/*    </p>*/}
                     {/*</div>*/}
 
                     {/* Cover Image Upload */}
-                    <div className="space-y-3">
-                        <Label className="text-base">Cover Image</Label>
+                    <div className="space-y-2">
+                        <Label>Cover Image</Label>
                         <div className="flex items-start gap-6">
                             <div className="relative group">
-                                <div className={`w-32 h-44 rounded-xl border-2 border-dashed border-app-gray-300 flex flex-col items-center justify-center overflow-hidden bg-app-gray-50 transition-colors ${!coverImagePreview ? 'hover:bg-app-gray-100 hover:border-app-violet/50' : 'border-solid border-app-gray-200'}`}>
+                                <div className={`w-32 h-44 rounded-card border border-dashed border-input flex flex-col items-center justify-center overflow-hidden bg-muted transition-colors ${!coverImagePreview ? 'hover:bg-accent' : 'border-solid border-border'}`}>
                                     {coverImagePreview ? (
                                         <img src={coverImagePreview} alt="Cover preview" className="w-full h-full object-cover" />
                                     ) : (
                                         <div className="text-center p-2">
-                                            <ImageIcon className="w-8 h-8 text-app-gray-400 mx-auto mb-2" />
-                                            <span className="text-xs text-app-gray-500 font-medium">Upload</span>
+                                            <ImageIcon className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
+                                            <span className="text-xs text-muted-foreground font-medium">Upload</span>
                                         </div>
                                     )}
                                     <input
@@ -219,14 +217,14 @@ const EditBookModal = ({ isOpen, onClose, book, onUpdate }) => {
                                     <button
                                         type="button"
                                         onClick={removeImage}
-                                        className="absolute -top-2 -right-2 bg-white rounded-full p-1.5 shadow-md border border-app-gray-200 text-app-gray-500 hover:text-red-500 transition-colors"
+                                        className="absolute -top-2 -right-2 bg-popover rounded-full p-1.5 shadow-md border border-border text-muted-foreground hover:text-destructive transition-colors"
                                         title="Remove image"
                                     >
                                         <X className="w-4 h-4" />
                                     </button>
                                 )}
                             </div>
-                            <div className="flex-1 text-sm text-app-gray-500 pt-2 space-y-2">
+                            <div className="flex-1 text-sm text-muted-foreground pt-2 space-y-2">
                                 <p>Add a personal touch with a cover photo.</p>
                                 <p>Recommended size: Portrait (3:4 ratio).</p>
                             </div>
@@ -234,7 +232,7 @@ const EditBookModal = ({ isOpen, onClose, book, onUpdate }) => {
                     </div>
                 </div>
 
-                <DialogFooter>
+                <DialogFooter className="gap-2 sm:gap-0">
                     <Button variant="outline" onClick={onClose} disabled={loading}>Cancel</Button>
                     <Button variant="appPrimary" onClick={handleSave} disabled={loading}>
                         {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

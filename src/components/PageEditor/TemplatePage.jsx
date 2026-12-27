@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { templateService } from '@/services/TemplateService';
+import JournalPage from '@/components/editor/journal/JournalPage';
 import SectionTitle from './templates/sections/SectionTitle';
 import SectionDate from './templates/sections/SectionDate';
 import SectionImage from './templates/sections/SectionImage';
@@ -25,7 +26,7 @@ const fontPresets = {
   sans: 'font-sans',
 };
 
-const TemplatePage = ({
+const GenericTemplatePage = ({
   template,
   content,
   mediaItems = [],
@@ -318,5 +319,9 @@ const TemplatePage = ({
     </div>
   );
 };
+
+const TemplatePage = (props) => (
+  props.template?.type === 'babyJournalPage' ? <JournalPage {...props} /> : <GenericTemplatePage {...props} />
+);
 
 export default TemplatePage;

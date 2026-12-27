@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import SidebarNav from '@/layouts/frame/SidebarNav';
 
@@ -6,7 +7,7 @@ const Sidebar = ({ open, onClose, mode: suppliedMode }) => {
   const workspace = useWorkspace();
   const mode = suppliedMode || workspace?.mode || 'personal';
   // Initialize from localStorage or default to false (expanded)
-  const [collapsed, setCollapsed] = useState(() => {
+  const [savedCollapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem('sidebarCollapsed') === 'true';
     } catch {
@@ -14,7 +15,33 @@ const Sidebar = ({ open, onClose, mode: suppliedMode }) => {
     }
   });
 
+  // An open book has its own chapter list, so the menu starts as icons there. Opening it lasts until the
+  // person leaves that book, and never changes the choice saved for the rest of the app.
+  const bookId = useLocation().pathname.match(/^\/book\/([^/]+)/)?.[1];
+  // Kept for this tab, because the preview and a refresh start a new menu.
+  const [openInBook, setOpenInBook] = useState(() => {
+    try {
+      return sessionStorage.getItem('sidebarOpenInBook');
+    } catch {
+      return null;
+    }
+  });
+  const collapsed = bookId ? openInBook !== bookId : savedCollapsed;
+  if (openInBook && openInBook !== bookId) setOpenInBook(null);
+  useEffect(() => {
+    try {
+      if (openInBook) sessionStorage.setItem('sidebarOpenInBook', openInBook);
+      else sessionStorage.removeItem('sidebarOpenInBook');
+    } catch {
+      // The menu still works without it.
+    }
+  }, [openInBook]);
+
   const toggleCollapse = () => {
+    if (bookId) {
+      setOpenInBook(collapsed ? bookId : null);
+      return;
+    }
     const newState = !collapsed;
     setCollapsed(newState);
     try {

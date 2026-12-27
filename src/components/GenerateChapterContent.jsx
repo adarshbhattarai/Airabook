@@ -122,7 +122,7 @@ const GenerateChapterContent = ({ bookId, chapterId, onSuggestionSelect, compact
             type="button"
             onClick={() => fetchSuggestions({ force: true })}
             disabled={isLoading || !user?.uid}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-app-gray-50 text-app-gray-700 transition hover:bg-app-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-muted text-foreground transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
             aria-label="Refresh chapter suggestions"
             title="Refresh"
           >
@@ -140,7 +140,7 @@ const GenerateChapterContent = ({ bookId, chapterId, onSuggestionSelect, compact
               type="button"
               data-testid="chapter-suggestion-item"
               onClick={() => onSuggestionSelect?.(suggestion)}
-              className="rounded-md border border-border bg-app-gray-50 px-2 py-2 text-left text-xs text-app-gray-700 transition hover:bg-app-gray-100"
+              className="rounded-md border border-border bg-muted px-2 py-2 text-left text-xs text-foreground transition hover:bg-accent"
             >
               {suggestion}
             </button>

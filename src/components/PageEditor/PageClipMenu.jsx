@@ -43,18 +43,18 @@ export default function PageClipMenu({ pageNumber, previewUrl, status = 'pending
               <ChevronRight aria-hidden="true" className="h-4 w-4 transition-transform group-data-[state=open]:rotate-90" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44 rounded-xl p-1.5">
+          <DropdownMenuContent align="start" className="w-44">
             <DropdownMenuLabel className="text-xs text-muted-foreground">Page {pageNumber} clip</DropdownMenuLabel>
             {generating && <DropdownMenuItem disabled>{statusLabel}</DropdownMenuItem>}
             {previewUrl ? (
-              <DropdownMenuItem className="gap-2 rounded-lg" onSelect={() => {
+              <DropdownMenuItem className="gap-2" onSelect={() => {
                 setPlaybackError(false);
                 setPlayingUrl(previewUrl);
               }}>
                 <Play aria-hidden="true" className="h-4 w-4" />Watch clip
               </DropdownMenuItem>
             ) : canGenerate && !generating ? (
-              <DropdownMenuItem className="gap-2 rounded-lg" disabled={generateDisabled} onSelect={onGenerate}>
+              <DropdownMenuItem className="gap-2" disabled={generateDisabled} onSelect={onGenerate}>
                 <Clapperboard aria-hidden="true" className="h-4 w-4" />Generate clip
               </DropdownMenuItem>
             ) : !generating && (
@@ -69,12 +69,12 @@ export default function PageClipMenu({ pageNumber, previewUrl, status = 'pending
       <Dialog open={!!playingUrl} onOpenChange={(open) => { if (!open) setPlayingUrl(null); }}>
         <DialogContent
           aria-describedby={undefined}
-          className="max-w-2xl rounded-2xl border bg-background p-4 text-foreground shadow-2xl sm:p-5"
+          className="max-w-2xl border border-border bg-card p-4 text-card-foreground shadow-appFloating sm:p-5"
           onCloseAutoFocus={(event) => { event.preventDefault(); triggerRef.current?.focus(); }}
         >
           <DialogHeader className="mb-3 flex-row items-center justify-between space-y-0 text-left">
             <DialogTitle>Page {pageNumber} clip</DialogTitle>
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label="Close clip player" onClick={() => setPlayingUrl(null)}>
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="Close clip player" onClick={() => setPlayingUrl(null)}>
               <X aria-hidden="true" className="h-4 w-4" />
             </Button>
           </DialogHeader>

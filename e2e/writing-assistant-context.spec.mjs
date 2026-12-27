@@ -39,7 +39,7 @@ test('writing assistant follows the editor, pins book/chapter/page context, and 
   const draft = `Unpublished valley observation ${Date.now()}. The sun touched the river.`;
   await entry.locator('[contenteditable="true"]').last().fill(draft);
   await expect(entry.getByTestId('writing-save-status')).toContainText('Unsaved');
-  await page.getByRole('button', { name: 'Open writing assistant' }).click();
+  await expect(page.getByRole('complementary', { name: 'Writing assistant' })).toBeVisible();
   const assistant = page.getByRole('complementary', { name: 'Writing assistant' });
   const picker = assistant.getByTestId('assistant-context-picker');
   const composer = assistant.getByRole('textbox', { name: 'Message writing assistant' });

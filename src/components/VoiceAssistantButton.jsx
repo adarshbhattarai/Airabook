@@ -19,12 +19,12 @@ const LockedVoiceAssistantButton = ({ className = '', lockedReason }) => (
   <span className="inline-flex" title={lockedReason}>
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       disabled
-      className={cn('flex items-center gap-2 h-8 text-xs', className)}
+      className={cn('gap-1.5 px-2 text-small', className)}
       aria-label={lockedReason}
     >
-      <Lock className="h-3 w-3" />
+      <Lock aria-hidden="true" className="h-3.5 w-3.5" />
       Talk
     </Button>
   </span>
@@ -116,14 +116,15 @@ const EnabledVoiceAssistantButton = ({ bookId, chapterId, pageId, className = ''
       <div className="flex items-center">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
+          size={label === 'Talk' ? 'icon' : 'default'}
           onClick={onClick}
           disabled={!canStart || isConnecting}
-          className={cn('flex items-center gap-2 h-8 rounded-l-none text-xs', className)}
+          className={cn('gap-1.5 text-small', label !== 'Talk' && 'px-2', className)}
           title="Talk with Aira (voice)"
         >
-          <Icon className={`h-3 w-3 ${isConnecting ? 'animate-spin' : ''}`} />
-          {label}
+          <Icon aria-hidden="true" className={`h-4 w-4 ${isConnecting ? 'animate-spin' : ''}`} />
+          <span className={label === 'Talk' ? 'sr-only' : ''}>{label}</span>
           {(isListening || isThinking) && (
             <span className="ml-2 flex items-center gap-1">
               <span className="h-1.5 w-10 rounded bg-app-gray-100 overflow-hidden">
@@ -139,9 +140,9 @@ const EnabledVoiceAssistantButton = ({ bookId, chapterId, pageId, className = ''
           <DropdownMenuTrigger asChild>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               disabled={disableVoiceSelector || isVoiceOptionsLoading}
-              className="h-8 rounded-l-none border-l-0 px-2"
+              className="w-5 px-0 text-muted-foreground"
               title="Choose talk voice"
               aria-label="Choose talk voice"
             >

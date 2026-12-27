@@ -24,11 +24,20 @@ import { useWorkspace } from '@/context/WorkspaceContext';
 
 const appendStreamingText = (currentText, nextText) => `${currentText || ''}${nextText || ''}`;
 
+const CLOSED_KEY = 'airabook-writing-assistant-closed';
+const wasClosed = () => {
+  try {
+    return localStorage.getItem(CLOSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
 const ChatPanel = ({
   onMinimizeChange,
   bookId,
   chapterId,
-  defaultMinimized = false,
+  autoOpenWidth = 1360,
   bookTitle, chapters = [], pages = [], pageId, getPageContext, openRequest, onPageCreated,
 }) => {
   const [messages, setMessages] = useState([]);
@@ -43,8 +52,13 @@ const ChatPanel = ({
   const [draftFiles, setDraftFiles] = useState([]);
   const [fileUploadKey, setFileUploadKey] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(defaultMinimized);
-  const [panelWidth, setPanelWidth] = useState(390); // Default 320px (w-80)
+  // Until the person opens or closes it, it is open when the window has room for it, unless they closed it last time.
+  const [choice, setChoice] = useState(null);
+  const [hasRoom, setHasRoom] = useState(() => window.innerWidth >= autoOpenWidth);
+  const isMinimized = choice ? choice === 'closed' : !hasRoom || wasClosed();
+  // Opening by itself must not take the cursor out of the page.
+  const mayTakeFocus = useRef(false);
+  const [panelWidth, setPanelWidth] = useState(358);
   const [isResizing, setIsResizing] = useState(false);
   const messagesRef = useRef(messages);
   const [conversationId, setConversationId] = useState('');
@@ -468,20 +482,29 @@ const ChatPanel = ({
   }, [isResizing]);
 
   useEffect(() => {
+    const room = window.matchMedia(`(min-width: ${autoOpenWidth}px)`);
+    const update = () => setHasRoom(room.matches);
+    update();
+    room.addEventListener('change', update);
+    return () => room.removeEventListener('change', update);
+  }, [autoOpenWidth]);
+
+  useEffect(() => {
     if (!openRequest) return;
-    setIsMinimized(false);
+    mayTakeFocus.current = true;
+    setChoice('open');
     setTab(openRequest.tab || 'chat');
     if (openRequest.prompt) setInput(openRequest.prompt);
   }, [openRequest]);
 
   useEffect(() => {
-    if (isMinimized) return;
+    if (isMinimized || !mayTakeFocus.current) return;
     const frame = requestAnimationFrame(() => inputRef.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [isMinimized, tab]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (mayTakeFocus.current) endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [messages, tab]);
 
   const choosePrompt = (prompt) => {
@@ -489,11 +512,26 @@ const ChatPanel = ({
     setInput(prompt);
     setTab('chat');
   };
-  const closeAssistant = () => { setIsMinimized(true); requestAnimationFrame(() => launcherRef.current?.focus()); };
+  const choose = (next) => {
+    mayTakeFocus.current = true;
+    setChoice(next);
+    try {
+      if (next === 'closed') localStorage.setItem(CLOSED_KEY, 'true');
+      else localStorage.removeItem(CLOSED_KEY);
+    } catch {
+      // The choice still holds until the book is left.
+    }
+  };
+  // Someone who is using the assistant keeps it, also when the window gets narrower.
+  const startUsing = () => {
+    mayTakeFocus.current = true;
+    setChoice((current) => current || 'open');
+  };
+  const closeAssistant = () => { choose('closed'); requestAnimationFrame(() => launcherRef.current?.focus()); };
 
   if (isMinimized) {
     return (
-      <Button ref={launcherRef} className="book-assistant-launcher" variant="appPrimary" onClick={() => setIsMinimized(false)} title="Expand AI Assistant" aria-label="Open writing assistant">
+      <Button ref={launcherRef} className="book-assistant-launcher" variant="appPrimary" onClick={() => choose('open')} title="Expand AI Assistant" aria-label="Open writing assistant">
         <Sparkles className="h-4 w-4" />Ask AI
       </Button>
     );
@@ -502,20 +540,22 @@ const ChatPanel = ({
   return (
     <aside
       aria-label="Writing assistant"
-      className="book-assistant-panel flex flex-col bg-card text-foreground shrink-0 relative"
+      className="book-assistant-panel flex flex-col bg-background text-foreground shrink-0 relative"
       style={{ '--assistant-width': `${panelWidth}px` }}
+      onPointerDownCapture={startUsing}
+      onKeyDownCapture={startUsing}
       onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('[role="menu"]')) { event.stopPropagation(); closeAssistant(); } }}
     >
       {/* Resize handle */}
       <div
-        className={`absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-app-iris/40 transition-colors ${isResizing ? 'bg-app-iris/60' : 'bg-transparent'}`}
+        className={`absolute left-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-input transition-colors ${isResizing ? 'bg-input' : 'bg-transparent'}`}
         onMouseDown={handleMouseDown}
         title="Drag to resize"
       />
 
       <div className="book-assistant-header">
-        <div className="flex items-center gap-2 min-w-0"><Sparkles className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold">Writing assistant</h3></div>
-        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 rounded-md" title="Minimize" aria-label="Close writing assistant" onClick={closeAssistant}><X className="h-4 w-4" /></Button>
+        <div className="flex items-center gap-2 min-w-0"><Sparkles aria-hidden="true" className="h-4 w-4 text-muted-foreground" /><h3 className="text-control font-semibold">Writing assistant</h3></div>
+        <Button variant="ghost" size="icon" className="shrink-0" title="Minimize" aria-label="Close writing assistant" onClick={closeAssistant}><X className="h-4 w-4" /></Button>
       </div>
       <div className="book-assistant-context-row">
         <WritingContextPicker context={context} chapters={chapters} bookTitle={bookTitle} />
@@ -539,10 +579,10 @@ const ChatPanel = ({
           </>
         ) : <>
         {messages.length === 0 && <div className="book-assistant-welcome">
-          <h4 className="text-base font-semibold tracking-tight">A little space to think.</h4>
-          <p className="text-sm text-muted-foreground leading-relaxed mt-2">Work through an idea or ask about your {context.scope}. Your writing stays yours.</p>
-          <div className="grid gap-1 mt-5">
-            {welcomePrompts.map(prompt => <button key={prompt} className="book-assistant-prompt" onClick={() => choosePrompt(prompt)}>{prompt}<ArrowUp className="h-3.5 w-3.5 rotate-45 shrink-0" /></button>)}
+          <h4 className="text-section">A little space to think.</h4>
+          <p className="mt-1 text-control text-muted-foreground">Work through an idea or ask about your {context.scope}. Your writing stays yours.</p>
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {welcomePrompts.map(prompt => <button key={prompt} className="book-assistant-prompt" onClick={() => choosePrompt(prompt)}>{prompt}</button>)}
           </div>
         </div>}
         {messages.map((msg, i) => (
@@ -556,7 +596,7 @@ const ChatPanel = ({
               ) : (msg.streamingContent || msg.content) ? (
                 <ReactMarkdown>{msg.isStreaming ? (msg.streamingContent || msg.content) : msg.content}</ReactMarkdown>
               ) : <MessageContent isStreaming={msg.isStreaming} />}
-              {msg.role === 'user' && msg.attachments?.length > 0 && <><div className="mt-2 flex flex-wrap gap-1.5">{msg.attachments.map((file) => <span key={file.id} className="rounded-md border border-border/40 bg-background/50 px-2 py-1 text-xs">📄 {file.name || file.fileName}</span>)}</div><p className="mt-1 text-[10px] opacity-70">Saved for future processing. Aira has not read these files.</p></>}
+              {msg.role === 'user' && msg.attachments?.length > 0 && <><div className="mt-2 flex flex-wrap gap-1.5">{msg.attachments.map((file) => <span key={file.id} className="rounded-md border border-border/40 bg-background/50 px-2 py-1 text-xs">📄 {file.name || file.fileName}</span>)}</div><p className="mt-1 text-tiny text-muted-foreground">Saved for future processing. Aira has not read these files.</p></>}
               {msg.sources && msg.sources.length > 0 && (
                 <div className="mt-2 pt-2 border-t border-border/20 text-xs opacity-80">
                   <p className="font-semibold mb-1">Sources:</p>
@@ -568,8 +608,8 @@ const ChatPanel = ({
                 </div>
               )}
               {msg.actions && msg.actions.length > 0 && (
-                <div className="mt-3 rounded-lg border border-border/30 bg-app-gray-50 px-2 py-2 text-xs text-foreground">
-                  <p className="font-semibold text-[10px] uppercase tracking-wide text-muted-foreground">
+                <div className="mt-3 rounded-card border border-border px-3 py-2.5 text-small text-foreground">
+                  <p className="text-tiny font-medium text-muted-foreground">
                     {msg.actionPrompt || 'Next step'}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -578,9 +618,8 @@ const ChatPanel = ({
                         key={action.id}
                         type="button"
                         size="sm"
-                        variant={action.id === 'generate_chapter' || action.id === 'create_book' ? 'appPrimary' : 'appOutline'}
+                        variant={action.id === 'generate_chapter' || action.id === 'create_book' ? 'appPrimary' : 'outline'}
                         onClick={() => handleAction(msg.id, action)}
-                        className="h-7 px-2 text-[11px]"
                       >
                         {action.label}
                       </Button>
@@ -616,15 +655,15 @@ const ChatPanel = ({
                   onChange={setDraftFiles} compact disabled={isLoading || researchMode} label="Attach files" />
               </div>
               {WEB_RESEARCH_ENABLED && (
-                <Button type="button" variant={researchMode ? 'appOutline' : 'ghost'} size="sm"
-                  className="h-7 gap-1.5 px-2 text-xs" aria-pressed={researchMode} disabled={isLoading}
+                <Button type="button" variant={researchMode ? 'secondary' : 'ghost'} size="sm"
+                  className="h-7 gap-1.5 px-2 text-tiny" aria-pressed={researchMode} disabled={isLoading}
                   onClick={() => { setResearchMode(!researchMode); inputRef.current?.focus(); }}>
                   <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Research online
                 </Button>
               )}
               {!researchMode && draftFiles.length > 0 && (
-                <span className="text-[10px] text-muted-foreground">Saved for later · not yet readable by Aira</span>
+                <span className="text-tiny text-muted-foreground">Saved for later · not yet readable by Aira</span>
               )}
             </div>
             <Textarea ref={inputRef} value={researchMode ? researchQuery : input}
@@ -644,14 +683,14 @@ const ChatPanel = ({
             />
             <div className="flex items-center justify-between gap-2 px-3 pb-2">
               {researchMode ? (
-                <span id="assistant-research-privacy" className="text-[10px] text-muted-foreground">
+                <span id="assistant-research-privacy" className="text-tiny text-muted-foreground">
                   Only this query is sent to Google.
                 </span>
               ) : (
-                <span className="text-[10px] text-muted-foreground">{isLoading ? 'Thinking…' : 'Shift + Enter for a new line'}</span>
+                <span className="text-tiny text-muted-foreground">{isLoading ? 'Thinking…' : 'Shift + Enter for a new line'}</span>
               )}
               <Button type="submit" size={researchMode ? 'sm' : 'icon'} variant="appPrimary"
-                className={researchMode ? 'h-8 shrink-0 rounded-lg' : 'h-8 w-8 rounded-lg'}
+                className="shrink-0"
                 aria-label={researchMode ? 'Search web' : 'Send message'}
                 disabled={isLoading || !(researchMode ? researchQuery : input).trim()}>
                 {researchMode ? 'Search web' : <ArrowUp className="h-4 w-4" />}

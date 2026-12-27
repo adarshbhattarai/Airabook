@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
+  dialogCardClass,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,7 +38,7 @@ const PRESETS = [
   },
 ];
 
-const selectClasses = 'h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
+const selectClasses = 'h-control w-full rounded-control border border-input bg-background px-2.5 text-control text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
 const modelPresentation = {
   manim: { icon: Shapes, description: 'Diagrams, labels, and animated shapes' },
@@ -47,12 +48,12 @@ const modelPresentation = {
 function ModelLabel({ model, description }) {
   const { icon: Icon = Video, description: defaultDescription } = modelPresentation[model.id] ?? {};
   return <>
-    <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+    <span className="grid size-8 shrink-0 place-items-center rounded-control bg-secondary text-secondary-foreground">
       <Icon aria-hidden="true" className="size-4" />
     </span>
     <span className="min-w-0 text-left">
-      <span className="block text-sm font-medium">{model.label}</span>
-      {(description || defaultDescription) && <span className="block text-xs font-normal text-muted-foreground">{description || defaultDescription}</span>}
+      <span className="block text-control font-medium">{model.label}</span>
+      {(description || defaultDescription) && <span className="block text-tiny font-normal text-muted-foreground">{description || defaultDescription}</span>}
     </span>
   </>;
 }
@@ -73,15 +74,15 @@ function ReferenceImagePicker({ query, selectedId, suggestedId, disabled, onSele
   return (
     <div className="space-y-2" data-testid="veo-reference-image-picker">
       <div className="flex items-baseline justify-between gap-2">
-        <span id="veo-reference-image-label" className="text-sm font-medium">Starting image</span>
-        {query.isFetching && <span role="status" className="flex items-center gap-1 text-xs text-muted-foreground">
+        <span id="veo-reference-image-label" className="text-control font-medium">Starting image</span>
+        {query.isFetching && <span role="status" className="flex items-center gap-1 text-tiny text-muted-foreground">
           <Loader2 aria-hidden="true" className="size-3 animate-spin" />Choosing an image…
         </span>}
       </div>
-      {query.isError && <p role="status" className="text-xs text-muted-foreground">
+      {query.isError && <p role="status" className="text-tiny text-muted-foreground">
         Couldn’t load the page images. The planner will choose one when the clip starts.
       </p>}
-      {query.isSuccess && images.length === 0 && <p className="text-xs text-muted-foreground">
+      {query.isSuccess && images.length === 0 && <p className="text-tiny text-muted-foreground">
         This page has no saved JPEG or PNG images, so the clip starts from the page text.
       </p>}
       {images.length > 0 && <>
@@ -90,27 +91,27 @@ function ReferenceImagePicker({ query, selectedId, suggestedId, disabled, onSele
             const label = image.caption || image.name || `Image ${index + 1}`;
             const selected = selectedId === image.id;
             return (
-              <Button key={image.id} type="button" variant={selected ? 'appOutline' : 'outline'} disabled={disabled}
+              <Button key={image.id} type="button" variant={selected ? 'secondary' : 'outline'} disabled={disabled}
                 aria-pressed={selected} data-testid="veo-reference-image-option"
                 aria-label={`${label}${image.id === suggestedId ? ' (suggested)' : ''}`}
-                className="relative h-auto flex-col items-stretch gap-1 p-1"
+                className={`relative h-auto flex-col items-stretch gap-1 border p-1 ${selected ? 'border-foreground' : ''}`}
                 onClick={() => onSelect(image.id)}>
                 <img src={image.url} alt="" loading="lazy" className="aspect-video w-full rounded object-cover" />
                 <span className="truncate px-1 text-left text-xs font-normal">{label}</span>
-                {image.id === suggestedId && <span className="absolute left-1.5 top-1.5 rounded bg-background/90 px-1 text-[10px] font-medium">
+                {image.id === suggestedId && <span className="absolute left-1.5 top-1.5 rounded bg-background/90 px-1 text-tiny font-medium">
                   Suggested
                 </span>}
               </Button>
             );
           })}
-          <Button type="button" variant={selectedId === NO_REFERENCE_IMAGE ? 'appOutline' : 'outline'} disabled={disabled}
+          <Button type="button" variant={selectedId === NO_REFERENCE_IMAGE ? 'secondary' : 'outline'} disabled={disabled}
             aria-pressed={selectedId === NO_REFERENCE_IMAGE} data-testid="veo-reference-image-none"
             aria-label={`No starting image${suggestedId == null ? ' (suggested)' : ''}`}
-            className="h-auto flex-col gap-1 p-1 text-xs font-normal" onClick={() => onSelect(NO_REFERENCE_IMAGE)}>
+            className={`h-auto flex-col gap-1 border p-1 text-tiny font-normal ${selectedId === NO_REFERENCE_IMAGE ? 'border-foreground' : ''}`} onClick={() => onSelect(NO_REFERENCE_IMAGE)}>
             <Ban aria-hidden="true" className="size-4" />No image
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-tiny text-muted-foreground">
           Veo starts the clip from this image. Images added since the last save appear after the page is saved.
         </p>
       </>}
@@ -197,12 +198,12 @@ export default function ManimVideoDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border bg-background p-5 text-foreground shadow-lg sm:p-6"
+        className={`${dialogCardClass} max-w-lg`}
         data-testid="manim-video-dialog"
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-bold">
-            <Clapperboard aria-hidden="true" className="h-5 w-5 text-app-iris" />
+          <DialogTitle className="flex items-center gap-2 max-sm:justify-center">
+            <Clapperboard aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
             Generate a page video
           </DialogTitle>
           <DialogDescription>
@@ -210,21 +211,21 @@ export default function ManimVideoDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-5 space-y-5">
           <div className="space-y-2">
-            <span id="page-video-model-label" className="text-sm font-medium">Video model</span>
+            <span id="page-video-model-label" className="text-control font-medium">Video model</span>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="outline" aria-labelledby="page-video-model-label page-video-model-value"
                   disabled={loading || catalog.isPending}
-                  className="h-auto min-h-12 w-full justify-between gap-3 rounded-lg bg-background px-3 py-2 text-foreground">
+                  className="h-auto min-h-12 w-full justify-between gap-3 px-3 py-2 text-foreground">
                   <span id="page-video-model-value" className="flex min-w-0 items-center gap-3">
                     {selectedModel ? <ModelLabel model={selectedModel} /> : catalog.isPending ? 'Checking video models…' : 'No video models available'}
                   </span>
                   <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="z-[60] w-[var(--radix-dropdown-menu-trigger-width)] rounded-lg p-1">
+              <DropdownMenuContent align="start" className="z-[60] w-[var(--radix-dropdown-menu-trigger-width)]">
                 <DropdownMenuRadioGroup value={selectedModel?.id ?? ''} onValueChange={(id) => {
                   setModelId(id);
                   if (!videoModels.find((model) => model.id === id)?.presets?.includes(preset)) setPreset('');
@@ -238,14 +239,14 @@ export default function ManimVideoDialog({
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            {catalog.isError && <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {catalog.isError && <div className="flex items-center gap-2 text-tiny text-muted-foreground">
               <p role="status">Couldn’t refresh video models.</p>
               <Button type="button" variant="ghost" size="sm" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>Retry</Button>
             </div>}
           </div>
           {planningModels.length > 0 && (
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="page-video-planning-model">Planning model</label>
+              <label className="text-control font-medium" htmlFor="page-video-planning-model">Planning model</label>
               <select id="page-video-planning-model" className={selectClasses} value={planningModel} disabled={loading}
                 onChange={(event) => setPlanningModel(event.target.value)}>
                 <option value="">Automatic</option>
@@ -258,7 +259,8 @@ export default function ManimVideoDialog({
               {PRESETS.map((option) => {
                 const model = getPresetModel(option.id);
                 return (
-                  <Button key={option.id} type="button" size="sm" variant={preset === option.id ? 'appOutline' : 'outline'}
+                  <Button key={option.id} type="button" size="sm" variant={preset === option.id ? 'secondary' : 'outline'}
+                    className={`border ${preset === option.id ? 'border-foreground' : ''}`}
                     aria-pressed={preset === option.id} disabled={loading || !model} onClick={() => {
                       setPreset(option.id);
                       setModelId(model.id);
@@ -269,7 +271,7 @@ export default function ManimVideoDialog({
                 );
               })}
             </div>
-            <label className="block text-sm font-medium" htmlFor="manim-instruction">
+            <label className="block text-control font-medium" htmlFor="manim-instruction">
               Instruction <span className="font-normal text-muted-foreground">(optional)</span>
             </label>
             <Textarea
@@ -280,7 +282,7 @@ export default function ManimVideoDialog({
               onChange={(e) => setInstruction(e.target.value)}
               rows={3}
               disabled={loading}
-              className="resize-none text-sm"
+              className="resize-none"
             />
           </div>
 
@@ -288,7 +290,7 @@ export default function ManimVideoDialog({
             suggestedId={suggestedImageId} disabled={loading} onSelect={setReferenceChoice} />}
 
           {selectedModel?.supportsRenderQuality && <div className="space-y-2">
-            <p className="text-sm font-medium">Render quality</p>
+            <p className="text-control font-medium">Render quality</p>
             <div className="grid grid-cols-3 gap-2" data-testid="manim-video-quality-selector">
               {QUALITY_OPTIONS.map((opt) => (
                 <button
@@ -298,14 +300,14 @@ export default function ManimVideoDialog({
                   onClick={() => setQuality(opt.value)}
                   aria-pressed={quality === opt.value}
                   disabled={loading}
-                  className={`manim-quality-option rounded-lg border px-3 py-2 text-left transition-colors ${
+                  className={`manim-quality-option rounded-card border px-3 py-2 text-left transition-colors ${
                     quality === opt.value
-                      ? 'manim-quality-option-selected border-app-iris/40 bg-app-iris/10 text-app-iris'
+                      ? 'manim-quality-option-selected border-foreground bg-accent text-foreground'
                       : 'border-input bg-background text-foreground hover:bg-accent'
                   }`}
                 >
-                  <p className="text-sm font-medium">{opt.label}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{opt.description}</p>
+                  <p className="text-control font-medium">{opt.label}</p>
+                  <p className="mt-0.5 text-tiny text-muted-foreground">{opt.description}</p>
                 </button>
               ))}
             </div>

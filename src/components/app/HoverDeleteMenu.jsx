@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { MoreVertical, Trash2 } from 'lucide-react';
+import { MoreVertical, Plus, Trash2 } from 'lucide-react';
 
-const HoverDeleteMenu = ({ onDelete, side = 'left' }) => {
+const HoverDeleteMenu = ({ onDelete, onAddBelow, addDisabled = false, side = 'left', label = 'More options' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef(null);
 
@@ -23,12 +23,14 @@ const HoverDeleteMenu = ({ onDelete, side = 'left' }) => {
   };
 
   return (
-    <div ref={rootRef} className="relative opacity-0 group-hover:opacity-100 transition-opacity">
+    <div ref={rootRef} className={`relative shrink-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100 ${isOpen ? 'opacity-100' : 'opacity-0'}`}>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="h-7 w-7 data-[state=open]:bg-accent"
+        className="h-6 w-6"
+        aria-label={label}
+        aria-expanded={isOpen}
         onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
         onClick={(e) => {
           e.stopPropagation();
@@ -39,7 +41,24 @@ const HoverDeleteMenu = ({ onDelete, side = 'left' }) => {
       </Button>
 
       {isOpen && (
-        <div className={`absolute top-full mt-1 w-28 bg-popover rounded-menu shadow-appCard z-[9999] border ${side === 'right' ? 'right-0' : 'left-0'}`}>
+        <div className={`absolute top-full mt-1 w-40 bg-popover rounded-menu shadow-appCard z-[9999] border ${side === 'right' ? 'right-0' : 'left-0'}`}>
+          {onAddBelow && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full justify-start px-2"
+              disabled={addDisabled}
+              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsOpen(false);
+                onAddBelow();
+              }}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add page below
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
