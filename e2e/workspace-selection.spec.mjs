@@ -1528,6 +1528,30 @@ test('application user directory is not requested by an Enterprise ADMIN', async
   expect(state.calls).not.toContain('/api/v1/users');
 });
 
+for (const path of ['/admin', '/admin/usage', '/admin/enterprise-approvals']) {
+  test(`${path} refuses signed-out visitors and people who are not System Admins`, async ({ page }) => {
+    await fixture(page, { initialRoute: path });
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(page.getByTestId('admin-shell')).toHaveCount(0);
+    const member = await page.context().newPage();
+    await fixture(member, { signedIn: true, initialRoute: path });
+    await expect(member.getByRole('heading', { name: 'Choose a workspace' })).toBeVisible();
+    await expect(member.getByTestId('admin-shell')).toHaveCount(0);
+  });
+}
+
+test('application user directory fits a phone and names people without a profile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, { signedIn: true, systemRole: 'SYSTEM_ADMIN', initialRoute: '/admin', realAdminUsers: true, users: [
+    { id: 'one', email: 'a.person.with.a.rather.long.address@example.test', systemRole: 'USER', status: 'ACTIVE', emailVerified: true },
+    { id: 'two' },
+  ] });
+  await expect(page.getByRole('row', { name: /a\.person/ })).toContainText('User');
+  await expect(page.getByRole('row', { name: /Unnamed user/ })).toContainText('No email recorded');
+  await expect(page.getByRole('row', { name: /Unnamed user/ })).toContainText('Unknown');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('general login entry has no Enterprise selector and preserves the return route', async ({ page }) => {
   const state = await fixture(page, { initialRoute: '/v2/login', accounts: [personal], from: { pathname: '/books', search: '?sort=recent' } });
   await expect(page.getByRole('heading', { name: 'Welcome Back', exact: true })).toBeVisible();
