@@ -310,11 +310,11 @@ function App() {
             />
             <Route
               path="/billing/success"
-              element={<DonateSuccess />}
+              element={<ThemeProvider><DonateSuccess /></ThemeProvider>}
             />
             <Route
               path="/donate/success"
-              element={<DonateSuccess />}
+              element={<ThemeProvider><DonateSuccess /></ThemeProvider>}
             />
             <Route
               path="/settings"

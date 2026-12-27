@@ -32,6 +32,21 @@ const UsageDialog = ({ open, onOpenChange }) => {
     load();
   }, [open]);
 
+  const { billing, summary } = usageSummary || {};
+  const credits = [
+    ['Credits used', formatNumber(billing?.usedCreditsThisCycle)],
+    ['Credits left', formatNumber(billing?.creditBalance)],
+  ];
+  const details = [
+    ['Input tokens', formatNumber(summary?.inputTokens)],
+    ['Output tokens', formatNumber(summary?.outputTokens)],
+    ['Images generated', formatNumber(summary?.imagesGenerated)],
+    ['Image output tokens', formatNumber(summary?.imageOutputTokens)],
+    ['Voice STT minutes', formatMinutes(summary?.voiceSeconds)],
+    ['TTS characters', formatNumber(summary?.ttsCharacters)],
+    ['This cycle started', summary?.cycleStart ? new Date(summary.cycleStart).toLocaleString() : 'Not available'],
+  ];
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg rounded-dialog border bg-card p-6 shadow-appFloating">
@@ -43,77 +58,32 @@ const UsageDialog = ({ open, onOpenChange }) => {
         </DialogHeader>
 
         {usageLoading ? (
-          <div className="flex items-center justify-center py-10 text-app-gray-600">
+          <div className="flex items-center justify-center py-10 text-control text-muted-foreground">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             Loading usage summary...
           </div>
         ) : usageError ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <p role="alert" className="rounded-control border border-destructive/30 bg-destructive/[0.07] px-3 py-2.5 text-control text-destructive">
             {usageError}
-          </div>
+          </p>
         ) : (
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">Credits used</p>
-                <p className="mt-1 text-xl font-semibold text-app-gray-900">
-                  {formatNumber(usageSummary?.billing?.usedCreditsThisCycle)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">Credits left</p>
-                <p className="mt-1 text-xl font-semibold text-app-gray-900">
-                  {formatNumber(usageSummary?.billing?.creditBalance)}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">Input tokens</p>
-                <p className="mt-1 text-lg font-semibold text-app-gray-900">
-                  {formatNumber(usageSummary?.summary?.inputTokens)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">Output tokens</p>
-                <p className="mt-1 text-lg font-semibold text-app-gray-900">
-                  {formatNumber(usageSummary?.summary?.outputTokens)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">Images generated</p>
-                <p className="mt-1 text-lg font-semibold text-app-gray-900">
-                  {formatNumber(usageSummary?.summary?.imagesGenerated)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">Image output tokens</p>
-                <p className="mt-1 text-lg font-semibold text-app-gray-900">
-                  {formatNumber(usageSummary?.summary?.imageOutputTokens)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">Voice STT minutes</p>
-                <p className="mt-1 text-lg font-semibold text-app-gray-900">
-                  {formatMinutes(usageSummary?.summary?.voiceSeconds)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">TTS characters</p>
-                <p className="mt-1 text-lg font-semibold text-app-gray-900">
-                  {formatNumber(usageSummary?.summary?.ttsCharacters)}
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-app-gray-200 px-4 py-3">
-              <p className="text-xs uppercase tracking-[0.2em] text-app-gray-500">This cycle started</p>
-              <p className="mt-1 text-sm text-app-gray-700">
-                {usageSummary?.summary?.cycleStart ? new Date(usageSummary.summary.cycleStart).toLocaleString() : 'Not available'}
-              </p>
-            </div>
-
+          <div className="mt-2 space-y-5">
+            <dl className="grid grid-cols-2 gap-3">
+              {credits.map(([label, value]) => (
+                <div key={label} className="rounded-card border border-border px-4 py-3">
+                  <dt className="text-small text-muted-foreground">{label}</dt>
+                  <dd className="mt-0.5 text-title text-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <dl className="divide-y divide-border border-y border-border text-control">
+              {details.map(([label, value]) => (
+                <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="text-right font-medium text-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
             <div className="flex justify-end">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Close
