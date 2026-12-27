@@ -173,7 +173,7 @@ const WorkspaceCard = ({ account, onOpen }) => (
   <Card as="article" className="flex items-center justify-between gap-4 p-4">
     <div className="min-w-0 flex-1">
       <CardTitle title={account.name} detail={`${account.type === 'ENTERPRISE' ? `${account.slug}.airabook.com` : 'Personal workspace'} · ${account.role}`} />
-      <WorkspaceBadge status={account.accountStatus} className="mt-2.5">{statusLabel(account.accountStatus)}</WorkspaceBadge>
+      <WorkspaceBadge status={account.accountStatus} className="mt-2.5 rounded-control">{statusLabel(account.accountStatus)}</WorkspaceBadge>
     </div>
     <Button onClick={onOpen} variant="outline" className="shrink-0">Open <ArrowRight className="ml-2 h-4 w-4" /></Button>
   </Card>
@@ -183,7 +183,7 @@ const RequestCard = ({ request }) => (
   <Card as="article" className="p-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <CardTitle title={request.proposedAccountName} detail={`${request.requestedSlug}.airabook.com`} />
-      <WorkspaceBadge status={request.status}>{statusLabel(request.status)}</WorkspaceBadge>
+      <WorkspaceBadge status={request.status} className="rounded-control">{statusLabel(request.status)}</WorkspaceBadge>
     </div>
     {request.decisionReason && <p className="mt-3 text-control text-muted-foreground">{request.decisionReason}</p>}
   </Card>
