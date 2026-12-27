@@ -3,7 +3,7 @@ import { convertToEmulatorURL } from '@/lib/emulatorUrl';
 import { bookCoverColors } from '@/lib/libraryBooks';
 
 /** A 3:4 book cover: the book's own image, or a plain colored cover with its title. */
-const BookCover = ({ book, children }) => {
+const BookCover = ({ book, alt = '', children }) => {
   const [failedCover, setFailedCover] = useState(null);
   const { bookId, title, coverImage } = book;
   const hasCover = coverImage && failedCover !== coverImage;
@@ -17,7 +17,7 @@ const BookCover = ({ book, children }) => {
         <img
           loading="lazy"
           src={convertToEmulatorURL(coverImage)}
-          alt=""
+          alt={alt}
           className="h-full w-full object-cover"
           onError={() => setFailedCover(coverImage)}
         />
