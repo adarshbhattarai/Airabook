@@ -1658,10 +1658,11 @@ test('saved preference and return route cannot bypass login chooser', async ({ p
   expect(state.crashes).toEqual([]);
 });
 
-test('workspace chooser stays white while preserving a saved dark application theme', async ({ page }) => {
+test('workspace chooser follows and keeps the saved dark application theme', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, theme: 'dark', initialRoute: '/v2/chooseWorkspace' });
   await expect(page.getByRole('button', { name: 'Airabook Team', exact: true })).toBeVisible();
-  await expect(page.getByTestId('workspace-chooser')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('html')).toHaveClass(/theme-dark/);
+  await expect(page.getByTestId('workspace-chooser')).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
   expect(await page.evaluate(() => localStorage.getItem('airabook-theme'))).toBe('dark');
   await page.getByRole('button', { name: 'Airabook Team', exact: true }).click();
   await expect(page).toHaveURL(/\/v2\/enterprise-home\?accountId=team-one$/);
@@ -2938,3 +2939,54 @@ test('workspace hub clears received invitation cache on identity change', async 
   expect(state.calls.filter((path) => path === receivedPath)).toHaveLength(2);
   expect(state.crashes).toEqual([]);
 });
+
+test('a workspace request that fails keeps the form and explains why', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, accounts: [personal], initialRoute: '/v2/enterprise-signup' });
+  const send = page.getByRole('button', { name: 'Submit for System Administrator approval' });
+  await expect(page.getByRole('link', { name: 'Open workspaces' })).toHaveAttribute('href', '/v2/workspaces');
+  await send.click();
+  await expect(page.getByLabel('Enterprise name', { exact: true })).toBeFocused();
+  for (const [label, value] of [['Enterprise name', 'Example Business'], ['Requested workspace URL', 'Not Allowed'], ['Enterprise website', 'https://example.test'], ['Contact person', 'Test Contact'],
+    ['Phone number', '+9779800000000'], ['Contact email', 'contact@example.test'], ['How will your organization use Airabook?', 'We plan to collaborate on storybooks.']]) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByLabel('Country', { exact: true }).selectOption('Nepal');
+  await page.getByRole('checkbox').check();
+  await send.click();
+  await expect(page.getByLabel('Requested workspace URL', { exact: true })).toBeFocused();
+  await page.getByLabel('Requested workspace URL', { exact: true }).fill('example-business');
+  let status = 409;
+  await page.route(/\/enterpriseOnboardingRequest$/, (route) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ message: 'Try later' }) }));
+  await send.click();
+  await expect(page.getByRole('alert')).toHaveText('That workspace URL is already in use. Choose another one.');
+  await page.getByLabel('Requested workspace URL', { exact: true }).fill('example-two');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  status = 500;
+  await send.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Enterprise name', { exact: true })).toHaveValue('Example Business');
+  await expect(send).toBeEnabled();
+  expect(state.crashes).toEqual([]);
+});
+
+for (const [status, title, text] of [
+  ['UNDER_REVIEW', 'Your Enterprise request is being reviewed', 'being reviewed by a System Administrator'],
+  ['VERIFIED', 'Your Enterprise request is awaiting a decision', 'verified and awaiting a final decision'],
+  ['APPROVED', 'Your Enterprise workspace is ready', 'You can open it from your workspace hub.'],
+  ['DECLINED', 'Your Enterprise request was declined', 'Please add your registration number.'],
+  ['CANCELLED', 'Your Enterprise request was cancelled', 'cancelled'],
+]) {
+  test(`a workspace request that is ${status} says so on its status page`, async ({ page }) => {
+    const state = await fixture(page, { signedIn: true, accounts: [personal], initialRoute: '/dashboard' });
+    await page.route(/\/enterpriseOnboardingRequest\/mine/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      items: [{ id: 'request-one', status, requestedSlug: 'example-business', proposedAccountName: 'Example Business', decisionReason: status === 'DECLINED' ? 'Please add your registration number.' : null }],
+      page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
+    }) }));
+    await page.evaluate(() => { window.history.pushState({}, '', '/v2/enterprise-request-pending'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page.getByRole('main').last()).toContainText('example-business.airabook.com');
+    await expect(page.getByRole('main').last()).toContainText(text);
+    await expect(page.getByRole('main').last().getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('href', '/dashboard');
+    await page.getByRole('button', { name: 'Open workspace hub' }).click();
+    await expect(page).toHaveURL(/\/v2\/workspaces$/);
+    expect(state.crashes).toEqual([]);
+  });
+}

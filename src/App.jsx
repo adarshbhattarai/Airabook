@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import AppQueryProvider from '@/context/AppQueryProvider';
+import AuthLayout from '@/layouts/AuthLayout';
 import MarketingLayout from '@/layouts/MarketingLayout';
 import AppShell from '@/layouts/AppShell';
 import AdminShell from '@/layouts/AdminShell';
@@ -87,9 +88,9 @@ function App() {
             <Route path="/" element={<MarketingLayout><Home /></MarketingLayout>} />
             <Route path="/p/:publicationId" element={<ThemeProvider><Publication /></ThemeProvider>} />
             {/* Existing auth routes remain unchanged. */}
-            <Route path="/signup" element={<MarketingLayout><Signup /></MarketingLayout>} />
-            <Route path="/login" element={<MarketingLayout><Login /></MarketingLayout>} />
-            <Route path="/forgot-password" element={<MarketingLayout><ForgotPassword /></MarketingLayout>} />
+            <Route path="/signup" element={<AuthLayout><Signup /></AuthLayout>} />
+            <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
+            <Route path="/forgot-password" element={<AuthLayout><ForgotPassword /></AuthLayout>} />
 
             {/* Version 2 auth aliases and account-specific pages. */}
             <Route path="/v2/login" element={<V2AccountSelector />} />
