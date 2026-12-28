@@ -34,7 +34,7 @@ export default function CoAuthorsDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${dialogCardClass} max-w-lg`}>
+      <DialogContent className={`${dialogCardClass} max-w-xl`}>
         <DialogHeader className="mb-4">
           <DialogTitle>Manage Co-Authors</DialogTitle>
           <DialogDescription>
@@ -148,13 +148,13 @@ export default function CoAuthorsDialog({
                         <div className="flex items-center gap-2">
                           <p className="font-medium text-foreground truncate">{searchUser.displayName || 'Unknown User'}</p>
                           {isOwnerResult && (
-                            <span className="coauthor-search-result-badge coauthor-search-result-badge-owner text-[10px] px-2 py-0.5 rounded-control">Owner</span>
+                            <span className="coauthor-search-result-badge coauthor-search-result-badge-owner text-micro px-2 py-0.5 rounded-control">Owner</span>
                           )}
                           {isCoAuthorResult && (
-                            <span className="coauthor-search-result-badge coauthor-search-result-badge-member text-[10px] px-2 py-0.5 rounded-control">Already co-author</span>
+                            <span className="coauthor-search-result-badge coauthor-search-result-badge-member text-micro px-2 py-0.5 rounded-control">Already co-author</span>
                           )}
                           {isSelfResult && (
-                            <span className="coauthor-search-result-badge coauthor-search-result-badge-self text-[10px] px-2 py-0.5 rounded-control">Your account</span>
+                            <span className="coauthor-search-result-badge coauthor-search-result-badge-self text-micro px-2 py-0.5 rounded-control">Your account</span>
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground truncate">{searchUser.email}</p>

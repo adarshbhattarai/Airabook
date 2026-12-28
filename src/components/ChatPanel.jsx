@@ -58,7 +58,8 @@ const ChatPanel = ({
   const isMinimized = choice ? choice === 'closed' : !hasRoom || wasClosed();
   // Opening by itself must not take the cursor out of the page.
   const mayTakeFocus = useRef(false);
-  const [panelWidth, setPanelWidth] = useState(358);
+  // Until someone drags it, narrower beside A4 and scrapbook pages so the sheet keeps its full size.
+  const [panelWidth, setPanelWidth] = useState(null);
   const [isResizing, setIsResizing] = useState(false);
   const messagesRef = useRef(messages);
   const [conversationId, setConversationId] = useState('');
@@ -541,7 +542,7 @@ const ChatPanel = ({
     <aside
       aria-label="Writing assistant"
       className="book-assistant-panel flex flex-col bg-background text-foreground shrink-0 relative"
-      style={{ '--assistant-width': `${panelWidth}px` }}
+      style={{ '--assistant-width': `${panelWidth ?? (autoOpenWidth > 1360 ? 358 : 384)}px` }}
       onPointerDownCapture={startUsing}
       onKeyDownCapture={startUsing}
       onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('[role="menu"]')) { event.stopPropagation(); closeAssistant(); } }}

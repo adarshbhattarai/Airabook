@@ -39,7 +39,7 @@ export function PublicationCard({ item }) {
           {movie ? 'Movie' : 'Book'}
         </span>
       </div>
-      <h3 className="mt-3 truncate text-[15px] font-semibold text-foreground group-hover:underline" title={item.title}>{item.title}</h3>
+      <h3 className="mt-3 truncate text-[17px] font-semibold text-foreground group-hover:underline" title={item.title}>{item.title}</h3>
       <p className="mt-0.5 truncate text-sm text-muted-foreground">{item.authorName} · {publicationLength(item.kind, item.partCount)}</p>
     </Link>
   );

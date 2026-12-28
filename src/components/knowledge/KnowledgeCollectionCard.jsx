@@ -14,7 +14,7 @@ export default function KnowledgeCollectionCard({ collection, listView, path, do
           'flex min-w-0 flex-1 gap-3 rounded-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
           listView && 'flex-wrap sm:flex-nowrap',
         )}>
-        <Folder aria-hidden="true" className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+        <Folder aria-hidden="true" className="mt-0.5 h-icon-lg w-icon-lg shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1 basis-32">
           <h3 className="break-words text-body font-medium text-foreground">{collection.name}</h3>
           <p className="mt-0.5 whitespace-pre-wrap break-words text-control text-muted-foreground">{collection.description || 'No description provided.'}</p>
@@ -22,7 +22,7 @@ export default function KnowledgeCollectionCard({ collection, listView, path, do
         </div>
         {listView && <CollectionFacts collection={collection} documentCount={documentCount} className="w-full pl-[30px] sm:w-44 sm:flex-col sm:pl-0" />}
       </Link>
-      {children && <div className={cn('flex flex-wrap items-center gap-1 border-t border-border px-2 py-1.5', listView && 'lg:border-t-0 lg:px-3')}>{children}</div>}
+      {children && <div className={cn('flex flex-wrap items-center border-t border-border px-1.5 py-1.5 [&>button]:gap-1 [&>button]:px-1.5', listView && 'lg:border-t-0 lg:px-3')}>{children}</div>}
     </Card>
   );
 }

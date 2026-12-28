@@ -10,7 +10,7 @@ const AppHeader = () => {
   const { pathname } = useLocation();
 
   return (
-    <header className="relative z-40 hidden h-[49px] shrink-0 items-center gap-4 border-b border-border bg-background px-4 text-foreground md:flex">
+    <header className="relative z-40 hidden h-bar shrink-0 items-center gap-4 border-b border-border bg-background px-4 text-foreground md:flex">
       <div data-testid="header-page-name" className="min-w-0 flex-1 truncate text-control font-medium">{getPageName(pathname)}</div>
       <HeaderSearch />
       <HeaderActionsSlot screen="desktop" className="flex shrink-0 items-center empty:hidden" />

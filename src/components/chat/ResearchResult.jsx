@@ -90,7 +90,7 @@ export default function ResearchResult({ result }) {
   return (
     <section aria-label="Web research result" className="space-y-3">
       {retrieved && Number.isFinite(retrieved.getTime()) && (
-        <time dateTime={retrievedAt} className="block text-[11px] text-muted-foreground">
+        <time dateTime={retrievedAt} className="block text-mini text-muted-foreground">
           Searched {retrieved.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
         </time>
       )}

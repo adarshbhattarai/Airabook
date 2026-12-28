@@ -19,7 +19,7 @@ const HeaderSearch = () => {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onFocus={() => setShowSearchResults(true)}
-          className="h-[31px] w-full pl-9 pr-3"
+          className="h-row w-full pl-9 pr-3"
         />
       </form>
       {showSearchResults && searchQuery.trim().length >= 2 && (

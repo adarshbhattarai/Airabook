@@ -9,13 +9,13 @@ import { getSidebarItems } from '@/layouts/frame/sidebarItems';
 import { cn } from '@/lib/utils';
 
 const itemClass = ({ active, collapsed, isMobile }) => cn(
-  'sidebar-link flex w-full items-center gap-[9px] rounded-[6px] px-2 text-[14.5px] font-medium transition-colors',
+  'sidebar-link flex w-full items-center gap-[9px] rounded-[6px] px-2 text-[16.5px] font-medium transition-colors',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-  isMobile ? 'h-11' : 'h-[31px]',
+  isMobile ? 'h-11' : 'h-row',
   collapsed && 'justify-center px-0',
   active ? 'sidebar-link-active bg-selected text-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
 );
-const iconClass = 'h-[17px] w-[17px] shrink-0';
+const iconClass = 'h-icon w-icon shrink-0';
 
 const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode }) => {
   const isAdmin = mode === 'admin';
@@ -81,7 +81,7 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode }) =
         aria-label={isAdmin ? 'Airabook Admin home' : isEnterprise ? 'Airabook Enterprise home' : 'Airabook Personal home'}
         className={cn('mb-2.5 flex h-9 shrink-0 items-center gap-[9px] rounded-[6px] px-2', collapsed && 'justify-center px-0')}
       >
-        <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center overflow-hidden rounded-control bg-brand text-control font-semibold text-white">
+        <div className="flex h-logo w-logo shrink-0 items-center justify-center overflow-hidden rounded-control bg-brand text-control font-semibold text-white">
           <img
             src="/brand/airabook-mark.svg"
             alt="Airabook logo"
@@ -96,7 +96,7 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode }) =
         </div>
         {!collapsed && (
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-body font-semibold leading-[18px] text-foreground">Airabook</span>
+            <span className="truncate text-body font-semibold leading-[21px] text-foreground">Airabook</span>
             <span className="truncate text-tiny leading-4 text-muted-foreground" title={workspace?.account?.name}>{isAdmin ? 'System Admin' : isEnterprise ? workspace?.account?.name || 'Enterprise workspace' : 'Personal workspace'}</span>
           </div>
         )}

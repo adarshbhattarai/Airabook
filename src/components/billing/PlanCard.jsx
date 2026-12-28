@@ -13,7 +13,7 @@ const PlanCard = ({ plan, current, main, canManage, loadingAction, onChoose, onM
   return (
     // An outline, because the dark and matrix card styles set their own border.
     <Card as="article" className={cn('flex flex-col p-5', current && 'outline outline-1 -outline-offset-1 outline-primary')}>
-      <div className="flex min-h-[22px] items-center justify-between gap-2">
+      <div className="flex min-h-[24px] items-center justify-between gap-2">
         <h3 className="text-body font-semibold text-foreground">{plan.title}</h3>
         {current && <Badge>Current plan</Badge>}
       </div>

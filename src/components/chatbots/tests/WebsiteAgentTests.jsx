@@ -109,8 +109,8 @@ export default function WebsiteAgentTests({ uid, accountId, active, getConfigura
               <p className="break-words text-control font-medium">{item.question}</p>
               <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words text-small text-muted-foreground">{item.expectedBehavior === 'NO_ANSWER' ? 'Should say it can’t answer' : `Expected: ${item.expectedAnswer}`}</p>
             </div>
-            <Button type="button" variant="ghost" size="icon" className="h-[29px] w-[29px] shrink-0 text-muted-foreground" aria-label={`Edit “${item.question}”`} onClick={() => setDraft(item)}><Pencil aria-hidden="true" className="h-4 w-4" /></Button>
-            <Button type="button" variant="ghost" size="icon" className="h-[29px] w-[29px] shrink-0 text-muted-foreground" aria-label={`Delete “${item.question}”`} onClick={() => setDeleting(item)}><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="h-control-sm w-control-sm shrink-0 text-muted-foreground" aria-label={`Edit “${item.question}”`} onClick={() => setDraft(item)}><Pencil aria-hidden="true" className="h-4 w-4" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="h-control-sm w-control-sm shrink-0 text-muted-foreground" aria-label={`Delete “${item.question}”`} onClick={() => setDeleting(item)}><Trash2 aria-hidden="true" className="h-4 w-4" /></Button>
           </li>)}</ul>}
         </>}
         {view === 'results' && <TestRunResults runs={tests.runs} runQuery={runQuery} selectedRunId={tests.selectedRunId} onSelectRun={setRunId} />}

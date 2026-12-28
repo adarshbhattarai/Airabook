@@ -18,7 +18,7 @@ const ThemeToggle = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label={`${active.label} mode`} title="Choose theme">
-          <active.icon className="h-[17px] w-[17px]" />
+          <active.icon className="h-icon w-icon" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[172px]">

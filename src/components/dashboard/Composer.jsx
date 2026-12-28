@@ -7,7 +7,7 @@ import FileUploadControl from '@/components/files/FileUploadControl';
 import { cn } from '@/lib/utils';
 import { WEB_RESEARCH_ENABLED } from '@/lib/webResearch';
 
-const quietButton = 'gap-1.5 px-2.5 text-muted-foreground hover:text-foreground max-md:h-10';
+const quietButton = 'gap-1.5 px-2.5 max-sm:px-2 text-muted-foreground hover:text-foreground max-md:h-10';
 
 const ComposerChip = ({ icon: Icon, label, onRemove, disabled, children }) => (
   <span className="inline-flex max-w-full items-center gap-1.5 rounded-control bg-accent py-0.5 pl-2.5 pr-0.5 text-small text-foreground">
@@ -69,7 +69,7 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
         aria-label="Message Aira"
         placeholder={isChatStarted ? "Reply to Airabook..." : "e.g. A children's book about a brave little toaster who travels to Mars..."}
         className={cn(
-          'w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-[16px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none',
+          'w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-[18px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none',
           isChatStarted ? 'min-h-[50px] max-h-[120px]' : 'min-h-[104px]',
         )}
         disabled={composerDisabled}
@@ -77,7 +77,7 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
       />
 
       <div className="flex items-end justify-between gap-2 px-2 pb-2 pt-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-0.5 max-sm:gap-0">
           <FileUploadControl
             key={fileUploadKey}
             accountId={uploadAccountId}
@@ -126,7 +126,7 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
           )}
         </div>
 
-        <Button type="submit" variant="appPrimary" disabled={!canSend} className="shrink-0 gap-1.5 max-md:h-10">
+        <Button type="submit" variant="appPrimary" disabled={!canSend} className="shrink-0 gap-1.5 max-md:h-10 max-sm:px-3">
           {isSubmitting ? (
             <>
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />

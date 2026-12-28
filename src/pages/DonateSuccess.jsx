@@ -45,7 +45,7 @@ const BillingSuccess = () => {
         <div className="flex flex-col items-center text-center">
           <BrandMark />
           <p className="mt-5 text-control text-muted-foreground">{EYEBROWS[result.flow] || 'Support received'}</p>
-          <h1 className="mt-1 text-[26px] font-semibold leading-8 tracking-[-0.02em]">{result.headline}</h1>
+          <h1 className="mt-1 text-heading font-semibold leading-8 tracking-[-0.02em]">{result.headline}</h1>
           <p className="mt-2 text-control text-muted-foreground">{result.detailCopy}</p>
         </div>
 

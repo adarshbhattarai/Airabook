@@ -195,7 +195,7 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
       {(finished || (lastVersion && showLast)) && <MoviePlayer movie={movie} outdated={outdated} />}
 
       {showTimeline && (
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_344px]">
           <section aria-labelledby="movie-timeline-title" className={card}>
             <h2 id="movie-timeline-title" className="text-section text-foreground">
               {status === 'AWAITING_APPROVAL' && planned ? 'Plan' : 'Timeline'} · {items.length} {items.length === 1 ? 'part' : 'parts'} · about {formatDuration(items.reduce((sum, item) => sum + itemDuration(item), 0))}

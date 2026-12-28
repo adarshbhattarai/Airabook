@@ -34,7 +34,7 @@ export function AccountFileTablePagination({ pageInfo, pageSize, onPageChange, o
     <div role="group" aria-label="File list pagination" className="flex flex-wrap items-center gap-2">
       <label htmlFor={id} className="text-small text-muted-foreground">Rows</label>
       <select id={id} value={pageSize} onChange={(event) => onPageSizeChange(Number(event.target.value))}
-        className="h-[29px] rounded-control border border-border bg-background px-2 text-control text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        className="h-control-sm rounded-control border border-border bg-background px-2 text-control text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {pageSizes.map((value) => <option key={value} value={value}>{value}</option>)}
       </select>
       <Button type="button" variant="outline" size="sm" disabled={!hasPrevious || loading}

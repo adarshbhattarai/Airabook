@@ -30,7 +30,7 @@ export const Tabs = ({ variant = 'underline', value, defaultValue, onValueChange
 // Left/Right, Home and End move between tabs and open them.
 /** The filled tab look, also used by filter buttons that act like tabs. */
 export const pillTabClass = (active) => cn(
-  'inline-flex h-[31px] items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-control font-medium text-muted-foreground',
+  'inline-flex h-row items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-control font-medium text-muted-foreground',
   'transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
   active && 'bg-selected text-foreground hover:bg-selected',
 );

@@ -282,7 +282,7 @@ const GenericTemplatePage = ({
                     )}
                   </button>
                   {mediaItem.isLegacyFallback && (
-                    <span className="absolute left-2 top-2 rounded-control bg-white/90 px-2 py-0.5 text-[10px] font-medium text-app-gray-600">
+                    <span className="absolute left-2 top-2 rounded-control bg-white/90 px-2 py-0.5 text-micro font-medium text-app-gray-600">
                       Legacy
                     </span>
                   )}

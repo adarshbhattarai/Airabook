@@ -31,7 +31,7 @@ const MessageContent = ({
         <div className="rounded-card border border-border">
           <button
             type="button"
-            className="flex w-full items-center justify-between gap-3 rounded-card px-3 py-2 text-left text-small font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-[40px]"
+            className="flex w-full items-center justify-between gap-3 rounded-card px-3 py-2 text-left text-small font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-[42px]"
             onClick={() => setIsThinkingOpen((current) => !current)}
           >
             <span className="inline-flex items-center gap-2">

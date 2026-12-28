@@ -31,6 +31,15 @@ const darkText = darkAware('text', () => [500, 600, 700, 800, 900, 950]);
 const darkSurfaces = darkAware('bg', (hue) => (NEUTRALS.includes(hue) ? [50, 100, 200, 300] : [50, 100, 200]));
 const darkBorders = darkAware('border', () => [100, 200, 300]);
 
+// Every size of the app grows by --size-step (src/index.css), so one value makes the app larger or
+// smaller. The home page and the A4 and scrapbook sheets set it to 0 and keep their own sizes.
+const grow = (size, times = 1) => `calc(${size} + var(--size-step) * ${times})`;
+const growText = (size, line, rest = {}) => [grow(size), { lineHeight: grow(line, 1.5), ...rest }];
+const growStep = (step) => grow(`${step * 0.25}rem`);
+const steps = (from, to, value) => Object.fromEntries(from.concat(to).map((step) => [step, value(step)]));
+// Icons (3 to 6) and buttons, avatars and rows (7 to 12). Smaller steps are dots and bars.
+const partSizes = steps([3, 3.5, 4, 5, 6], [7, 8, 9, 10, 11, 12], growStep);
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
 	darkMode: ['class'],
@@ -107,18 +116,43 @@ module.exports = {
     				'5': 'hsl(var(--chart-5))'
     			}
     		},
-        // Named sizes for the shared parts. The default text-sm/text-base scale stays unchanged.
+        // Named sizes for the shared parts, then the default scale.
         fontSize: {
-          tiny: ['12px', '16px'],
-          small: ['13px', '18px'],
-          control: ['14px', '20px'],
-          body: ['15px', '24px'],
-          section: ['16px', { lineHeight: '24px', fontWeight: '600' }],
-          title: ['23px', { lineHeight: '30px', fontWeight: '600', letterSpacing: '-0.018em' }],
+          micro: grow('10px'),
+          mini: grow('11px'),
+          tiny: growText('12px', '16px'),
+          small: growText('13px', '18px'),
+          control: growText('14px', '20px'),
+          body: growText('15px', '24px'),
+          section: growText('16px', '24px', { fontWeight: '600' }),
+          title: growText('23px', '30px', { fontWeight: '600', letterSpacing: '-0.018em' }),
+          heading: grow('26px'),
+          xs: growText('0.75rem', '1rem'),
+          sm: growText('0.875rem', '1.25rem'),
+          base: growText('1rem', '1.5rem'),
+          lg: growText('1.125rem', '1.75rem'),
+          xl: growText('1.25rem', '1.75rem'),
+          '2xl': growText('1.5rem', '2rem'),
+          '3xl': growText('1.875rem', '2.25rem'),
+          '4xl': growText('2.25rem', '2.5rem'),
+          '5xl': [grow('3rem'), { lineHeight: '1' }],
+          '6xl': [grow('3.75rem'), { lineHeight: '1' }],
         },
+        lineHeight: steps([4, 5, 6], [7, 8], (step) => grow(`${step * 0.25}rem`, 1.5)),
         spacing: {
-          control: '33px',
+          icon: grow('17px'),
+          'icon-lg': grow('18px'),
+          logo: grow('26px'),
+          'control-sm': grow('29px'),
+          row: grow('31px'),
+          control: grow('33px'),
+          bar: grow('49px'),
         },
+        width: partSizes,
+        height: partSizes,
+        minWidth: partSizes,
+        minHeight: partSizes,
+        size: partSizes,
         textColor: darkText,
         backgroundColor: darkSurfaces,
         gradientColorStops: darkSurfaces,

@@ -18,12 +18,13 @@ export default function ClipEditor({ workspace, actions }) {
         setActiveInspectorTab('prompt');
       }}
       data-testid="movies-tab-prompt"
+      className="max-sm:px-2"
     >
       <SlidersHorizontal aria-hidden="true" className="mr-1.5 h-4 w-4" />Clip settings
     </Button>
   );
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_344px] lg:grid-rows-[auto_1fr]">
       <ClipPreview workspace={workspace} actions={settings} />
       <div className="min-w-0 space-y-4 lg:row-span-2">
         <ClipInspector workspace={workspace} actions={actions} />

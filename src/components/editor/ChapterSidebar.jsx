@@ -70,7 +70,7 @@ export default function ChapterSidebar({
             className={`absolute bottom-0 right-0 top-0 z-30 w-1 cursor-ew-resize transition-colors hover:bg-input ${sidebar.isResizing ? 'bg-input' : 'bg-transparent'}`}
             onMouseDown={(e) => { e.preventDefault(); sidebar.startResizing(e.currentTarget.parentElement.getBoundingClientRect().left); }}
           />
-          <div className="flex h-[49px] shrink-0 items-center justify-between px-2">
+          <div className="flex h-bar shrink-0 items-center justify-between px-2">
             <Button variant="ghost" size="sm" className="gap-1.5 px-2 font-normal text-muted-foreground" onClick={() => onNavigate('/books')}>
               <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
               Your books
@@ -81,7 +81,7 @@ export default function ChapterSidebar({
           </div>
 
           <div className="flex shrink-0 items-start gap-3 px-4 pb-4 pt-1">
-            {cover && <img src={convertToEmulatorURL(cover)} alt="Cover" className="h-14 w-[42px] shrink-0 rounded-[4px] border border-border object-cover" />}
+            {cover && <img src={convertToEmulatorURL(cover)} alt="Cover" className="h-14 w-[44px] shrink-0 rounded-[4px] border border-border object-cover" />}
             <div className="min-w-0 flex-1">
               <h1 className="line-clamp-2 break-words text-control font-semibold" title={book?.babyName}>{book?.babyName}</h1>
               <p className="mt-0.5 text-tiny text-muted-foreground">{counts}</p>
@@ -102,9 +102,9 @@ export default function ChapterSidebar({
                 placeholder="New chapter..."
                 aria-label="New chapter title"
                 disabled={!canEdit}
-                className="h-[29px] min-w-0 px-2 text-small"
+                className="h-control-sm min-w-0 px-2 text-small"
               />
-              <Button type="submit" variant="ghost" size="icon" disabled={!canEdit || newChapter.isCreating} title="Add chapter" aria-label="Add chapter" className="chapter-create-btn h-[29px] w-[29px] shrink-0">
+              <Button type="submit" variant="ghost" size="icon" disabled={!canEdit || newChapter.isCreating} title="Add chapter" aria-label="Add chapter" className="chapter-create-btn h-control-sm w-control-sm shrink-0">
                 <Plus aria-hidden="true" className="h-4 w-4" />
               </Button>
             </form>
@@ -123,7 +123,7 @@ export default function ChapterSidebar({
                       }
                       void requestSelectChapter(chapter.id);
                     }}
-                    className={`chapter-sidebar-row group flex min-h-[31px] w-full items-center rounded-control px-1 text-left text-small ${chapterTitle.editingId === chapter.id ? '' : 'cursor-pointer'} ${selectedChapterId === chapter.id && viewMode === 'chapter' ? 'chapter-sidebar-row-active bg-selected font-medium' : 'hover:bg-accent'}`}
+                    className={`chapter-sidebar-row group flex min-h-row w-full items-center rounded-control px-1 text-left text-small ${chapterTitle.editingId === chapter.id ? '' : 'cursor-pointer'} ${selectedChapterId === chapter.id && viewMode === 'chapter' ? 'chapter-sidebar-row-active bg-selected font-medium' : 'hover:bg-accent'}`}
                   >
                     <button
                       type="button"
@@ -156,7 +156,7 @@ export default function ChapterSidebar({
                             }
                           }}
                           onClick={(e) => e.stopPropagation()}
-                          className="h-[25px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small focus:outline-none focus:ring-2 focus:ring-ring"
+                          className="h-[27px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small focus:outline-none focus:ring-2 focus:ring-ring"
                           autoFocus
                         />
                       ) : (
@@ -228,7 +228,7 @@ export default function ChapterSidebar({
                                     }}
                                     role="button"
                                     tabIndex={0}
-                                    className={`chapter-page-row group flex min-h-[29px] w-full cursor-pointer items-center justify-between rounded-control pl-2 pr-1 text-left text-small focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                                    className={`chapter-page-row group flex min-h-control-sm w-full cursor-pointer items-center justify-between rounded-control pl-2 pr-1 text-left text-small focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                                       snapshot2.isDragging
                                         ? 'chapter-page-row-dragging bg-popover shadow-md ring-1 ring-border'
                                       : currentPageId === pageSummary.pageId && viewMode === 'pages'
@@ -268,7 +268,7 @@ export default function ChapterSidebar({
                                             }
                                           }}
                                           onClick={(e) => e.stopPropagation()}
-                                          className="h-[25px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                                          className="h-[27px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                                           placeholder="Page name"
                                           autoFocus
                                         />

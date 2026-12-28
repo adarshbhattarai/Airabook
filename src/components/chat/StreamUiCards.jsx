@@ -160,7 +160,7 @@ const HitlOptions = ({
             <Button
               type="button"
               variant={option?.recommended ? 'appPrimary' : 'outline'}
-              className="h-auto min-h-[33px] w-full justify-start whitespace-normal py-1.5 text-left max-md:min-h-[40px]"
+              className="h-auto min-h-control w-full justify-start whitespace-normal py-1.5 text-left max-md:min-h-[42px]"
               disabled={isPending}
               onClick={() => onDecision?.(card, option, index)}
             >

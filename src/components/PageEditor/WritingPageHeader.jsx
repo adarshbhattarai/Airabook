@@ -78,7 +78,7 @@ export default function WritingPageHeader({
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button ref={moreTrigger} variant="ghost" size="sm" className="writing-toolbar-btn w-[29px] px-0" aria-label="More page options" title="More page options">
+              <Button ref={moreTrigger} variant="ghost" size="sm" className="writing-toolbar-btn w-control-sm px-0" aria-label="More page options" title="More page options">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

@@ -24,7 +24,7 @@ const VoiceIdSelector = ({
   return (
     <label className={cn('flex min-w-[180px] flex-col gap-1', className)}>
       {showLabel && (
-        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-app-gray-500">
+        <span className="text-mini font-semibold uppercase tracking-[0.16em] text-app-gray-500">
           Voice
         </span>
       )}
@@ -48,7 +48,7 @@ const VoiceIdSelector = ({
         )}
       </select>
       {showId && selectedVoice?.id && (
-        <span className="truncate text-[10px] text-app-gray-500" title={selectedVoice.id}>
+        <span className="truncate text-micro text-app-gray-500" title={selectedVoice.id}>
           {selectedVoice.id}
         </span>
       )}

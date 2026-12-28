@@ -9,7 +9,7 @@ export default function BookLoading() {
       <div className="hidden w-[272px] shrink-0 flex-col gap-3 border-r border-border bg-sidebar p-4 md:flex">
         <Bar className="h-5 w-24" />
         <div className="flex gap-3 pb-2">
-          <Bar className="h-14 w-[42px]" />
+          <Bar className="h-14 w-[44px]" />
           <Bar className="h-5 w-32" />
         </div>
         <Bar className="h-7" />
@@ -17,7 +17,7 @@ export default function BookLoading() {
         <Bar className="h-7" />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex h-[49px] items-center border-b border-border px-4">
+        <div className="flex h-bar items-center border-b border-border px-4">
           <Bar className="h-5 w-48" />
         </div>
         <div className="mx-auto max-w-[775px] space-y-4 px-5 pt-8 md:px-10 md:pt-16">

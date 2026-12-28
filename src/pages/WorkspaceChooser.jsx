@@ -86,7 +86,7 @@ const WorkspaceChooser = () => {
       <section className="mx-auto w-full max-w-[380px]" aria-labelledby="workspace-heading">
         <div className="mb-8 flex flex-col items-center">
           <BrandMark />
-          <h1 id="workspace-heading" className="mt-5 text-center text-[26px] font-semibold leading-8 tracking-[-0.02em]">Choose a workspace</h1>
+          <h1 id="workspace-heading" className="mt-5 text-center text-heading font-semibold leading-8 tracking-[-0.02em]">Choose a workspace</h1>
         </div>
         {loading && <p role="status" className="flex items-center justify-center gap-2 py-10 text-control text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />Loading your workspaces…</p>}
         {error && <WorkspaceNotice role="alert" tone="danger" className="mb-5">{error}<button type="button" onClick={() => setRetry((value) => value + 1)} disabled={!!selecting} className="mt-3 block underline underline-offset-4">Try again</button></WorkspaceNotice>}

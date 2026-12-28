@@ -23,7 +23,7 @@ const StartOptions = ({ value, onSelect }) => (
           className={`flex items-start gap-3 sm:block ${choiceClass(value === type)}`}
           onClick={() => onSelect(type)}
         >
-          <Icon aria-hidden="true" className="mt-px h-[18px] w-[18px] shrink-0 text-muted-foreground sm:mb-2" />
+          <Icon aria-hidden="true" className="mt-px h-icon-lg w-icon-lg shrink-0 text-muted-foreground sm:mb-2" />
           <span>
             <span className="block text-control font-medium text-foreground">{title}</span>
             <span className="mt-0.5 block text-small text-muted-foreground">{hint}</span>

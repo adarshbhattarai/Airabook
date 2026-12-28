@@ -72,9 +72,9 @@ const NotificationsMenu = ({ pageSize, className, backdrop = false }) => {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <Bell className="h-[17px] w-[17px]" />
+        <Bell className="h-icon w-icon" />
         {notificationCount > 0 && (
-          <span className="absolute left-1/2 top-1/2 ml-px -mt-[15px] h-4 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 !text-primary-foreground">
+          <span className="absolute left-1/2 top-1/2 ml-px -mt-[15px] h-4 min-w-4 rounded-full bg-primary px-1 text-center text-micro font-semibold leading-4 !text-primary-foreground">
             {badgeLabel}
           </span>
         )}

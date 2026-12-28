@@ -135,7 +135,7 @@ const BookView = () => {
           Back to Books
         </Button>
       </div>
-      <h1 className="text-[28px] font-semibold text-app-gray-900 text-center mb-6">
+      <h1 className="text-[30px] font-semibold text-app-gray-900 text-center mb-6">
         {book?.babyName}&apos;s journey
       </h1>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8" style={{ minHeight: '60vh' }}>

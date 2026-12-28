@@ -22,7 +22,7 @@ const BookCover = ({ book, alt = '', children }) => {
           onError={() => setFailedCover(coverImage)}
         />
       ) : (
-        <span aria-hidden="true" className="absolute inset-0 flex items-end p-4 pl-6 text-[20px] font-semibold leading-[1.2] tracking-[-0.01em]">
+        <span aria-hidden="true" className="absolute inset-0 flex items-end p-4 pl-6 text-[22px] font-semibold leading-[1.2] tracking-[-0.01em]">
           <span className="line-clamp-5 break-words" style={{ color: bookCoverColors(bookId).color }}>{title}</span>
         </span>
       )}

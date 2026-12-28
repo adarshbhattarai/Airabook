@@ -17,7 +17,7 @@ const toggleVariants = cva(
       },
       size: {
         default: "h-control px-3",
-        sm: "h-[29px] px-2.5 text-small",
+        sm: "h-control-sm px-2.5 text-small",
         lg: "h-10 px-5",
       },
     },

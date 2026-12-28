@@ -35,7 +35,7 @@ const AuthHeader = () => {
           aria-label="Airabook home"
           className="flex items-center gap-2 rounded-control px-1 text-section text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span aria-hidden="true" className="flex h-[26px] w-[26px] items-center justify-center rounded-control bg-brand">
+          <span aria-hidden="true" className="flex h-logo w-logo items-center justify-center rounded-control bg-brand">
             <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-4 w-4 object-contain" />
           </span>
           Airabook

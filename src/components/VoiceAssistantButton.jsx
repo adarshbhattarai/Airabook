@@ -162,7 +162,7 @@ const EnabledVoiceAssistantButton = ({ bookId, chapterId, pageId, className = ''
       </div>
 
       {import.meta.env.DEV && debugOpen && (
-        <div className="absolute right-0 mt-2 w-64 rounded-lg border border-border bg-card p-2 text-[11px] shadow-lg z-50">
+        <div className="absolute right-0 mt-2 w-64 rounded-lg border border-border bg-card p-2 text-mini shadow-lg z-50">
           <div className="flex items-center justify-between">
             <span className="font-semibold">Voice debug</span>
             <button
@@ -180,7 +180,7 @@ const EnabledVoiceAssistantButton = ({ bookId, chapterId, pageId, className = ''
             <div><span className="font-semibold">level</span>: {meterPct}</div>
             <div className="truncate"><span className="font-semibold">partial</span>: {partialTranscript || '-'}</div>
           </div>
-          <div className="mt-2 text-[10px] text-app-gray-500">
+          <div className="mt-2 text-micro text-app-gray-500">
             Shift-click Talk toggles this panel.
           </div>
         </div>

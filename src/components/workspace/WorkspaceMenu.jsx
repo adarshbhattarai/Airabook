@@ -80,8 +80,8 @@ export const WorkspaceProfileMenu = ({ mode: suppliedMode, account, placement = 
           inSidebar ? 'h-10 w-full gap-[9px] px-2 data-[state=open]:bg-accent' : 'h-11 min-w-11 shrink-0 justify-center gap-2 px-1.5',
           collapsed && 'justify-center px-0',
         )}>
-        {user?.photoURL ? <img src={user.photoURL} alt="" className="h-[26px] w-[26px] shrink-0 rounded-full object-cover" />
-          : <span className="app-avatar-fallback flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-app-iris text-small font-semibold text-[var(--app-action-text)]">{name.charAt(0).toUpperCase()}</span>}
+        {user?.photoURL ? <img src={user.photoURL} alt="" className="h-logo w-logo shrink-0 rounded-full object-cover" />
+          : <span className="app-avatar-fallback flex h-logo w-logo shrink-0 items-center justify-center rounded-full bg-app-iris text-small font-semibold text-[var(--app-action-text)]">{name.charAt(0).toUpperCase()}</span>}
         {inSidebar
           ? !collapsed && <><span className="min-w-0 flex-1 truncate text-left text-control font-medium">{name}</span><ChevronsUpDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" /></>
           : <span className="hidden max-w-28 truncate text-control font-medium sm:block">{name}</span>}

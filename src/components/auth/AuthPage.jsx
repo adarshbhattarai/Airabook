@@ -7,7 +7,7 @@ export const authLinkClass = 'rounded-[4px] font-medium text-foreground underlin
 
 export const BrandMark = () => (
   <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-card bg-brand">
-    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-[25px] w-[25px] object-contain" />
+    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-[27px] w-[27px] object-contain" />
   </span>
 );
 
@@ -17,7 +17,7 @@ const AuthPage = ({ title, description, footer, children }) => (
     <div className="w-full max-w-[380px]">
       <div className="mb-8 flex flex-col items-center text-center">
         <BrandMark />
-        <h1 className="mt-5 text-[26px] font-semibold leading-8 tracking-[-0.02em] text-foreground">{title}</h1>
+        <h1 className="mt-5 text-heading font-semibold leading-8 tracking-[-0.02em] text-foreground">{title}</h1>
         <p className="mt-1.5 text-control text-muted-foreground">{description}</p>
       </div>
       {children}

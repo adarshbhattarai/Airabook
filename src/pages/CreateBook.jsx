@@ -84,7 +84,7 @@ const CreateBook = () => {
             {/*    >*/}
             {/*      <div className="w-full aspect-[4/3] bg-app-gray-200 rounded mb-2 border border-app-gray-300 shadow-sm" />*/}
             {/*      <span className="text-xs font-medium text-app-gray-900">Standard</span>*/}
-            {/*      <span className="text-[10px] text-app-gray-500">Responsive</span>*/}
+            {/*      <span className="text-micro text-app-gray-500">Responsive</span>*/}
             {/*    </button>*/}
 
             {/*    /!*<button*!/*/}
@@ -94,7 +94,7 @@ const CreateBook = () => {
             {/*    /!*>*!/*/}
             {/*    /!*  <div className="h-10 w-[min(100%,30px)] aspect-[210/297] bg-white rounded-sm mb-2 border border-app-gray-300 shadow-sm" />*!/*/}
             {/*    /!*  <span className="text-xs font-medium text-app-gray-900">A4 Print</span>*!/*/}
-            {/*    /!*  <span className="text-[10px] text-app-gray-500">Fixed Page</span>*!/*/}
+            {/*    /!*  <span className="text-micro text-app-gray-500">Fixed Page</span>*!/*/}
             {/*    /!*</button>*!/*/}
 
             {/*    /!*<button*!/*/}
@@ -104,7 +104,7 @@ const CreateBook = () => {
             {/*    /!*>*!/*/}
             {/*    /!*  <div className="w-10 h-10 bg-white rounded-sm mb-2 border border-app-gray-300 shadow-sm" />*!/*/}
             {/*    /!*  <span className="text-xs font-medium text-app-gray-900">Scrapbook</span>*!/*/}
-            {/*    /!*  <span className="text-[10px] text-app-gray-500">Square 1:1</span>*!/*/}
+            {/*    /!*  <span className="text-micro text-app-gray-500">Square 1:1</span>*!/*/}
             {/*    /!*</button>*!/*/}
             {/*  </div>*/}
             {/*</div>*/}

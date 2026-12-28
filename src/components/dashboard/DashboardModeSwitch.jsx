@@ -23,7 +23,7 @@ const DashboardModeSwitch = ({ mode = 'chat', onModeChange, lockedModes = {} }) 
             disabled={Boolean(lockedReason)}
             onClick={() => onModeChange?.(id)}
             className={cn(
-              'inline-flex h-[29px] items-center gap-1.5 rounded-[6px] px-2.5 text-small font-medium text-muted-foreground transition-colors max-md:h-10 max-md:px-3.5',
+              'inline-flex h-control-sm items-center gap-1.5 rounded-[6px] px-2.5 text-small font-medium text-muted-foreground transition-colors max-md:h-10 max-md:px-3.5',
               'hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
               isActive && 'bg-background text-foreground shadow-sm',
             )}

@@ -12,7 +12,7 @@ const AdminShell = ({ children }) => {
         <PhoneHeader menuLabel="Open admin navigation" menuOpen={open} onMenuClick={() => setOpen((value) => !value)} title="Platform administration">
           <WorkspaceProfileMenu mode="admin" />
         </PhoneHeader>
-        <header className="hidden h-[49px] shrink-0 items-center border-b border-border bg-background px-4 md:flex">
+        <header className="hidden h-bar shrink-0 items-center border-b border-border bg-background px-4 md:flex">
           <p className="text-control font-medium">Platform administration</p>
         </header>
         <main className="flex-1 overflow-y-auto">{children}</main>

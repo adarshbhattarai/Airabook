@@ -33,11 +33,11 @@ export default function MovieLibraryCard({ book, summary, summaryLoading = false
         >
           {ready ? (
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#fff] !text-[#14151c] transition group-hover:scale-105">
-              <Play aria-hidden="true" size={20} fill="currentColor" className="ml-0.5" />
+              <Play aria-hidden="true" size={22} fill="currentColor" className="ml-0.5" />
             </span>
           ) : !summaryLoading && (
             <span className="inline-flex min-h-9 items-center gap-2 rounded-control bg-[#fff] px-3 text-control font-medium !text-[#14151c] transition group-hover:scale-105">
-              <Icon aria-hidden="true" size={16} className={movie.state === 'in-progress' ? 'animate-spin' : undefined} />
+              <Icon aria-hidden="true" size={18} className={movie.state === 'in-progress' ? 'animate-spin' : undefined} />
               {movie.actionLabel}
             </span>
           )}
@@ -50,7 +50,7 @@ export default function MovieLibraryCard({ book, summary, summaryLoading = false
             onClick={() => navigate(movie.editHref)}
             className="absolute right-2.5 top-2.5 inline-flex min-h-8 items-center gap-1.5 rounded-control bg-black/75 px-2.5 text-small font-medium !text-white transition hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            <PencilLine aria-hidden="true" size={14} />
+            <PencilLine aria-hidden="true" size={16} />
             Edit
           </button>
         )}

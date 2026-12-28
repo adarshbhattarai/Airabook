@@ -18,11 +18,11 @@ export default function AccountFilesTable({
   const { startVectorize, vectorizingIds, vectorErrors } = reading;
   return (
     <Card className="overflow-hidden">
-      <Table className="min-w-[1014px] table-fixed text-left">
+      <Table className="min-w-[1110px] table-fixed text-left">
         <caption className="sr-only">Uploaded files and their metadata</caption>
         <colgroup>
-          <col /><col className="w-[112px]" /><col className="w-[84px]" />
-          <col className="w-[118px]" /><col className="w-[112px]" /><col className="w-[206px]" /><col className="w-[178px]" />
+          <col /><col className="w-[122px]" /><col className="w-[84px]" />
+          <col className="w-[128px]" /><col className="w-[112px]" /><col className="w-[226px]" /><col className="w-[186px] sm:w-[204px]" />
         </colgroup>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
