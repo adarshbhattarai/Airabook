@@ -38,11 +38,13 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
   const mediaB = `${UID}/${bookId}/_album_/_album_/media/video/b.mp4`;
   const render = `renders/${bookId}/c1/p1/job1/out.mp4`;
   const movie = `renders/${bookId}/movies/mov1/out.mp4`;
+  // Spring keeps every finished version of a movie until the user deletes it.
+  const olderVersion = `renders/${bookId}/movies/mov1/ex_1/movie.mp4`;
   const narration = `${UID}/books/${bookId}/chapters/c1/pages/p1/narration/n1.mp3`;
   // Same uid, a book ID that only starts like this one: must survive the prefix delete.
   const neighbour = `${UID}/${bookId}x/c1/p1/media/image/keep.jpg`;
-  // onMediaUpload charges the three /media/ uploads and onRenderFileSaved the clip and the movie.
-  const renderBytes = 500 + 500;
+  // onMediaUpload charges the three /media/ uploads and onRenderFileSaved the clip and both versions of the movie.
+  const renderBytes = 500 + 500 + 500;
   const chargedBytes = 1200 + 800 + 100 + renderBytes;
   let originalAccessible = [];
   let before = 0;
@@ -58,6 +60,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     await writeDoc(`books/${bookId}/movieJobs/job1`, { status: 'COMPLETED' });
     await writeDoc(`books/${bookId}/movieJobs/job1/runs/run1`, { status: 'COMPLETED' });
     await writeDoc(`books/${bookId}/movies/mov1`, { status: 'CLIPS_READY' });
+    await writeDoc(`books/${bookId}/movies/mov1/versions/ex_1`, { items: [] });
     await writeDoc(`books/${bookId}/movieBriefs/hash1`, { json: '{}' });
     await writeDoc(`publications/book_${bookId}`, { kind: 'book', bookId, title });
     await writeDoc(`publications/book_${bookId}/versions/v1/parts/0001`, { html: '<p>Hi</p>' });
@@ -69,6 +72,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     await uploadObject(mediaB, Buffer.alloc(800, 2), 'video/mp4');
     await uploadObject(render, Buffer.alloc(500, 3), 'video/mp4');
     await uploadObject(movie, Buffer.alloc(500, 5), 'video/mp4');
+    await uploadObject(olderVersion, Buffer.alloc(500, 7), 'video/mp4');
     await uploadObject(narration, Buffer.alloc(500, 6), 'audio/mpeg');
     await uploadObject(neighbour, Buffer.alloc(100, 4), 'image/jpeg');
     // onMediaUpload files the two media uploads into albums/{bookId} and charges their bytes.
@@ -79,7 +83,7 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     // onMediaUpload files the album before it charges the bytes, and the neighbour is charged separately:
     // wait for all charges so the baseline below is not a partial total.
     await eventually(async () => ((await readDoc(`users/${UID}`))?.quotaCounters?.storageBytesUsed || 0) === baseline + chargedBytes,
-      'the triggers should charge the media uploads, the clip and the movie');
+      'the triggers should charge the media uploads, the clip and both movie versions');
     before = baseline + chargedBytes;
   });
 
@@ -139,11 +143,12 @@ test.describe('Deleting a book cleans up what is linked to it', () => {
     await eventually(async () => (await listDocIds(`books/${bookId}/movieJobs`)).length === 0
       && (await listDocIds(`books/${bookId}/movieJobs/job1/runs`)).length === 0, 'movieJobs and runs should be deleted');
     await eventually(async () => (await listDocIds(`books/${bookId}/movies`)).length === 0
-      && (await listDocIds(`books/${bookId}/movieBriefs`)).length === 0, 'movies and their briefs should be deleted');
+      && (await listDocIds(`books/${bookId}/movies/mov1/versions`)).length === 0
+      && (await listDocIds(`books/${bookId}/movieBriefs`)).length === 0, 'movies, their versions and briefs should be deleted');
 
-    // Exactly the two media uploads, the clip and the movie come back, and nothing is refunded a second time.
+    // Exactly the two media uploads, the clip and both movie versions come back, and nothing is refunded a second time.
     await eventually(async () => (await readDoc(`users/${UID}`)).quotaCounters.storageBytesUsed <= before - 2000 - renderBytes,
-      'onRenderFileDeleted should give back the clip and the movie');
+      'onRenderFileDeleted should give back the clip and both movie versions');
     await page.waitForTimeout(3_000);
     const user = await readDoc(`users/${UID}`);
     expect(user.quotaCounters.storageBytesUsed).toBe(before - 2000 - renderBytes);
