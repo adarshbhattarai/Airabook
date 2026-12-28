@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import GenerateChapterContent from '@/components/GenerateChapterContent';
-import { Sparkles, Lightbulb, MessageSquare, X, ArrowUp, Globe2 } from 'lucide-react';
+import { Sparkles, Lightbulb, MessageSquare, X, ArrowUp, FileText, Globe2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import WritingContextPicker from '@/components/chat/WritingContextPicker';
 import { useWritingAssistantContext } from '@/hooks/useWritingAssistantContext';
 import { streamAirabookAI } from '@/lib/aiStream';
 import { streamWebResearch, WEB_RESEARCH_ENABLED, WEB_RESEARCH_QUERY_LIMIT } from '@/lib/webResearch';
-import MessageContent from '@/components/chat/MessageContent';
+import { AnswerLink, AnswerTable, answerPlugins } from '@/components/chat/answerMarkdown';
+import WorkingLine from '@/components/chat/WorkingLine';
 import ResearchResult from '@/components/chat/ResearchResult';
 import {
   extractConversationId,
@@ -32,6 +33,8 @@ const wasClosed = () => {
     return false;
   }
 };
+
+const answerParts = { a: AnswerLink, table: AnswerTable };
 
 const ChatPanel = ({
   onMinimizeChange,
@@ -593,14 +596,14 @@ const ChatPanel = ({
               {msg.role === 'user' ? (
                 <p className="whitespace-pre-wrap">{msg.content}</p>
               ) : msg.isResearch ? (
-                msg.research ? <ResearchResult result={msg.research} /> : <p role="status">{msg.isStreaming ? 'Searching the web…' : msg.content}</p>
+                msg.research ? <ResearchResult result={msg.research} /> : (msg.isStreaming ? <WorkingLine status="Searching the web…" /> : <p role="status">{msg.content}</p>)
               ) : (msg.streamingContent || msg.content) ? (
-                <ReactMarkdown>{msg.isStreaming ? (msg.streamingContent || msg.content) : msg.content}</ReactMarkdown>
-              ) : <MessageContent isStreaming={msg.isStreaming} />}
-              {msg.role === 'user' && msg.attachments?.length > 0 && <><div className="mt-2 flex flex-wrap gap-1.5">{msg.attachments.map((file) => <span key={file.id} className="rounded-md border border-border/40 bg-background/50 px-2 py-1 text-xs">📄 {file.name || file.fileName}</span>)}</div><p className="mt-1 text-tiny text-muted-foreground">Saved for future processing. Aira has not read these files.</p></>}
+                <ReactMarkdown remarkPlugins={answerPlugins} components={answerParts}>{msg.isStreaming ? (msg.streamingContent || msg.content) : msg.content}</ReactMarkdown>
+              ) : msg.isStreaming ? <WorkingLine /> : null}
+              {msg.role === 'user' && msg.attachments?.length > 0 && <><div className="mt-2 flex flex-wrap gap-1.5">{msg.attachments.map((file) => <span key={file.id} className="inline-flex min-w-0 items-center gap-1.5 rounded-control border border-border bg-background px-2 py-1 text-small"><FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{file.name || file.fileName}</span></span>)}</div><p className="mt-1 text-tiny text-muted-foreground">Saved for future processing. Aira has not read these files.</p></>}
               {msg.sources && msg.sources.length > 0 && (
-                <div className="mt-2 pt-2 border-t border-border/20 text-xs opacity-80">
-                  <p className="font-semibold mb-1">Sources:</p>
+                <div className="mt-3 border-t border-border pt-2.5 text-small text-muted-foreground">
+                  <p className="mb-1 font-medium">Sources:</p>
                   <ul className="list-disc pl-4 space-y-0.5">
                     {msg.sources.map((source, idx) => (
                       <li key={idx}>{source.shortNote}</li>

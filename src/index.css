@@ -3036,11 +3036,13 @@ a:focus-visible {
 .book-assistant-prompt { padding: .3rem .6rem; border: 1px solid hsl(var(--border)); border-radius: 7px; text-align: left; font-size: calc(.8125rem + var(--size-step)); color: hsl(var(--foreground)); transition: background 150ms ease; }
 .book-assistant-prompt:hover { background: hsl(var(--accent)); }
 .book-assistant-message { min-width: 0; font-size: calc(.875rem + var(--size-step)); line-height: 1.6; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
-.book-assistant-message-user { margin-left: 0; }
+.book-assistant-message-user { display: flex; flex-direction: column; align-items: flex-end; }
 .book-assistant-message-context { color: hsl(var(--muted-foreground)); font-size: calc(.75rem + var(--size-step)); margin-bottom: .3rem; }
-.book-assistant-user-text { padding: .5rem .75rem; background: hsl(var(--muted)); border-radius: 10px; }
+.book-assistant-user-text { max-width: 88%; padding: .5rem .75rem; background: hsl(var(--muted)); border-radius: 10px; }
 .book-assistant-answer > * + * { margin-top: .75rem; }
-.book-assistant-answer h1, .book-assistant-answer h2, .book-assistant-answer h3 { font-size: calc(.875rem + var(--size-step)); font-weight: 600; }
+.book-assistant-answer :is(h1, h2, h3, h4) { font-size: 1em; font-weight: 600; line-height: 1.4; }
+.book-assistant-answer > * + :is(h1, h2, h3, h4) { margin-top: 1.25rem; }
+.book-assistant-answer > :is(h1, h2, h3, h4) + * { margin-top: .35rem; }
 .book-assistant-answer ul, .book-assistant-answer ol { padding-left: 1.25rem; }
 .book-assistant-answer ul { list-style: disc; }
 .book-assistant-answer ol { list-style: decimal; }
@@ -3048,6 +3050,20 @@ a:focus-visible {
 .book-assistant-answer a { text-decoration: underline; text-underline-offset: 2px; color: hsl(var(--primary)); }
 .book-assistant-answer code { font-size: calc(.75rem + var(--size-step)); background: hsl(var(--muted)); border-radius: .2rem; padding: .1rem .25rem; }
 .book-assistant-answer pre { overflow-x: auto; padding: .75rem; border-radius: .4rem; background: hsl(var(--muted)); }
+/* Dashboard answers are a little larger. A single line break in the text stays one, as before. */
+.chat-answer :is(h1, h2) { font-size: 1.1em; }
+.chat-answer :is(p, li:not(:has(> :is(p, ul, ol)))) { white-space: pre-line; }
+.chat-working-word { animation: chat-working-word 400ms ease-out; }
+@keyframes chat-working-word { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chat-working-word { animation: none; } }
+.book-assistant-answer pre code { padding: 0; background: none; }
+.answer-table { overflow-x: auto; border: 1px solid hsl(var(--border)); border-radius: 10px; }
+.answer-table:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.answer-table table { width: max-content; min-width: 100%; border-collapse: collapse; font-size: .92em; line-height: 1.5; }
+.answer-table :is(th, td) { max-width: 18rem; padding: .5rem .75rem; text-align: left; vertical-align: top; overflow-wrap: normal; }
+.answer-table th { font-weight: 600; background: hsl(var(--muted)); }
+.answer-table tbody tr { border-top: 1px solid hsl(var(--border)); }
+.book-assistant-answer hr { border-color: hsl(var(--border)); }
 .book-assistant-answer blockquote { border-left: 2px solid hsl(var(--border)); padding-left: .75rem; color: hsl(var(--muted-foreground)); }
 .book-assistant-composer { padding: .5rem .85rem .85rem; }
 .book-assistant-input-wrap { border: 1px solid hsl(var(--input)); background: transparent; border-radius: 10px; }

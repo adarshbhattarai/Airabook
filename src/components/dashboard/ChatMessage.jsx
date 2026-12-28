@@ -3,6 +3,7 @@ import { FileText, Globe2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import MessageContent from '@/components/chat/MessageContent';
 import ResearchResult from '@/components/chat/ResearchResult';
+import WorkingLine from '@/components/chat/WorkingLine';
 import StreamUiCards from '@/components/chat/StreamUiCards';
 import { cn } from '@/lib/utils';
 
@@ -35,13 +36,14 @@ const ChatMessage = ({ msg, disabled, onAction, onCardAction, onDecision }) => {
         )}
         {msg.isResearch && msg.role === 'model' ? (
           msg.research ? <ResearchResult result={msg.research} /> : (
-            <p role="status">{msg.isStreaming ? 'Searching the web…' : msg.content}</p>
+            msg.isStreaming ? <WorkingLine status="Searching the web…" /> : <p role="status">{msg.content}</p>
           )
         ) : (
           <MessageContent
             content={msg.content}
             streamingContent={msg.streamingContent}
             isStreaming={msg.isStreaming}
+            formatted={!fromUser}
           />
         )}
         {msg.attachments?.length > 0 && (
@@ -59,10 +61,10 @@ const ChatMessage = ({ msg, disabled, onAction, onCardAction, onDecision }) => {
         )}
         {msg.sources && msg.sources.length > 0 && (
           <div className="mt-3 border-t border-border pt-3 text-small text-muted-foreground">
-            <p className="mb-1.5 font-medium">Sources:</p>
-            <div className="flex flex-wrap gap-1.5">
+            <p className="mb-1 font-medium">Sources:</p>
+            <div className="space-y-0.5">
               {msg.sources.map((source, i) => (
-                <span key={i} className="rounded-control border border-border px-2 py-1">{source.shortNote}</span>
+                <p key={i}>{source.shortNote}</p>
               ))}
             </div>
           </div>

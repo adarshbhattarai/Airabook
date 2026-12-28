@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { ExternalLink } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { AnswerTable, answerPlugins } from '@/components/chat/answerMarkdown';
+
+const answerParts = { table: AnswerTable };
 
 const MARKUP_TAGS = new Set(['a', 'div', 'span', 'style', 'svg', 'g', 'path', 'circle', 'rect', 'title']);
 const MARKUP_ATTRIBUTES = new Set([
@@ -95,7 +98,7 @@ export default function ResearchResult({ result }) {
         </time>
       )}
       <div className="book-assistant-answer">
-        <ReactMarkdown skipHtml disallowedElements={['a', 'img']} unwrapDisallowed>
+        <ReactMarkdown remarkPlugins={answerPlugins} components={answerParts} skipHtml disallowedElements={['a', 'img']} unwrapDisallowed>
           {answer}
         </ReactMarkdown>
       </div>

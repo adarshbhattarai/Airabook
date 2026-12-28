@@ -1,22 +1,22 @@
 import {
-  LayoutDashboard, BookOpen, Clapperboard, Image as ImageIcon, Files, Mail, Sparkles,
-  BarChart3, Building2, Users, ShieldCheck, Library, Bot,
+  Home, BookOpen, Clapperboard, Image as ImageIcon, Folder, Mail, ArrowUpCircle,
+  BarChart3, Building2, Users, FileSearch, MessageCircle,
 } from 'lucide-react';
 
 // The items every Personal and Enterprise user has. Movies needs a book.
 const mainItems = (hasBooks) => [
-  { name: 'Dashboard', icon: LayoutDashboard, to: '/dashboard' },
+  { name: 'Dashboard', icon: Home, to: '/dashboard' },
   { name: 'Books', icon: BookOpen, to: '/books' },
   ...(hasBooks ? [{ name: 'Movies', icon: Clapperboard, to: '/movies', testId: 'movies-sidebar-link' }] : []),
   { name: 'Asset Registry', icon: ImageIcon, to: '/media' },
-  { name: 'My files', icon: Files, to: '/files' },
+  { name: 'My files', icon: Folder, to: '/files' },
 ];
 
 // Chatbots needs an enterprise owner or admin.
 const enterpriseItems = (canManageWebsiteAgent) => [
-  ...(canManageWebsiteAgent ? [{ name: 'Chatbots', icon: Bot, to: '/v2/enterprise-home/our-agent', testId: 'our-agent-sidebar-link' }] : []),
-  { name: 'Knowledge Base', icon: Library, to: '/v2/enterprise-home/knowledge-base' },
-  { name: 'Administration', icon: ShieldCheck, to: '/v2/enterprise-home/administration' },
+  ...(canManageWebsiteAgent ? [{ name: 'Chatbots', icon: MessageCircle, to: '/v2/enterprise-home/our-agent', testId: 'our-agent-sidebar-link' }] : []),
+  { name: 'Knowledge Base', icon: FileSearch, to: '/v2/enterprise-home/knowledge-base' },
+  { name: 'Administration', icon: Building2, to: '/v2/enterprise-home/administration' },
 ];
 
 const adminItems = [
@@ -37,7 +37,7 @@ export const getSidebarItems = ({ isAdmin, isEnterprise, hasBooks, canManageWebs
     bottom: [
       { name: 'Invitations & requests', icon: Mail, to: '/v2/workspaces' },
       { name: 'Usage', icon: BarChart3, action: 'usage' },
-      { name: 'Upgrade', icon: Sparkles, to: '/billing' },
+      { name: 'Upgrade', icon: ArrowUpCircle, to: '/billing' },
     ],
   };
 };

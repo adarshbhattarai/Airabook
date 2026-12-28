@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen } from 'lucide-react';
+import { Folder } from 'lucide-react';
 import { EmptyState, ErrorState, LoadingState } from '@/components/app/PageStates';
 import PageTitle, { PageContent } from '@/components/app/PageTitle';
 import AccountFileDeleteDialog from '@/components/files/AccountFileDeleteDialog';
@@ -201,7 +201,7 @@ const MyFiles = () => {
     <div id="my-files-list">
       {loading ? <LoadingState label="Loading files…" rows={4} />
         : error ? <ErrorState title="Your files could not be loaded" description={error} onRetry={() => void load()} />
-          : totalItems === 0 ? <EmptyState icon={FolderOpen} title={hasActiveFilters ? 'No files match these filters' : 'No files yet'}
+          : totalItems === 0 ? <EmptyState icon={Folder} title={hasActiveFilters ? 'No files match these filters' : 'No files yet'}
             description={hasActiveFilters ? 'Try changing or clearing a filter.' : 'Upload a PDF, Markdown file, or Word document to get started.'} />
             : <AccountFilesTable files={files} accessibleBooks={accessibleBooks} sortBy={sortBy} direction={direction} onSort={changeSort}
             pageInfo={pageInfo} pageSize={pageSize} loading={loading} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(0); }}

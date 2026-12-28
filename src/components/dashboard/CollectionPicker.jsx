@@ -1,6 +1,8 @@
 import React from 'react';
-import { Check, Library } from 'lucide-react';
+import { Check, FileSearch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { composerButton, composerLabel } from '@/components/dashboard/composerButton';
+import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 /** Chooses the knowledge collection Aira searches. `knowledge` is useKnowledgeCollection(). */
@@ -13,14 +15,13 @@ const CollectionPicker = ({ knowledge, disabled }) => {
         <Button
           type="button"
           variant="ghost"
-          size="sm"
           disabled={disabled}
           title="Choose which knowledge collection Aira searches"
           data-testid="dashboard-knowledge-collection"
-          className="max-w-[200px] gap-1.5 px-2.5 text-muted-foreground hover:text-foreground max-md:h-10"
+          className={cn(composerButton, 'min-w-0 max-w-[200px]', selectedCollection && 'bg-selected text-foreground')}
         >
-          <Library aria-hidden="true" className="h-4 w-4 shrink-0" />
-          <span className="truncate">{selectedCollection ? selectedCollection.name : 'All collections'}</span>
+          <FileSearch aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span className={cn('truncate', composerLabel)}>{selectedCollection ? selectedCollection.name : 'All collections'}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64 max-h-64 overflow-y-auto">
