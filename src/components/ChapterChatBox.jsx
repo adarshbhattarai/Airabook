@@ -390,7 +390,7 @@ const ChapterChatBox = ({
               />
               {msg.actions && msg.actions.length > 0 && (
                 <div className="mt-2 rounded-lg border border-border/30 bg-white/70 px-2 py-2 text-xs text-foreground">
-                  <p className="font-semibold text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <p className="font-semibold text-micro uppercase tracking-wide text-muted-foreground">
                     {msg.actionPrompt || 'Next step'}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -401,7 +401,7 @@ const ChapterChatBox = ({
                         size="sm"
                         variant={action.id === 'generate_chapter' ? 'appPrimary' : 'appOutline'}
                         onClick={() => handleAction(msg.id, action)}
-                        className="h-7 px-2 text-[11px]"
+                        className="h-7 px-2 text-mini"
                       >
                         {action.label}
                       </Button>

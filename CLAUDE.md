@@ -12,7 +12,7 @@ When a feature crosses both repos, inspect both before changing behavior.
 3. UI role: capture audio (PCM), stream to backend, receive TTS audio back + structured page/event updates, render HITL approval prompts for destructive actions
 
 **Active branch: `dev-video-flow`** (checkout before touching any video/movies work)
-Video/movies files: `src/pages/Movies.jsx`, `src/services/videoJobsService.js`, changes in `src/App.jsx`, `src/components/PageEditor/index.jsx`, `src/config/serviceEndpoints.js`, `src/components/navigation/Sidebar.jsx`
+Video/movies files: `src/pages/Movies.jsx`, `src/services/videoJobsService.js`, changes in `src/App.jsx`, `src/components/PageEditor/index.jsx`, `src/config/serviceEndpoints.js`, `src/layouts/frame/Sidebar.jsx`
 
 **Future idea (not yet started):** Backend-driven UI execution by voice — user speaks and the backend literally drives the frontend UI actions (browser automation / event replay from voice commands). Needs design/verification pass before implementation.
 
@@ -143,13 +143,19 @@ npx playwright test --ui
 - All dialog components must have `data-testid` on: dialog root, key inputs, confirm/cancel buttons
 
 **Existing test files:**
+- `e2e/home.spec.mjs` — home page links, tour, themes and phone layout; the signed-in part needs the emulators
 - `e2e/movies.spec.mjs` — Movies workspace smoke tests
 - `e2e/manim-video-dialog.spec.mjs` — Manim video prompt dialog
 - `e2e/book-to-video.spec.mjs` — Create video dialog, plan approval, timeline and finished video, with the Spring movies API mocked
 - `e2e/clip-generation.spec.mjs` — Full stack Manim render pipeline (requires Spring + Manim Docker running)
 - `e2e/publish.spec.mjs` — publish, dashboard feed, public page, security rules and removal on the emulators (Functions required)
 - `e2e/admin-usage.spec.mjs` — admin usage and cost page with its API mocked (`npx playwright test --config playwright.operations.config.mjs`)
+- `e2e/ui-parts.spec.mjs` — shared buttons, inputs, tabs, badge and checkbox, with a contrast check in all three themes (operations config, no server data needed)
 - `e2e/library-pagination.spec.mjs` — paged Books and Movies libraries through the real Firestore rules (emulators required)
+- `e2e/search-palette.spec.mjs` — Ctrl/Cmd+K search, its pages, actions and books (emulators required)
+- `e2e/continue-writing.spec.mjs` — the last edited books on the Dashboard (emulators required)
+- `e2e/book-delete-undo.spec.mjs` — hiding a book, Undo and the seven seconds before it is deleted (emulators required)
+- `e2e/focus-mode.spec.mjs` — focus mode in the editor on normal, A4 and scrapbook pages (emulators required)
 - `e2e/book-delete-cleanup.spec.mjs` / `e2e/book-delete-preview.spec.mjs` — book deletion cleanup on the emulators (Functions required) and the delete dialog
 
 **E2E gotchas:**

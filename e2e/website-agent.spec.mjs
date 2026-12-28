@@ -300,6 +300,115 @@ test('previews fallback contact only when enabled and shows preview service erro
   await expect(widget.locator('#preview-error')).toContainText('Preview service is unavailable.');
 });
 
+test('starts the preview over and keeps the conversation in the large view', async ({ page }) => {
+  const { state } = await fixture(page, { direct: true });
+  const widget = preview(page);
+  const ask = async (question) => {
+    await widget.getByLabel('Ask a preview question').fill(question);
+    await widget.getByRole('button', { name: 'Send preview question' }).click();
+    await expect(widget.locator('#preview-replies')).not.toBeEmpty();
+  };
+  await page.getByLabel('Chatbot instructions').fill('Keep these instructions.');
+  await ask('What does the Mustang guide cover?');
+
+  await page.getByTestId('website-agent-preview-large').click();
+  await expect(page.getByRole('dialog', { name: 'Chatbot preview, large view' })).toBeVisible();
+  await expect(page.getByTestId('website-agent-preview-large-close')).toBeFocused();
+  await expect(widget.locator('#preview-replies')).not.toBeEmpty();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('website-agent-preview-large')).toBeFocused();
+  await expect(widget.locator('#preview-replies')).not.toBeEmpty();
+
+  await page.getByTestId('website-agent-preview-start-over').click();
+  await expect(widget.locator('#preview-replies')).toBeEmpty();
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Keep these instructions.');
+  await ask('And in winter?');
+  expect(state.previewRequests).toHaveLength(2);
+  expect(state.previewRequests[1].body.history || []).toEqual([]);
+});
+
+test('the preview starts small and is resized with the mouse and the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page, { direct: true });
+  const line = page.getByTestId('website-agent-preview-resize');
+  const panel = page.getByRole('region', { name: 'Preview', exact: true });
+  const width = async () => Math.round((await panel.boundingBox()).width);
+  await preview(page).getByLabel('Ask a preview question').fill('Still here');
+  expect(await width()).toBe(432);
+
+  const drag = async (distance) => {
+    const box = await line.boundingBox();
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, 450);
+    await page.mouse.down();
+    await page.mouse.move(x + distance / 2, 450);
+    await page.mouse.move(x + distance, 450);
+    await page.mouse.up();
+  };
+  await drag(-150);
+  expect(await width()).toBe(582);
+  await expect(preview(page).getByLabel('Ask a preview question')).toHaveValue('Still here');
+  // Back to the right, over the chat frame.
+  await drag(100);
+  expect(await width()).toBe(482);
+  await drag(-1200);
+  expect((await page.getByRole('region', { name: 'Chatbot settings' }).boundingBox()).width).toBeGreaterThanOrEqual(420);
+
+  await line.focus();
+  await page.keyboard.press('Home');
+  expect(await width()).toBe(320);
+  await page.keyboard.press('ArrowLeft');
+  expect(await width()).toBe(344);
+  expect(await page.evaluate(() => localStorage.getItem('airabook-chatbot-preview-width'))).toBe('344');
+  await line.dblclick();
+  expect(await width()).toBe(432);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(line).toBeHidden();
+});
+
+test('the chat keeps its proportion and fits at every size', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page, { direct: true });
+  const line = page.getByTestId('website-agent-preview-resize');
+  const chat = page.getByTestId('website-agent-preview-window');
+  const panel = page.getByRole('region', { name: 'Preview', exact: true });
+  const check = async () => {
+    const box = await chat.boundingBox();
+    const outer = await panel.boundingBox();
+    expect(box.width / box.height).toBeCloseTo(2 / 3, 2);
+    const left = box.x - outer.x;
+    const right = outer.x + outer.width - box.x - box.width;
+    expect(Math.abs(left - right)).toBeLessThan(2);
+    expect(Math.min(left, right)).toBeGreaterThanOrEqual(16);
+    return box.width;
+  };
+  await expect(preview(page).getByLabel('Ask a preview question')).toBeVisible();
+  await check();
+  await line.focus();
+  await page.keyboard.press('Home');
+  const narrow = await check();
+  await page.keyboard.press('End');
+  expect(await check()).toBeGreaterThan(narrow);
+  await page.getByTestId('website-agent-preview-large').click();
+  const large = await chat.boundingBox();
+  expect(large.width / large.height).toBeCloseTo(2 / 3, 2);
+  expect(large.y + large.height).toBeLessThanOrEqual(900);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await check();
+});
+
+test('the preview opens in the theme of the app', async ({ page }) => {
+  await fixture(page, { direct: true });
+  const frame = page.getByTestId('website-agent-preview-frame');
+  await expect(frame).not.toHaveAttribute('src', /theme=/);
+  await page.addInitScript(() => localStorage.setItem('airabook-theme', 'dark'));
+  await fixture(page, { direct: true });
+  await expect(frame).toHaveAttribute('src', /[?&]theme=dark(&|$)/);
+  await expect(preview(page).locator('#preview-title')).toHaveText('Gurkha Encounters');
+});
+
 test('keeps the Agent Window usable on a narrow mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, { direct: true });
@@ -314,6 +423,20 @@ test('keeps the Agent Window usable on a narrow mobile viewport', async ({ page 
   }));
   expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
   expect(dimensions.preview.width).toBeGreaterThan(240);
+});
+
+test('keeps Publish in view while the settings scroll and switches tabs with the arrow keys', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 600 });
+  await fixture(page, { direct: true });
+  await page.getByRole('switch', { name: /contact/i }).scrollIntoViewIfNeeded();
+  await page.getByTestId('website-agent-preview-frame').evaluate((element) => element.scrollIntoView({ block: 'end' }));
+  await expect(page.getByLabel('Chatbot instructions')).not.toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('tab', { name: 'Configure' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Style' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Chatbot title')).toBeVisible();
 });
 
 test('publishes both tabs once with the previous version and reloads the normalized publication', async ({ page }) => {
@@ -341,7 +464,7 @@ test('publishes both tabs once with the previous version and reloads the normali
     collectionIds: ['collection-trekking'],
     style: { title: 'Published Gurkha Agent', primaryColor: blue },
   });
-  await expect(page.locator('footer [role="status"]')).toContainText('Your website agent has been published.');
+  await expect(page.locator('header [role="status"]')).toContainText('Your website agent has been published.');
 
   await page.goto('/e2e/fixtures/websiteAgent.html?role=OWNER&direct=1');
   await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Publish the approved travel guidance.');
@@ -372,7 +495,7 @@ test('retries a timed-out publication with the original body and idempotency key
   const retry = page.getByRole('button', { name: 'Retry Publish', exact: true });
   await expect(retry).toBeEnabled();
   await retry.click();
-  await expect(page.locator('footer [role="status"]')).toContainText('Your website agent has been published.');
+  await expect(page.locator('header [role="status"]')).toContainText('Your website agent has been published.');
   expect(state.publishRequests).toHaveLength(2);
   expect(state.publishRequests[1].headers['idempotency-key']).toBe(state.publishRequests[0].headers['idempotency-key']);
   expect(state.publishRequests[1].body).toEqual(state.publishRequests[0].body);

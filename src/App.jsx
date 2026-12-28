@@ -4,6 +4,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import AppQueryProvider from '@/context/AppQueryProvider';
+import { PendingDeletionProvider } from '@/context/PendingDeletionContext';
+import AuthLayout from '@/layouts/AuthLayout';
 import MarketingLayout from '@/layouts/MarketingLayout';
 import AppShell from '@/layouts/AppShell';
 import AdminShell from '@/layouts/AdminShell';
@@ -80,16 +82,17 @@ function App() {
     <AuthProvider>
       <Router>
       <AppQueryProvider>
+      <PendingDeletionProvider>
         <main>
           <Routes>
             {/* Public / marketing routes */}
             <Route path="/aira" element={<MarketingLayout><AiraHome /></MarketingLayout>} />
-            <Route path="/" element={<MarketingLayout><Home /></MarketingLayout>} />
+            <Route path="/" element={<ThemeProvider><Home /></ThemeProvider>} />
             <Route path="/p/:publicationId" element={<ThemeProvider><Publication /></ThemeProvider>} />
             {/* Existing auth routes remain unchanged. */}
-            <Route path="/signup" element={<MarketingLayout><Signup /></MarketingLayout>} />
-            <Route path="/login" element={<MarketingLayout><Login /></MarketingLayout>} />
-            <Route path="/forgot-password" element={<MarketingLayout><ForgotPassword /></MarketingLayout>} />
+            <Route path="/signup" element={<AuthLayout><Signup /></AuthLayout>} />
+            <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
+            <Route path="/forgot-password" element={<AuthLayout><ForgotPassword /></AuthLayout>} />
 
             {/* Version 2 auth aliases and account-specific pages. */}
             <Route path="/v2/login" element={<V2AccountSelector />} />
@@ -309,11 +312,11 @@ function App() {
             />
             <Route
               path="/billing/success"
-              element={<DonateSuccess />}
+              element={<ThemeProvider><DonateSuccess /></ThemeProvider>}
             />
             <Route
               path="/donate/success"
-              element={<DonateSuccess />}
+              element={<ThemeProvider><DonateSuccess /></ThemeProvider>}
             />
             <Route
               path="/settings"
@@ -360,6 +363,7 @@ function App() {
           </Routes>
         </main>
         <Toaster />
+      </PendingDeletionProvider>
       </AppQueryProvider>
       </Router>
     </AuthProvider>

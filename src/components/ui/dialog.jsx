@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { cn as mergeClasses } from "@/lib/utils";
 
 // Simple classnames helper (replace with your own if you have one)
 function cn(...classes) {
@@ -41,6 +41,8 @@ export const DialogContent = React.forwardRef(({ className, overlayClassName, ch
       {(() => {
         const hasCustomMaxWidth =
           typeof className === "string" && /(^|\s)!?max-w-[^\s]+/.test(className);
+        const hasCustomRadius =
+          typeof className === "string" && /(^|\s)!?rounded(-[^\s]+)?(?=\s|$)/.test(className);
 
         return (
       <DialogPrimitive.Content
@@ -49,6 +51,7 @@ export const DialogContent = React.forwardRef(({ className, overlayClassName, ch
         className={cn(
           "relative w-full outline-none",
           !hasCustomMaxWidth && "max-w-lg",
+          !hasCustomRadius && "rounded-dialog",
           // Subtle scale/opacity animation on open/close
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
           "data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95",
@@ -66,6 +69,9 @@ export const DialogContent = React.forwardRef(({ className, overlayClassName, ch
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
+// The card look for a dialog: add it to DialogContent with a max-width.
+export const dialogCardClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto border border-border bg-card p-6 text-card-foreground shadow-appFloating";
+
 export const DialogHeader = ({ className, ...props }) => (
   <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
 );
@@ -79,7 +85,7 @@ DialogFooter.displayName = "DialogFooter";
 export const DialogTitle = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
+    className={mergeClasses("text-section", className)}
     {...props}
   />
 ));
@@ -88,7 +94,7 @@ DialogTitle.displayName = DialogPrimitive.Title.displayName;
 export const DialogDescription = React.forwardRef(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-sm opacity-80", className)}
+    className={mergeClasses("text-control text-muted-foreground", className)}
     {...props}
   />
 ));

@@ -3,6 +3,7 @@ const admin = require("firebase-admin");
 const FieldValue = require("firebase-admin/firestore").FieldValue;
 const { addStorageUsage } = require("./utils/limits");
 const { deleteMediaInternal, parseStoragePath } = require("./utils/deleteMediaInternal");
+const { deleteCoverOfDeleted } = require("./services/albumCover");
 
 // Ensure admin initialized
 if (!admin.apps.length) {
@@ -80,7 +81,7 @@ exports.deleteMediaAsset = onCall({ region: "us-central1", cors: true }, async (
 
 /**
  * Delete an entire album (by bookId), removing:
- * - Album cover image (if album exists)
+ * - Album cover, when its owner uploaded it and nothing else uses it
  * - Entire album directory
  * - Album document
  * - User accessibleAlbums entries
@@ -103,9 +104,6 @@ exports.deleteAlbumAssets = onCall({ region: "us-central1", cors: true }, async 
 
   const bucket = admin.storage().bucket();
   let totalStorageSize = 0;
-  let coverSizeCounted = 0;
-  let albumDirSizeCounted = 0;
-  let deletedCoverPath = null;
   const userIds = new Set();
 
   // Step 1: Fetch book and album documents
@@ -183,70 +181,16 @@ exports.deleteAlbumAssets = onCall({ region: "us-central1", cors: true }, async 
     }
   }
 
-  // Helper function to delete cover image
-  async function deleteCoverImage(coverImageUrl) {
-    if (!coverImageUrl) return { size: 0, coverPath: null };
-    try {
-      // Extract storage path from URL
-      // URL format: https://storage.googleapis.com/bucket/path or https://firebasestorage.googleapis.com/...
-      const urlMatch = coverImageUrl.match(/\/o\/(.+?)\?/) || coverImageUrl.match(/\.com\/([^?]+)/);
-      if (urlMatch) {
-        const coverPath = decodeURIComponent(urlMatch[1]);
-        const coverFile = bucket.file(coverPath);
-        const [metadata] = await coverFile.getMetadata();
-        const size = parseInt(metadata.size || "0", 10);
-        await coverFile.delete({ ignoreNotFound: true });
-        console.log(`🗑️ Deleted cover image: ${coverPath} (${size} bytes)`);
-        return { size, coverPath };
-      }
-    } catch (err) {
-      console.warn(`⚠️ Could not delete cover image:`, err?.message);
-    }
-    return { size: 0, coverPath: null };
-  }
-
   // Step 2: Delete album (standalone only - book does not exist)
   if (albumData) {
     console.log(`📸 Deleting album ${bookId}...`);
-
-    // Delete album cover image (cover images are free, don't count towards storage)
-    if (albumData.coverImage) {
-      const { size: coverSize, coverPath } = await deleteCoverImage(albumData.coverImage);
-      deletedCoverPath = coverPath || null;
-
-      // IMPORTANT:
-      // - Covers uploaded via the "Create album" flow live under `${uid}/covers/...` and are intentionally "free".
-      // - But album coverImage can also point at a real media file under the album directory (e.g. /_album_/_album_/media/...),
-      //   which *is* counted during upload. If we delete it here, we must also decrement quota counters for it,
-      //   otherwise storageBytesUsed will drift high.
-      const isFreeCover = !!coverPath && coverPath.includes('/covers/');
-      if (!isFreeCover && coverSize > 0) {
-        totalStorageSize += coverSize;
-        coverSizeCounted += coverSize;
-        console.log(`🧮 Including cover bytes in storage decrement: +${coverSize} bytes (coverPath=${coverPath})`);
-      } else {
-        console.log(
-          `ℹ️  Cover deletion not counted towards storage usage: ` +
-          `isFreeCover=${isFreeCover} coverSize=${coverSize} coverPath=${coverPath || 'null'}`
-        );
-      }
-    }
 
     // Delete album directory
     const albumDirPrefix = `${ownerId}/${bookId}/_album_/`;
     const albumDirSize = await calculateDirectorySize(albumDirPrefix);
     totalStorageSize += albumDirSize;
-    albumDirSizeCounted += albumDirSize;
-    console.log(`🧮 Album directory size (post-cover delete): ${albumDirSize} bytes (prefix=${albumDirPrefix})`);
-    const deletedInPrefix = await deleteDirectory(albumDirPrefix);
-
-    const coverDeleted = !!deletedCoverPath;
-    const totalDeletedObjects = deletedInPrefix + (coverDeleted ? 1 : 0);
-    console.log(
-      `🧾 Album storage deletion summary: ` +
-      `coverDeleted=${coverDeleted} deletedInPrefix=${deletedInPrefix} totalDeletedObjects≈${totalDeletedObjects} ` +
-      `coverPath=${deletedCoverPath || 'null'}`
-    );
+    const deletedFiles = await deleteDirectory(albumDirPrefix);
+    console.log(`🧾 Deleted ${deletedFiles} files (${albumDirSize} bytes) from ${albumDirPrefix}`);
 
     // Clean up pages where album media is used (before deleting album document)
     try {
@@ -306,6 +250,11 @@ exports.deleteAlbumAssets = onCall({ region: "us-central1", cors: true }, async 
     } catch (err) {
       console.error(`⚠️ Failed to delete album document:`, err?.message);
     }
+
+    // Covers are not counted towards storage.
+    await deleteCoverOfDeleted({
+      db, bucket, id: bookId, ownerId: albumData.accessPermission?.ownerId, cover: albumData.coverImage,
+    });
   }
 
   // Step 4: Update accessibleAlbums for all users
@@ -332,17 +281,14 @@ exports.deleteAlbumAssets = onCall({ region: "us-central1", cors: true }, async 
       const usage = await addStorageUsage(db, ownerId, -totalStorageSize);
       console.log(
         `✅ Storage usage decremented for album delete: ` +
-        `delta=-${totalStorageSize}B (coverCounted=${coverSizeCounted}B dirCounted=${albumDirSizeCounted}B) ` +
+        `delta=-${totalStorageSize}B ` +
         `before=${usage.before}B after=${usage.after}B user=${ownerId} albumId=${bookId}`
       );
     } catch (err) {
       console.error(`⚠️ Failed to decrement storage for ${ownerId}:`, err?.message);
     }
   } else {
-    console.log(
-      `ℹ️  No storage decrement needed for album delete: ` +
-      `totalStorageSize=0B (coverCounted=${coverSizeCounted}B dirCounted=${albumDirSizeCounted}B) albumId=${bookId}`
-    );
+    console.log(`ℹ️  No storage decrement needed for album delete: albumId=${bookId}`);
   }
 
   return {

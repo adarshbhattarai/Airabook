@@ -34,12 +34,12 @@ export function PublicationCard({ item }) {
     >
       <div className="relative">
         <PublicationCover title={item.title} coverUrl={item.coverUrl} className="aspect-[4/3] rounded-xl transition-shadow group-hover:shadow-appCard" />
-        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">
+        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-control bg-black/75 px-2.5 py-1 text-xs font-semibold text-white">
           <Icon aria-hidden="true" className="h-3 w-3" fill={movie ? 'currentColor' : 'none'} />
           {movie ? 'Movie' : 'Book'}
         </span>
       </div>
-      <h3 className="mt-3 truncate text-[15px] font-semibold text-foreground group-hover:underline" title={item.title}>{item.title}</h3>
+      <h3 className="mt-3 truncate text-[17px] font-semibold text-foreground group-hover:underline" title={item.title}>{item.title}</h3>
       <p className="mt-0.5 truncate text-sm text-muted-foreground">{item.authorName} · {publicationLength(item.kind, item.partCount)}</p>
     </Link>
   );

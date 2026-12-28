@@ -1528,6 +1528,30 @@ test('application user directory is not requested by an Enterprise ADMIN', async
   expect(state.calls).not.toContain('/api/v1/users');
 });
 
+for (const path of ['/admin', '/admin/usage', '/admin/enterprise-approvals']) {
+  test(`${path} refuses signed-out visitors and people who are not System Admins`, async ({ page }) => {
+    await fixture(page, { initialRoute: path });
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(page.getByTestId('admin-shell')).toHaveCount(0);
+    const member = await page.context().newPage();
+    await fixture(member, { signedIn: true, initialRoute: path });
+    await expect(member.getByRole('heading', { name: 'Choose a workspace' })).toBeVisible();
+    await expect(member.getByTestId('admin-shell')).toHaveCount(0);
+  });
+}
+
+test('application user directory fits a phone and names people without a profile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page, { signedIn: true, systemRole: 'SYSTEM_ADMIN', initialRoute: '/admin', realAdminUsers: true, users: [
+    { id: 'one', email: 'a.person.with.a.rather.long.address@example.test', systemRole: 'USER', status: 'ACTIVE', emailVerified: true },
+    { id: 'two' },
+  ] });
+  await expect(page.getByRole('row', { name: /a\.person/ })).toContainText('User');
+  await expect(page.getByRole('row', { name: /Unnamed user/ })).toContainText('No email recorded');
+  await expect(page.getByRole('row', { name: /Unnamed user/ })).toContainText('Unknown');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test('general login entry has no Enterprise selector and preserves the return route', async ({ page }) => {
   const state = await fixture(page, { initialRoute: '/v2/login', accounts: [personal], from: { pathname: '/books', search: '?sort=recent' } });
   await expect(page.getByRole('heading', { name: 'Welcome Back', exact: true })).toBeVisible();
@@ -1599,8 +1623,8 @@ test('Enterprise request submission uses only canonical request APIs and does no
   // Prime an empty request cache before submitting, then verify it is refreshed.
   await expect(page.getByText('You have not submitted an Enterprise registration request.')).toBeVisible();
   await page.getByRole('link', { name: 'Request workspace', exact: true }).click();
-  await expect(page.getByLabel('Enterprise name', { exact: true })).toHaveCSS('border-radius', '6px');
-  await expect(page.getByRole('button', { name: 'Submit for System Administrator approval' })).toHaveCSS('border-radius', '4px');
+  await expect(page.getByLabel('Enterprise name', { exact: true })).toHaveCSS('border-radius', '7px');
+  await expect(page.getByRole('button', { name: 'Submit for System Administrator approval' })).toHaveCSS('border-radius', '7px');
   await page.getByLabel('Enterprise name', { exact: true }).fill('Example Business');
   await page.getByLabel('Requested workspace URL', { exact: true }).fill('example-business');
   await page.getByLabel('Enterprise website', { exact: true }).fill('https://example.test');
@@ -1658,10 +1682,11 @@ test('saved preference and return route cannot bypass login chooser', async ({ p
   expect(state.crashes).toEqual([]);
 });
 
-test('workspace chooser stays white while preserving a saved dark application theme', async ({ page }) => {
+test('workspace chooser follows and keeps the saved dark application theme', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, theme: 'dark', initialRoute: '/v2/chooseWorkspace' });
   await expect(page.getByRole('button', { name: 'Airabook Team', exact: true })).toBeVisible();
-  await expect(page.getByTestId('workspace-chooser')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('html')).toHaveClass(/theme-dark/);
+  await expect(page.getByTestId('workspace-chooser')).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
   expect(await page.evaluate(() => localStorage.getItem('airabook-theme'))).toBe('dark');
   await page.getByRole('button', { name: 'Airabook Team', exact: true }).click();
   await expect(page).toHaveURL(/\/v2\/enterprise-home\?accountId=team-one$/);
@@ -1732,6 +1757,60 @@ test('Admin mobile drawer closes after navigation and can be reopened and dismis
   await expect(navigation).toBeVisible();
   await page.getByRole('button', { name: 'Close admin navigation' }).click({ position: { x: 380, y: 400 } });
   await expect(navigation).toHaveCount(0);
+  expect(state.crashes).toEqual([]);
+});
+
+test('phone sidebar opens below the header with every item and large touch targets', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one' });
+  const navigation = page.getByRole('navigation', { name: 'Enterprise navigation' });
+  const menuButton = page.getByRole('button', { name: 'Open enterprise navigation' });
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+  await menuButton.click();
+  await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+  for (const name of ['Dashboard', 'Books', 'Asset Registry', 'My files', 'Knowledge Base', 'Administration', 'Invitations & requests', 'Upgrade']) {
+    const box = await navigation.getByRole('link', { name, exact: true }).boundingBox();
+    expect(box.height, name).toBeGreaterThanOrEqual(44);
+    expect(box.y, name).toBeGreaterThanOrEqual(49);
+  }
+  expect((await navigation.getByRole('button', { name: 'Usage' }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('button', { name: 'Open profile menu' })).toHaveCount(1);
+  await menuButton.click();
+  await expect(navigation).toHaveCount(0);
+  expect(state.crashes).toEqual([]);
+});
+
+test('desktop frame sizes, theme menu and the account row of a collapsed sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/books' });
+  const sidebar = page.locator('aside');
+  await expect(sidebar).toHaveCSS('width', '244px');
+  await expect(page.getByTestId('header-page-name')).toHaveText('Books');
+  expect((await page.locator('header').filter({ visible: true }).boundingBox()).height).toBe(51);
+  const books = sidebar.getByRole('link', { name: 'Books', exact: true });
+  await expect(books).toHaveCSS('height', '33px');
+  await expect(books).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('button', { name: 'Light mode', exact: true }).click();
+  const themes = page.getByRole('menuitemradio');
+  await expect(themes).toHaveText(['Light', 'Dark', 'Matrix']);
+  await expect(page.getByRole('menu')).toHaveCSS('width', '172px');
+  await expect(themes.first()).toHaveAttribute('aria-checked', 'true');
+  await themes.nth(1).click();
+  await expect(page.locator('html')).toHaveClass(/theme-dark/);
+  await expect(page.getByRole('button', { name: 'Dark mode', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+  await expect(sidebar).toHaveCSS('width', '60px');
+  await expect(books).toHaveAttribute('title', 'Books');
+  const account = sidebar.getByRole('button', { name: 'Open profile menu' });
+  await expect(account).toHaveAttribute('title', /.+/);
+  await account.click();
+  await expect(page.getByRole('menuitem', { name: 'Profile Settings' })).toBeVisible();
+  const menu = await page.getByRole('menu').boundingBox();
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.y).toBeGreaterThanOrEqual(0);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(900);
   expect(state.crashes).toEqual([]);
 });
 
@@ -2177,7 +2256,7 @@ test('Enterprise choice opens the shared dashboard and Administration survives r
   const second = { ...enterprise, id: 'team-two', name: 'Second Team', slug: 'team-two' };
   const state = await fixture(page, { accounts: [personal, enterprise, second] });
   await login(page);
-  await expect(page.getByRole('button', { name: 'Second Team', exact: true })).toHaveCSS('border-radius', '4px');
+  await expect(page.getByRole('button', { name: 'Second Team', exact: true })).toHaveCSS('border-radius', '7px');
   await page.getByRole('button', { name: 'Second Team', exact: true }).click();
   await expect(page).toHaveURL(/\/v2\/enterprise-home\?accountId=team-two$/);
   await expect(page.getByRole('heading', { name: 'Dashboard page' })).toBeVisible();
@@ -2206,7 +2285,7 @@ test('Enterprise shares the creation landing page and content navigation, Person
   await expect(nav.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'Movies', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Asset Registry', exact: true })).toBeVisible();
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await page.screenshot({ path: '/tmp/airabook-enterprise-shared-dashboard.png' });
   await nav.getByRole('link', { name: 'Books', exact: true }).click();
   await expect(page).toHaveURL(/\/books\?accountId=team-one$/);
@@ -2313,7 +2392,7 @@ test('Enterprise shared-page access errors keep content visible and support retr
   state.failMe = true;
   await page.getByRole('link', { name: 'Books', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Workspace service unavailable');
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Books page' })).toBeVisible();
   state.failMe = false;
   await page.getByRole('button', { name: 'Retry workspace access' }).click();
@@ -2441,16 +2520,16 @@ test('Invitations page preserves the desktop sidebar and top navigation through 
   await expect(page.getByRole('heading', { name: 'Your Airabook workspaces' })).toBeVisible();
   await expect(page.locator('aside')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Invitations & requests', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open profile menu' })).toBeVisible();
   await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Invitations for you' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Request workspace', exact: true })).toHaveCSS('border-radius', '4px');
-  await expect(page.locator('article').first()).toHaveCSS('border-radius', '24px');
+  await expect(page.getByRole('link', { name: 'Request workspace', exact: true })).toHaveCSS('border-radius', '7px');
+  await expect(page.locator('article').first()).toHaveCSS('border-radius', '10px');
   await page.screenshot({ path: '/tmp/airabook-invitations-with-layout.png' });
   await page.reload();
   await expect(page.locator('aside')).toBeVisible();
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your Airabook workspaces' })).toBeVisible();
   await page.getByRole('link', { name: '← Dashboard', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -2485,7 +2564,7 @@ test('Invitations page retains its shell while loading and when the API fails', 
   await page.getByRole('link', { name: 'Invitations & requests', exact: true }).click();
   await expect(page.getByText('Loading workspace access…', { exact: true })).toBeVisible();
   await expect(page.locator('aside')).toBeVisible();
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   release();
   await expect(page.getByRole('alert')).toContainText('Workspace service unavailable');
   await expect(page.locator('aside')).toBeVisible();
@@ -2694,7 +2773,7 @@ for (const [mode, initialRoute] of [['Personal', '/dashboard'], ['Enterprise', '
     const state = await fixture(page, { signedIn: true, systemRole: 'SYSTEM_ADMIN', initialRoute });
     await openProfileWorkspaces(page);
     await expect(page.getByRole('menu')).toHaveCount(1);
-    await expect(page.getByRole('menu')).toHaveCSS('border-radius', '6px');
+    await expect(page.getByRole('menu')).toHaveCSS('border-radius', '9px');
     const menuBox = await page.getByRole('menu').boundingBox();
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
     expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(390);
@@ -2730,6 +2809,22 @@ for (const mobile of [false, true]) {
     expect(state.crashes).toEqual([]);
   });
 }
+
+test('the first click outside the desktop notifications panel only closes it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/dashboard', notificationPreview: { notifications: [] } });
+  const panel = page.getByText('No notifications yet');
+  const books = page.locator('aside').getByRole('link', { name: 'Books', exact: true });
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  await expect(panel).toBeVisible();
+  const box = await books.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(panel).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await books.click();
+  await expect(page).toHaveURL(/\/books$/);
+  expect(state.crashes).toEqual([]);
+});
 
 for (const mobile of [false, true]) {
   test(`Deleting an enterprise notification persists on ${mobile ? 'mobile' : 'desktop'} without affecting other users`, async ({ page }) => {
@@ -2868,3 +2963,54 @@ test('workspace hub clears received invitation cache on identity change', async 
   expect(state.calls.filter((path) => path === receivedPath)).toHaveLength(2);
   expect(state.crashes).toEqual([]);
 });
+
+test('a workspace request that fails keeps the form and explains why', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true, accounts: [personal], initialRoute: '/v2/enterprise-signup' });
+  const send = page.getByRole('button', { name: 'Submit for System Administrator approval' });
+  await expect(page.getByRole('link', { name: 'Open workspaces' })).toHaveAttribute('href', '/v2/workspaces');
+  await send.click();
+  await expect(page.getByLabel('Enterprise name', { exact: true })).toBeFocused();
+  for (const [label, value] of [['Enterprise name', 'Example Business'], ['Requested workspace URL', 'Not Allowed'], ['Enterprise website', 'https://example.test'], ['Contact person', 'Test Contact'],
+    ['Phone number', '+9779800000000'], ['Contact email', 'contact@example.test'], ['How will your organization use Airabook?', 'We plan to collaborate on storybooks.']]) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByLabel('Country', { exact: true }).selectOption('Nepal');
+  await page.getByRole('checkbox').check();
+  await send.click();
+  await expect(page.getByLabel('Requested workspace URL', { exact: true })).toBeFocused();
+  await page.getByLabel('Requested workspace URL', { exact: true }).fill('example-business');
+  let status = 409;
+  await page.route(/\/enterpriseOnboardingRequest$/, (route) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ message: 'Try later' }) }));
+  await send.click();
+  await expect(page.getByRole('alert')).toHaveText('That workspace URL is already in use. Choose another one.');
+  await page.getByLabel('Requested workspace URL', { exact: true }).fill('example-two');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  status = 500;
+  await send.click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Enterprise name', { exact: true })).toHaveValue('Example Business');
+  await expect(send).toBeEnabled();
+  expect(state.crashes).toEqual([]);
+});
+
+for (const [status, title, text] of [
+  ['UNDER_REVIEW', 'Your Enterprise request is being reviewed', 'being reviewed by a System Administrator'],
+  ['VERIFIED', 'Your Enterprise request is awaiting a decision', 'verified and awaiting a final decision'],
+  ['APPROVED', 'Your Enterprise workspace is ready', 'You can open it from your workspace hub.'],
+  ['DECLINED', 'Your Enterprise request was declined', 'Please add your registration number.'],
+  ['CANCELLED', 'Your Enterprise request was cancelled', 'cancelled'],
+]) {
+  test(`a workspace request that is ${status} says so on its status page`, async ({ page }) => {
+    const state = await fixture(page, { signedIn: true, accounts: [personal], initialRoute: '/dashboard' });
+    await page.route(/\/enterpriseOnboardingRequest\/mine/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({
+      items: [{ id: 'request-one', status, requestedSlug: 'example-business', proposedAccountName: 'Example Business', decisionReason: status === 'DECLINED' ? 'Please add your registration number.' : null }],
+      page: { number: 0, size: 20, totalItems: 1, totalPages: 1 },
+    }) }));
+    await page.evaluate(() => { window.history.pushState({}, '', '/v2/enterprise-request-pending'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(page.getByRole('main').last()).toContainText('example-business.airabook.com');
+    await expect(page.getByRole('main').last()).toContainText(text);
+    await expect(page.getByRole('main').last().getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('href', '/dashboard');
+    await page.getByRole('button', { name: 'Open workspace hub' }).click();
+    await expect(page).toHaveURL(/\/v2\/workspaces$/);
+    expect(state.crashes).toEqual([]);
+  });
+}

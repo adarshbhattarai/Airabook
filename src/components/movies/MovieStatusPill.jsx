@@ -1,22 +1,17 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
+import StatusDot from '@/components/app/StatusDot';
+import { cn } from '@/lib/utils';
 
-const TONES = {
-  active: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  waiting: 'border-amber-200 bg-amber-50 text-amber-800',
-  done: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  error: 'border-rose-200 bg-rose-50 text-rose-700',
-  idle: 'border-app-gray-300 bg-app-gray-50 text-app-gray-600',
-};
+const TONES = { waiting: 'warning', done: 'success', error: 'danger', idle: 'neutral' };
 
-/** `status` is the `{label, tone}` that `movieStatus` and `itemStatus` return. */
-export default function MovieStatusPill({ status, className = '', ...props }) {
+/** `status` is the `{label, tone}` that `movieStatus`, `itemStatus` and `clipStatus` return. */
+export default function MovieStatusPill({ status, className, ...props }) {
+  const classes = cn('shrink-0 whitespace-nowrap text-small text-muted-foreground', className);
+  if (status.tone !== 'active') return <StatusDot tone={TONES[status.tone]} className={classes} {...props}>{status.label}</StatusDot>;
   return (
-    <span
-      className={`movies-status-pill inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${TONES[status.tone]} ${className}`}
-      {...props}
-    >
-      {status.tone === 'active' && <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />}
+    <span className={cn('inline-flex items-center gap-1.5', classes)} {...props}>
+      <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
       {status.label}
     </span>
   );

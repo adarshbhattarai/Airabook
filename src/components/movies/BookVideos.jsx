@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Clapperboard, PlusCircle } from 'lucide-react';
+import { Clapperboard, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import CreateVideoDialog from '@/components/movies/CreateVideoDialog';
 import MovieStatusPill from '@/components/movies/MovieStatusPill';
@@ -43,45 +43,47 @@ export default function BookVideos({ bookId, bookTitle, instruction, creating, o
 
   return (
     <section aria-labelledby="book-videos-title" data-testid="book-videos"
-      className="movies-card rounded-2xl border border-app-gray-100 bg-white p-5 shadow-appSoft">
+      className="rounded-card border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="book-videos-title" className="text-lg font-semibold text-app-gray-900">Videos from this book</h2>
-          <p className="text-sm text-app-gray-600">Narrated movies and shorts, planned from your pages.</p>
+          <h2 id="book-videos-title" className="text-section text-foreground">Videos from this book</h2>
+          <p className="text-control text-muted-foreground">Narrated movies and shorts, planned from your pages.</p>
         </div>
-        <Button variant="appPrimary" size="sm" onClick={() => onCreatingChange(true)} data-testid="create-video-open">
-          <PlusCircle aria-hidden="true" className="mr-2 h-4 w-4" />
+        <Button variant="appPrimary" onClick={() => onCreatingChange(true)} data-testid="create-video-open">
+          <Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />
           Create video
         </Button>
       </div>
 
-      {movies.isLoading && <p role="status" className="mt-4 text-sm text-app-gray-600">Loading videos…</p>}
+      {movies.isLoading && <p role="status" className="mt-4 text-control text-muted-foreground">Loading videos…</p>}
       {movies.isError && (
-        <p role="alert" className="movies-feedback-error mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <p role="alert" className="mt-4 rounded-control border border-destructive/30 bg-destructive/10 px-3 py-2 text-control text-destructive [.theme-matrix_&]:!text-red-300">
           The videos could not be loaded.{' '}
           <button type="button" className="font-semibold underline" onClick={() => movies.refetch()}>Try again</button>
         </p>
       )}
       {movies.data?.length === 0 && (
-        <p className="mt-4 text-sm text-app-gray-600" data-testid="book-videos-empty">
+        <p className="mt-4 text-control text-muted-foreground" data-testid="book-videos-empty">
           No videos yet. You see the plan and the price before anything is charged.
         </p>
       )}
       {movies.data?.length > 0 && (
-        <ul className="mt-4 divide-y divide-app-gray-100 border-t border-app-gray-100">
+        <ul className="mt-3 divide-y divide-border border-t border-border pt-1">
           {movies.data.map((movie) => (
             <li key={movie.movieId}>
               <Link to={movieUrl(bookId, movie.movieId)} data-testid={`book-video-${movie.movieId}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-                <span aria-hidden="true" className="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg bg-[#242438] text-violet-200">
+                className="-mx-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control px-2 py-2.5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span aria-hidden="true" className="flex h-10 w-16 shrink-0 items-center justify-center rounded-control border border-border bg-muted text-muted-foreground">
                   <Clapperboard className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1 basis-40">
-                  <span className="block truncate text-sm font-semibold text-app-gray-900">{movie.title || bookTitle || 'Video'}</span>
-                  <span className="block text-xs text-app-gray-600">{facts(movie)}</span>
+                  <span className="block truncate text-control font-medium text-foreground">{movie.title || bookTitle || 'Video'}</span>
+                  <span className="block text-small text-muted-foreground">{facts(movie)}</span>
                 </span>
-                <MovieStatusPill status={movieStatus(movie.status)} />
-                <span className="text-sm font-semibold text-app-iris">{ACTIONS[movie.status] || 'Open'}</span>
+                <span className="flex items-center gap-4">
+                  <MovieStatusPill status={movieStatus(movie.status)} />
+                  <span className="text-control font-medium text-foreground">{ACTIONS[movie.status] || 'Open'}</span>
+                </span>
               </Link>
             </li>
           ))}

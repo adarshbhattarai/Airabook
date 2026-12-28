@@ -11,6 +11,19 @@ export const bookCoverPalette = (bookId = '') => (
   COVER_PALETTES[Array.from(bookId).reduce((sum, char) => sum + char.charCodeAt(0), 0) % COVER_PALETTES.length]
 );
 
+// Background and text color of the covers on Books.
+const COVER_COLORS = [
+  ['#f6c667', '#173f3b'], ['#1e6fb8', '#ffffff'], ['#bfe0e8', '#1b3a57'], ['#f3b7c2', '#5a1230'],
+  ['#173f3b', '#ffffff'], ['#c8371f', '#fff4e2'], ['#2b2150', '#ffffff'], ['#8fc9a3', '#15382a'],
+];
+
+/** Colors for a book without a cover image, picked by its id so they never change. Nothing is saved. */
+export const bookCoverColors = (bookId = '') => {
+  const hash = Array.from(bookId).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0);
+  const [backgroundColor, color] = COVER_COLORS[hash % COVER_COLORS.length];
+  return { backgroundColor, color };
+};
+
 /**
  * Turns a `books` document into what a library card shows. `accessEntry` is the book's entry in the
  * user document, which holds the cover picked from the book's media when the book itself has none.
@@ -24,6 +37,11 @@ export const toLibraryBook = (bookId, data = {}, accessEntry = {}) => ({
   published: Boolean(data.published?.book || data.published?.movie),
   updatedAt: typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis() : null,
 });
+
+/** The books edited last, newest first. Books without a date come last. */
+export const newestBooks = (books, count) => (
+  [...books].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, count)
+);
 
 /** "Edited Dec 20", with the year when it is not the current one. Empty when the date is unknown. */
 export const editedLabel = (updatedAt, now = new Date()) => {

@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { Check, Clapperboard, FileText, Link2, Loader2, MoreHorizontal, Plus, Ruler, Sparkles, Trash2 } from 'lucide-react';
+import { Clapperboard, Link2, Loader2, MoreHorizontal, Plus, Ruler, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, dialogCardClass } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
@@ -47,9 +47,7 @@ export default function WritingPageHeader({
     <>
       <div className="writing-page-toolbar" role="toolbar" aria-label={`Page ${pageIndex + 1} actions`}>
         <div className="writing-page-context">
-          <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">{chapterTitle || 'Notes'}</span>
-          <span className="shrink-0 opacity-50" aria-hidden="true">/</span>
+          <span className="sr-only">{chapterTitle || 'Notes'}</span>
           <span className="shrink-0">Page {pageIndex + 1} of {totalPages}</span>
           <PageClipMenu
             pageNumber={pageIndex + 1}
@@ -65,7 +63,7 @@ export default function WritingPageHeader({
           {!readOnly && (
             <>
               <span className="writing-save-status" role="status" data-testid="writing-save-status">
-                {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : !isDraft ? <Check className="h-3.5 w-3.5" /> : <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
+                {isSaving ? <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" /> : <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isDraft ? 'bg-warning' : 'bg-success'}`} />}
                 {isSaving ? 'Saving…' : isDraft ? 'Unsaved' : 'Saved'}
               </span>
               {onNewPage && (
@@ -73,19 +71,19 @@ export default function WritingPageHeader({
                   <Plus className="mr-1 h-4 w-4" /><span className="writing-action-label">New page</span>
                 </Button>
               )}
-              <Button variant="appPrimary" size="sm" className="editor-save-btn writing-toolbar-btn min-w-[72px]" onClick={onSave} disabled={isSaving}>
+              <Button variant={isDraft || isSaving ? 'appPrimary' : 'ghost'} size="sm" className="editor-save-btn writing-toolbar-btn min-w-[60px]" onClick={onSave} disabled={isSaving}>
                 {isSaving ? 'Saving…' : 'Save'}
               </Button>
             </>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button ref={moreTrigger} variant="ghost" size="sm" className="writing-toolbar-btn w-9 px-0" aria-label="More page options" title="More page options">
+              <Button ref={moreTrigger} variant="ghost" size="sm" className="writing-toolbar-btn w-control-sm px-0" aria-label="More page options" title="More page options">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="writing-page-menu w-56 rounded-xl p-1.5" onCloseAutoFocus={keepFocusInOpenedDialog}>
-              <DropdownMenuLabel>Page options</DropdownMenuLabel>
+            <DropdownMenuContent align="end" className="writing-page-menu w-56" onCloseAutoFocus={keepFocusInOpenedDialog}>
+              <DropdownMenuLabel>This page</DropdownMenuLabel>
               <DropdownMenuItem onSelect={copyPageLink} disabled={isNewPage}>
                 <Link2 className="mr-2 h-4 w-4" />Copy page link
               </DropdownMenuItem>
@@ -97,7 +95,7 @@ export default function WritingPageHeader({
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger><Ruler className="mr-2 h-4 w-4" />Length guide</DropdownMenuSubTrigger>
                     <DropdownMenuPortal>
-                      <DropdownMenuSubContent className="writing-page-menu rounded-xl p-1.5">
+                      <DropdownMenuSubContent className="writing-page-menu">
                         <DropdownMenuLabel className="text-xs text-muted-foreground">Suggested length · optional</DropdownMenuLabel>
                         <DropdownMenuRadioGroup value={String(lengthGuideTarget)} onValueChange={onLengthGuideTargetChange}>
                           {WRITING_GUIDE_TARGETS.map((target) => (
@@ -115,7 +113,7 @@ export default function WritingPageHeader({
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-red-600 focus:bg-red-50 focus:text-red-700" onSelect={onDelete} disabled={isSaving}>
+                  <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onSelect={onDelete} disabled={isSaving}>
                     <Trash2 className="mr-2 h-4 w-4" />Delete page
                   </DropdownMenuItem>
                 </>
@@ -150,20 +148,20 @@ export default function WritingPageHeader({
       </div>
 
       <Dialog open={aiToolsOpen} onOpenChange={setAiToolsOpen}>
-        <DialogContent className="writing-ai-dialog max-w-lg space-y-5 rounded-2xl border p-6 shadow-2xl">
-          <DialogHeader>
+        <DialogContent className={`${dialogCardClass} max-w-lg`}>
+          <DialogHeader className="mb-4">
             <DialogTitle>Refine your writing</DialogTitle>
             <DialogDescription>Choose an instruction for this page. You can review the rewrite before applying it.</DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); setAiToolsOpen(false); onRewrite(aiStyle); }}>
             <div className="flex flex-wrap gap-2">
               {['Improve clarity', 'Make it concise', 'Fix grammar', 'Expand this'].map((style) => (
-                <Button key={style} type="button" variant={aiStyle === style ? 'appOutline' : 'outline'} size="sm" className="h-8 rounded-lg px-3 text-xs" onClick={() => onAiStyleChange(style)}>{style}</Button>
+                <Button key={style} type="button" variant={aiStyle === style ? 'secondary' : 'outline'} size="sm" aria-pressed={aiStyle === style} onClick={() => onAiStyleChange(style)}>{style}</Button>
               ))}
             </div>
-            <label className="block space-y-2 text-sm font-medium">
+            <label className="block space-y-1.5 text-control font-medium">
               <span>Writing instruction</span>
-              <Input value={aiStyle} onChange={(event) => onAiStyleChange(event.target.value)} placeholder="How would you like to improve this page?" className="editor-ai-input rounded-xl" />
+              <Input value={aiStyle} onChange={(event) => onAiStyleChange(event.target.value)} placeholder="How would you like to improve this page?" />
             </label>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setAiToolsOpen(false)}>Cancel</Button>

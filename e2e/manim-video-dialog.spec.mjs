@@ -57,6 +57,8 @@ test.describe('Manim video dialog', () => {
     await expect(veo).toContainText('Unavailable on this server');
     // Radix moves focus into the menu after it opens; pressing keys earlier is racy on slow CI runners.
     await expect(page.locator('[role="menu"]:focus-within')).toBeVisible();
+    // The menu ignores Escape until it has finished opening.
+    await page.getByRole('menu').evaluate((menu) => Promise.all(menu.getAnimations().map((animation) => animation.finished)));
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toBeHidden();
     await expect(model).toBeFocused();

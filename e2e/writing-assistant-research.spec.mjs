@@ -21,7 +21,7 @@ async function openWritingAssistant(page) {
   const book = process.env.PLAYWRIGHT_BOOK_ID || 'book-debug-001';
   const chapter = process.env.PLAYWRIGHT_CHAPTER_ID || 'chapter-001';
   await page.goto(`/book/${book}?chapter=${chapter}&page=page-001`);
-  await page.getByRole('button', { name: 'Open writing assistant' }).click();
+  await expect(page.getByRole('complementary', { name: 'Writing assistant' })).toBeVisible();
   return page.getByRole('complementary', { name: 'Writing assistant' });
 }
 

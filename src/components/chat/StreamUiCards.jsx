@@ -18,55 +18,55 @@ const cardMeta = {
   LIMIT_REACHED: {
     title: 'Limit reached',
     icon: AlertTriangle,
-    shell: 'border-amber-300 bg-amber-50 text-amber-950',
+    tone: 'text-warning',
     subtitle: 'Upgrade your plan or free up existing resources.',
   },
   HITL_REQUEST: {
     title: 'Approval needed',
     icon: ShieldAlert,
-    shell: 'border-blue-300 bg-blue-50 text-blue-950',
+    tone: 'text-muted-foreground',
     subtitle: 'Choose an option so the workflow can continue.',
   },
   APPROVAL_REQUIRED: {
     title: 'Approval required',
     icon: ShieldAlert,
-    shell: 'border-rose-300 bg-rose-50 text-rose-950',
+    tone: 'text-destructive',
     subtitle: 'A write action is paused and waiting for your decision.',
   },
   BOOK_CREATE_RESULT: {
     title: 'Book created',
     icon: BookOpen,
-    shell: 'border-emerald-300 bg-emerald-50 text-emerald-950',
+    tone: 'text-success',
     subtitle: 'Your new book is ready.',
   },
   BOOK_LIST: {
     title: 'Books',
     icon: ListTree,
-    shell: 'border-indigo-300 bg-indigo-50 text-indigo-950',
+    tone: 'text-muted-foreground',
     subtitle: 'Available books in your account.',
   },
   PAGE_CONTENT_RESULT: {
     title: 'Page content',
     icon: FileText,
-    shell: 'border-sky-300 bg-sky-50 text-sky-950',
+    tone: 'text-muted-foreground',
     subtitle: 'Requested page details.',
   },
   MEDIA_RESULT: {
     title: 'Media',
     icon: ImageIcon,
-    shell: 'border-fuchsia-300 bg-fuchsia-50 text-fuchsia-950',
+    tone: 'text-muted-foreground',
     subtitle: 'Requested media assets.',
   },
   PLANNER_SUMMARY: {
     title: 'Planner summary',
     icon: ListTree,
-    shell: 'border-cyan-300 bg-cyan-50 text-cyan-950',
+    tone: 'text-muted-foreground',
     subtitle: 'Planner execution summary.',
   },
   BOOK_DELETE_RESULT: {
     title: 'Book deleted',
     icon: Trash2,
-    shell: 'border-red-300 bg-red-50 text-red-950',
+    tone: 'text-destructive',
     subtitle: 'Book deletion completed.',
   },
 };
@@ -79,7 +79,6 @@ const formatLimitValue = (value) => {
 
 const asArray = (value) => (Array.isArray(value) ? value : []);
 const asString = (value) => (value === null || value === undefined ? '' : String(value));
-const buildCardTypeSlug = (cardType) => String(cardType || 'notice').toLowerCase().replace(/_/g, '-');
 
 const ActionButtons = ({
   card,
@@ -98,9 +97,10 @@ const ActionButtons = ({
       return actionState[buildUiActionStateKey(card.id, actionId)]?.status === 'success';
     });
   if (approvalCompleted) return null;
+  // One main button per card: the one the backend marks, or else the first.
+  const mainIndex = Math.max(0, card.actions.findIndex((action) => action?.kind === 'primary'));
   return (
-    <div className="mt-3 border-t border-current/20 pt-2">
-      <div className="mb-1 text-[10px] uppercase tracking-wide font-semibold opacity-80">Actions</div>
+    <div className="mt-3">
       <div className="flex flex-wrap gap-2">
         {card.actions.map((action, index) => {
           const actionId = action?.id || `action_${index + 1}`;
@@ -113,9 +113,8 @@ const ActionButtons = ({
             <div key={actionKey} className="space-y-1">
               <Button
                 type="button"
-                size="sm"
-                variant={(action.kind === 'primary' || index === 0) ? 'appPrimary' : 'appOutline'}
-                className="h-7 px-2 text-[11px]"
+                variant={index === mainIndex ? 'appPrimary' : 'outline'}
+                className="max-md:h-10"
                 disabled={isPending || approvalPending}
                 onClick={() => onAction?.(card, action)}
               >
@@ -123,11 +122,11 @@ const ActionButtons = ({
               </Button>
               {state?.message ? (
                 <div
-                  className={`stream-ui-card-feedback text-[11px] ${
+                  className={`text-small ${
                     isSuccess
-                      ? 'stream-ui-card-feedback-success text-emerald-700'
+                      ? 'text-success'
                       : (isError
-                        ? 'stream-ui-card-feedback-error text-red-700'
+                        ? 'text-destructive'
                         : 'text-muted-foreground')
                   }`}
                 >
@@ -160,9 +159,8 @@ const HitlOptions = ({
           <div key={actionKey} className="space-y-1">
             <Button
               type="button"
-              size="sm"
               variant={option?.recommended ? 'appPrimary' : 'outline'}
-              className="h-auto justify-start py-2 px-2 text-[11px]"
+              className="h-auto min-h-control w-full justify-start whitespace-normal py-1.5 text-left max-md:min-h-[42px]"
               disabled={isPending}
               onClick={() => onDecision?.(card, option, index)}
             >
@@ -170,10 +168,10 @@ const HitlOptions = ({
             </Button>
             {state?.message ? (
               <div
-                className={`stream-ui-card-feedback text-[11px] ${
+                className={`text-small ${
                   state?.status === 'success'
-                    ? 'stream-ui-card-feedback-success text-emerald-700'
-                    : 'stream-ui-card-feedback-error text-red-700'
+                    ? 'text-success'
+                    : 'text-destructive'
                 }`}
               >
                 {state.message}
@@ -187,50 +185,50 @@ const HitlOptions = ({
 };
 
 const LimitDetails = ({ payload = {} }) => (
-  <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
-    <div className="stream-ui-card-inset rounded-md border border-amber-200 bg-white px-2 py-1">
-      <div className="text-amber-700">Type</div>
-      <div className="font-medium text-amber-900">{formatLimitValue(payload.limitType)}</div>
+  <div className="mt-2 grid grid-cols-2 gap-2 text-small">
+    <div className="rounded-control border border-border px-2.5 py-1.5">
+      <div className="text-muted-foreground">Type</div>
+      <div className="font-medium">{formatLimitValue(payload.limitType)}</div>
     </div>
-    <div className="stream-ui-card-inset rounded-md border border-amber-200 bg-white px-2 py-1">
-      <div className="text-amber-700">Plan</div>
-      <div className="font-medium text-amber-900">{formatLimitValue(payload.planTier)}</div>
+    <div className="rounded-control border border-border px-2.5 py-1.5">
+      <div className="text-muted-foreground">Plan</div>
+      <div className="font-medium">{formatLimitValue(payload.planTier)}</div>
     </div>
-    <div className="stream-ui-card-inset rounded-md border border-amber-200 bg-white px-2 py-1">
-      <div className="text-amber-700">Current</div>
-      <div className="font-medium text-amber-900">{formatLimitValue(payload.currentCount)}</div>
+    <div className="rounded-control border border-border px-2.5 py-1.5">
+      <div className="text-muted-foreground">Current</div>
+      <div className="font-medium">{formatLimitValue(payload.currentCount)}</div>
     </div>
-    <div className="stream-ui-card-inset rounded-md border border-amber-200 bg-white px-2 py-1">
-      <div className="text-amber-700">Allowed</div>
-      <div className="font-medium text-amber-900">{formatLimitValue(payload.maxAllowed)}</div>
+    <div className="rounded-control border border-border px-2.5 py-1.5">
+      <div className="text-muted-foreground">Allowed</div>
+      <div className="font-medium">{formatLimitValue(payload.maxAllowed)}</div>
     </div>
     {payload.blockedOperation ? (
-      <div className="stream-ui-card-inset col-span-2 rounded-md border border-amber-200 bg-white px-2 py-1">
-        <div className="text-amber-700">Blocked operation</div>
-        <div className="font-medium text-amber-900">{formatLimitValue(payload.blockedOperation)}</div>
+      <div className="col-span-2 rounded-control border border-border px-2.5 py-1.5">
+        <div className="text-muted-foreground">Blocked operation</div>
+        <div className="font-medium">{formatLimitValue(payload.blockedOperation)}</div>
       </div>
     ) : null}
   </div>
 );
 
 const ApprovalDetails = ({ payload = {} }) => (
-  <div className="mt-2 space-y-1 text-[11px]">
-    <div><span className="font-semibold">Operation:</span> {asString(payload.operation || payload.blockedOperation || '-') || '-'}</div>
-    {payload.bookId ? <div><span className="font-semibold">Book:</span> {payload.bookId}</div> : null}
-    {payload.chapterId ? <div><span className="font-semibold">Chapter:</span> {payload.chapterId}</div> : null}
-    {payload.pageId ? <div><span className="font-semibold">Page:</span> {payload.pageId}</div> : null}
-    {payload.reason ? <div><span className="font-semibold">Reason:</span> {payload.reason}</div> : null}
-    {payload.expiresAt ? <div><span className="font-semibold">Expires:</span> {payload.expiresAt}</div> : null}
+  <div className="mt-2 space-y-1 text-small">
+    <div><span className="font-medium">Operation:</span> {asString(payload.operation || payload.blockedOperation || '-') || '-'}</div>
+    {payload.bookId ? <div><span className="font-medium">Book:</span> {payload.bookId}</div> : null}
+    {payload.chapterId ? <div><span className="font-medium">Chapter:</span> {payload.chapterId}</div> : null}
+    {payload.pageId ? <div><span className="font-medium">Page:</span> {payload.pageId}</div> : null}
+    {payload.reason ? <div><span className="font-medium">Reason:</span> {payload.reason}</div> : null}
+    {payload.expiresAt ? <div><span className="font-medium">Expires:</span> {payload.expiresAt}</div> : null}
   </div>
 );
 
 const BookCreateDetails = ({ payload = {} }) => {
   const chapterIds = asArray(payload.createdChapterIds);
   return (
-    <div className="mt-2 space-y-1 text-[11px]">
-      <div><span className="font-semibold">Title:</span> {asString(payload.title || 'Untitled Book')}</div>
-      <div><span className="font-semibold">Book ID:</span> {asString(payload.bookId || '-')}</div>
-      <div><span className="font-semibold">Created chapters:</span> {payload.createdChapterCount ?? chapterIds.length}</div>
+    <div className="mt-2 space-y-1 text-small">
+      <div><span className="font-medium">Title:</span> {asString(payload.title || 'Untitled Book')}</div>
+      <div><span className="font-medium">Book ID:</span> {asString(payload.bookId || '-')}</div>
+      <div><span className="font-medium">Created chapters:</span> {payload.createdChapterCount ?? chapterIds.length}</div>
       {chapterIds.length > 0 ? (
         <ul className="list-disc pl-4 space-y-0.5">
           {chapterIds.map((chapterId, index) => (
@@ -245,17 +243,17 @@ const BookCreateDetails = ({ payload = {} }) => {
 const BookListDetails = ({ payload = {} }) => {
   const books = asArray(payload.books);
   if (books.length === 0) {
-    return <div className="mt-2 text-[11px] opacity-80">No books found.</div>;
+    return <div className="mt-2 text-small text-muted-foreground">No books found.</div>;
   }
   return (
-    <ul className="mt-2 list-disc pl-4 space-y-1 text-[11px]">
+    <ul className="mt-2 list-disc pl-4 space-y-1 text-small">
       {books.map((book, index) => {
         const id = asString(book?.bookId || book?.id || '');
         const title = asString(book?.title || book?.babyName || 'Untitled Book');
         return (
           <li key={`${id || title}-${index}`}>
             <span className="font-medium">{title}</span>
-            {id ? <span className="opacity-80"> ({id})</span> : null}
+            {id ? <span className="text-muted-foreground"> ({id})</span> : null}
           </li>
         );
       })}
@@ -267,11 +265,11 @@ const PageContentDetails = ({ payload = {} }) => {
   const title = asString(payload.pageTitle || payload.title || '');
   const content = asString(payload.content || payload.plainText || payload.message || '');
   return (
-    <div className="mt-2 space-y-1 text-[11px]">
-      {title ? <div><span className="font-semibold">Title:</span> {title}</div> : null}
-      {payload.pageId ? <div><span className="font-semibold">Page ID:</span> {payload.pageId}</div> : null}
+    <div className="mt-2 space-y-1 text-small">
+      {title ? <div><span className="font-medium">Title:</span> {title}</div> : null}
+      {payload.pageId ? <div><span className="font-medium">Page ID:</span> {payload.pageId}</div> : null}
       {content ? (
-        <div className="stream-ui-card-inset rounded border border-current/20 bg-white/60 p-2 whitespace-pre-wrap max-h-48 overflow-y-auto">
+        <div className="rounded-control border border-border bg-muted p-2.5 whitespace-pre-wrap max-h-48 overflow-y-auto">
           {content}
         </div>
       ) : null}
@@ -282,7 +280,7 @@ const PageContentDetails = ({ payload = {} }) => {
 const MediaDetails = ({ payload = {} }) => {
   const items = asArray(payload.items || payload.media || payload.assets);
   if (items.length === 0) {
-    return <div className="mt-2 text-[11px] opacity-80">No media items found.</div>;
+    return <div className="mt-2 text-small text-muted-foreground">No media items found.</div>;
   }
   return (
     <div className="mt-2 grid grid-cols-2 gap-2">
@@ -291,7 +289,7 @@ const MediaDetails = ({ payload = {} }) => {
         const label = asString(item?.name || item?.title || item?.storagePath || `Item ${index + 1}`);
         const type = asString(item?.type || '').toLowerCase();
         return (
-          <div key={`${label}-${index}`} className="stream-ui-card-inset rounded border border-current/20 bg-white/70 p-1">
+          <div key={`${label}-${index}`} className="rounded-control border border-border p-1">
             {url ? (
               type.includes('video') ? (
                 <video src={url} className="h-20 w-full rounded object-cover" controls preload="metadata" />
@@ -299,9 +297,9 @@ const MediaDetails = ({ payload = {} }) => {
                 <img src={url} alt={label} className="h-20 w-full rounded object-cover" />
               )
             ) : (
-              <div className="stream-ui-card-inset h-20 w-full rounded bg-white flex items-center justify-center text-[10px] opacity-70">No preview</div>
+              <div className="h-20 w-full rounded bg-muted flex items-center justify-center text-tiny text-muted-foreground">No preview</div>
             )}
-            <div className="mt-1 truncate text-[10px]">{label}</div>
+            <div className="mt-1 truncate text-tiny">{label}</div>
           </div>
         );
       })}
@@ -313,11 +311,11 @@ const PlannerSummaryDetails = ({ payload = {} }) => {
   const warnings = asArray(payload.warnings);
   const summary = asString(payload.summary || payload.message || '');
   return (
-    <div className="mt-2 space-y-1 text-[11px]">
+    <div className="mt-2 space-y-1 text-small">
       {summary ? <div className="whitespace-pre-wrap">{summary}</div> : null}
       {warnings.length > 0 ? (
         <div>
-          <div className="font-semibold">Warnings</div>
+          <div className="font-medium">Warnings</div>
           <ul className="list-disc pl-4 space-y-0.5">
             {warnings.map((warning, index) => (
               <li key={`${warning}-${index}`}>{asString(warning)}</li>
@@ -330,9 +328,9 @@ const PlannerSummaryDetails = ({ payload = {} }) => {
 };
 
 const BookDeleteDetails = ({ payload = {} }) => (
-  <div className="mt-2 space-y-1 text-[11px]">
-    {payload.title ? <div><span className="font-semibold">Title:</span> {payload.title}</div> : null}
-    {payload.bookId ? <div><span className="font-semibold">Book ID:</span> {payload.bookId}</div> : null}
+  <div className="mt-2 space-y-1 text-small">
+    {payload.title ? <div><span className="font-medium">Title:</span> {payload.title}</div> : null}
+    {payload.bookId ? <div><span className="font-medium">Book ID:</span> {payload.bookId}</div> : null}
     {payload.summary ? <div className="whitespace-pre-wrap">{payload.summary}</div> : null}
   </div>
 );
@@ -359,7 +357,7 @@ const StreamUiCards = ({
         const baseMeta = cardMeta[cardType] || {
           title: cardType || 'Notice',
           icon: Info,
-          shell: 'border-app-gray-200 bg-app-gray-50 text-app-gray-900',
+          tone: 'text-muted-foreground',
           subtitle: '',
         };
         const meta = completedApprovalAction
@@ -367,28 +365,27 @@ const StreamUiCards = ({
             ...baseMeta,
             title: 'Completed',
             icon: CheckCircle2,
-            shell: 'border-emerald-300 bg-emerald-50 text-emerald-950',
+            tone: 'text-success',
           }
           : baseMeta;
         const Icon = meta.icon;
-        const cardTypeSlug = buildCardTypeSlug(cardType);
 
         return (
           <div
             key={card.id || `${cardType}-${index}`}
-            className={`stream-ui-card stream-ui-card-${cardTypeSlug} rounded-lg border px-3 py-2 text-xs ${meta.shell}`}
+            className="rounded-card border border-border bg-card p-4 text-small text-card-foreground"
           >
             <div className="flex items-center gap-2">
-              <Icon className="h-3.5 w-3.5" />
-              <div className="font-semibold uppercase tracking-wide text-[10px]">{meta.title}</div>
+              <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${meta.tone}`} />
+              <div className="text-control font-medium">{meta.title}</div>
             </div>
-            <div className="mt-1 text-[12px] leading-relaxed">
+            <div className="mt-1 text-control leading-relaxed">
               {completedApprovalAction?.message || payload.message || payload.question || meta.subtitle || 'Action required.'}
             </div>
 
             {cardType === 'LIMIT_REACHED' ? <LimitDetails payload={payload} /> : null}
             {cardType === 'HITL_REQUEST' ? (
-              <div className="stream-ui-card-subtitle mt-1 text-[11px] text-blue-800">
+              <div className="mt-1 text-small text-muted-foreground">
                 {payload.subtitle || (payload.timeoutSec ? `Timeout: ${payload.timeoutSec}s` : '')}
               </div>
             ) : null}
@@ -406,7 +403,7 @@ const StreamUiCards = ({
               : null}
 
             {payload?.acknowledged ? (
-              <div className="stream-ui-card-status mt-2 inline-flex items-center gap-1 text-[11px] text-emerald-700">
+              <div className="mt-2 inline-flex items-center gap-1 text-small text-success">
                 <CheckCircle2 className="h-3 w-3" />
                 Acknowledged
               </div>

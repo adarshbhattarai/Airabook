@@ -103,32 +103,32 @@ export default function FileBookIndicator({ books, fileName }) {
       aria-haspopup="true" aria-expanded={Boolean(position)}
       onMouseEnter={show} onMouseLeave={hideSoon} onFocus={show} onBlur={onBlur} onKeyDown={onAnchorKey}
       onClick={() => { if (openable.length) open(openable[0]); }}
-      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-app-iris/10 text-app-iris ring-1 ring-app-iris/20 transition hover:bg-app-iris hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-iris">
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-selected text-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       {running && !openable.length ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />}
     </button>
     {position && createPortal(
       <div ref={card} role="group" aria-label={`Books made from ${fileName}`} data-testid="file-book-card"
         onMouseEnter={show} onMouseLeave={hideSoon} onFocus={() => window.clearTimeout(closeTimer.current)} onBlur={onBlur} onKeyDown={onCardKey}
         style={{ position: 'fixed', top: position.top, bottom: position.bottom, left: position.left, width: CARD_WIDTH, maxHeight: position.maxHeight }}
-        className="z-[60] overflow-y-auto rounded-xl border border-border bg-card p-2 text-foreground shadow-appCard">
-        <p className="px-2 pb-1 pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        className="z-[60] overflow-y-auto rounded-menu border border-border bg-popover p-1.5 text-foreground shadow-appCard">
+        <p className="px-2 pb-1 pt-0.5 text-tiny font-medium text-muted-foreground">
           {books.length > 1 ? 'Books made from this file' : 'Book made from this file'}</p>
         <ul className="space-y-1">
           {books.map((book) => {
             const cover = safeCover(book.coverImage);
             const body = <>
-              <span className="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-app-iris/10 text-app-iris">
+              <span className="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded-control bg-selected text-muted-foreground">
                 {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : <BookOpen className="h-4 w-4" aria-hidden="true" />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{book.title}</span>
-                <span className="block text-xs text-muted-foreground">{book.running ? bookProgressLabel(book) : 'Open book'}</span>
+                <span className="block truncate text-control font-semibold">{book.title}</span>
+                <span className="block text-tiny text-muted-foreground">{book.running ? bookProgressLabel(book) : 'Open book'}</span>
               </span>
             </>;
             return <li key={book.bookId}>
               {book.canOpen
                 ? <button type="button" data-testid="file-book-card-link" onClick={() => open(book)}
-                    className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-iris">{body}</button>
+                    className="flex w-full items-center gap-3 rounded-control p-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{body}</button>
                 : <div className="flex items-center gap-3 p-2">{body}</div>}
             </li>;
           })}

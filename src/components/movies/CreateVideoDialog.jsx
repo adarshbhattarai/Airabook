@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  dialogCardClass,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,6 +21,7 @@ import {
   formatCredits,
   withMargin,
 } from '@/lib/movies';
+import { choiceClass } from '@/lib/movieClips';
 import { listBookChapters } from '@/services/bookPagesService';
 import { createMovie } from '@/services/moviesService';
 
@@ -43,24 +45,19 @@ const Choice = ({ selected, title, hint, onSelect, testId, children }) => (
     aria-checked={selected}
     onClick={onSelect}
     data-testid={testId}
-    className={[
-      'movies-selectable-card rounded-xl border px-3.5 py-3 text-left',
-      selected
-        ? 'movies-selectable-card-active border-app-iris bg-app-iris/5'
-        : 'border-app-gray-300 bg-white hover:border-app-iris',
-    ].join(' ')}
+    className={choiceClass(selected)}
   >
-    <span className={`flex items-center gap-2.5 text-sm font-semibold ${selected ? 'text-app-iris' : 'text-app-gray-900'}`}>
+    <span className="flex items-center gap-2.5 text-control font-medium text-foreground">
       {children}
       {title}
     </span>
-    {hint && <span className="mt-0.5 block text-xs text-app-gray-600">{hint}</span>}
+    {hint && <span className="mt-0.5 block text-small text-muted-foreground">{hint}</span>}
   </button>
 );
 
 const ChoiceRow = ({ label, columns, children }) => (
   <div role="radiogroup" aria-label={label}>
-    <p className="mb-2 text-xs font-semibold text-app-gray-600">{label}</p>
+    <p className="mb-2 text-small font-medium text-muted-foreground">{label}</p>
     <div className={`grid gap-2.5 ${columns === 3 ? 'sm:grid-cols-3' : 'grid-cols-2'}`}>{children}</div>
   </div>
 );
@@ -71,22 +68,22 @@ const Counter = ({ label, value, max, onChange, disabled, testId }) => (
       disabled={disabled || value <= 0} onClick={() => onChange(value - 1)}>
       <Minus className="h-4 w-4" />
     </Button>
-    <output aria-label={label} className="w-6 text-center text-sm font-semibold text-app-gray-900" data-testid={testId}>{value}</output>
+    <output aria-label={label} className="w-6 text-center text-control font-medium text-foreground" data-testid={testId}>{value}</output>
     <Button type="button" variant="outline" size="icon" className="h-9 w-9" aria-label={`More ${label}`}
       disabled={disabled || value >= max} onClick={() => onChange(value + 1)}>
       <Plus className="h-4 w-4" />
     </Button>
-    <span className="w-12 text-xs text-app-gray-600">max {max}</span>
+    <span className="w-12 text-small text-muted-foreground">max {max}</span>
   </div>
 );
 
 const Check = ({ checked, onChange, title, hint, testId, disabled }) => (
-  <label className="flex items-start gap-2.5 text-sm text-app-gray-900">
-    <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[var(--app-iris)]" checked={checked} disabled={disabled}
+  <label className="flex items-start gap-2.5 text-control text-foreground">
+    <input type="checkbox" className="mt-0.5 h-4 w-4 accent-primary" checked={checked} disabled={disabled}
       onChange={(event) => onChange(event.target.checked)} data-testid={testId} />
     <span>
       {title}
-      <span className="block text-xs text-app-gray-600">{hint}</span>
+      <span className="block text-small text-muted-foreground">{hint}</span>
     </span>
   </label>
 );
@@ -173,21 +170,21 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
       )}
 
       <div>
-        <Label htmlFor="create-video-instruction" className="text-xs font-semibold text-app-gray-600">
+        <Label htmlFor="create-video-instruction" className="text-small font-medium text-muted-foreground">
           Anything to focus on? (optional)
         </Label>
         <Textarea id="create-video-instruction" value={options.instruction} maxLength={1000}
           onChange={(event) => set({ instruction: event.target.value })}
           placeholder="For example: keep it simple, and spend more time on chapter 2"
-          className="movies-input mt-2 min-h-[64px]" data-testid="create-video-instruction" />
+          className="mt-2 min-h-[64px]" data-testid="create-video-instruction" />
       </div>
 
-      <div className="movies-card-soft rounded-xl border border-app-gray-300 bg-app-gray-50">
+      <div className="rounded-card border border-border bg-muted">
         <button type="button" aria-expanded={advanced} onClick={() => setAdvanced((open) => !open)}
           data-testid="create-video-advanced"
-          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm text-app-gray-600">
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-control text-muted-foreground">
           <span>
-            <span className="font-semibold text-app-gray-900">Advanced</span>
+            <span className="font-semibold text-foreground">Advanced</span>
             {' · '}{lengthLabel(options.targetSeconds)}
             {' · '}up to {options.veoClips} cinematic and {options.manimClips} animated clips
             {' · '}{options.autoRun ? 'runs to the end' : 'plan first'}
@@ -196,10 +193,10 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
         </button>
 
         {advanced && (
-          <div className="space-y-5 border-t border-app-gray-300 px-4 py-4">
+          <div className="space-y-5 border-t border-border px-4 py-4">
             <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="create-video-length" className="text-sm font-semibold text-app-gray-900">Length</Label>
-              <NativeSelect id="create-video-length" className="movies-input w-44" value={options.targetSeconds}
+              <Label htmlFor="create-video-length" className="text-control font-medium text-foreground">Length</Label>
+              <NativeSelect id="create-video-length" className="w-44" value={options.targetSeconds}
                 onChange={(event) => set({ targetSeconds: Number(event.target.value) })} data-testid="create-video-length">
                 {(LENGTHS[output.id] || [output.defaultSeconds])
                   .filter((seconds) => seconds >= output.minSeconds && seconds <= output.maxSeconds)
@@ -210,8 +207,8 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-52">
-                  <p className="text-sm font-semibold text-app-gray-900">Cinematic clips <span className="font-normal text-app-gray-600">(Veo)</span></p>
-                  <p className="text-xs text-app-gray-600">
+                  <p className="text-control font-medium text-foreground">Cinematic clips <span className="font-normal text-muted-foreground">(Veo)</span></p>
+                  <p className="text-small text-muted-foreground">
                     {formats.veoAvailable
                       ? `8 second live-action style clips · ${formats.creditsPerVeoClip > 0 ? `${formatCredits(formats.creditsPerVeoClip)} credits each` : 'included for your account'}`
                       : 'Not enabled for your account. The plan uses animated clips and images.'}
@@ -222,15 +219,15 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-52">
-                  <p className="text-sm font-semibold text-app-gray-900">Animated clips <span className="font-normal text-app-gray-600">(Manim)</span></p>
-                  <p className="text-xs text-app-gray-600">
+                  <p className="text-control font-medium text-foreground">Animated clips <span className="font-normal text-muted-foreground">(Manim)</span></p>
+                  <p className="text-small text-muted-foreground">
                     Diagrams and animation · about {formatCredits(formats.creditsPerManimClip)} credits each
                   </p>
                 </div>
                 <Counter label="animated clips" value={options.manimClips} max={output.manimClips.max}
                   onChange={(manimClips) => set({ manimClips })} testId="create-video-manim-count" />
               </div>
-              <p className="text-xs text-app-gray-600">The plan uses at most these numbers. The rest is images and title cards.</p>
+              <p className="text-small text-muted-foreground">The plan uses at most these numbers. The rest is images and title cards.</p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -249,13 +246,13 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
 
             {!wholeBook && (
               <fieldset data-testid="create-video-chapters">
-                <legend className="text-xs font-semibold text-app-gray-600">Chapters to use</legend>
-                {chapters.isLoading && <p role="status" className="mt-2 text-sm text-app-gray-600">Loading chapters…</p>}
-                {chapters.isError && <p role="alert" className="mt-2 text-sm text-rose-700">The chapters could not be loaded.</p>}
+                <legend className="text-small font-medium text-muted-foreground">Chapters to use</legend>
+                {chapters.isLoading && <p role="status" className="mt-2 text-control text-muted-foreground">Loading chapters…</p>}
+                {chapters.isError && <p role="alert" className="mt-2 text-control text-destructive [.theme-matrix_&]:!text-red-300">The chapters could not be loaded.</p>}
                 <div className="mt-2 max-h-40 space-y-2 overflow-y-auto">
                   {chapters.data?.map((chapter) => (
-                    <label key={chapter.id} className="flex items-center gap-2.5 text-sm text-app-gray-900">
-                      <input type="checkbox" className="h-4 w-4 accent-[var(--app-iris)]"
+                    <label key={chapter.id} className="flex items-center gap-2.5 text-control text-foreground">
+                      <input type="checkbox" className="h-4 w-4 accent-primary"
                         checked={options.chapterIds.includes(chapter.id)}
                         onChange={(event) => toggleChapter(chapter.id, event.target.checked)} />
                       {chapter.title}
@@ -266,19 +263,19 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
             )}
 
             <fieldset className="space-y-2.5">
-              <legend className="mb-2 text-xs font-semibold text-app-gray-600">When to spend credits</legend>
-              <label className="flex items-center gap-2.5 text-sm text-app-gray-900">
-                <input type="radio" name="create-video-review" className="h-4 w-4 accent-[var(--app-iris)]" checked={!options.autoRun}
+              <legend className="mb-2 text-small font-medium text-muted-foreground">When to spend credits</legend>
+              <label className="flex items-center gap-2.5 text-control text-foreground">
+                <input type="radio" name="create-video-review" className="h-4 w-4 accent-primary" checked={!options.autoRun}
                   onChange={() => set({ autoRun: false })} />
                 Show me the plan and price first
               </label>
-              <div className="flex flex-wrap items-center gap-2.5 text-sm text-app-gray-900">
+              <div className="flex flex-wrap items-center gap-2.5 text-control text-foreground">
                 <label className="flex items-center gap-2.5">
-                  <input type="radio" name="create-video-review" className="h-4 w-4 accent-[var(--app-iris)]" checked={options.autoRun}
+                  <input type="radio" name="create-video-review" className="h-4 w-4 accent-primary" checked={options.autoRun}
                     onChange={() => set({ autoRun: true })} data-testid="create-video-auto" />
                   Run to the end, up to
                 </label>
-                <Input type="number" min="0" step="1" aria-label="Credit limit" className="movies-input h-9 w-28"
+                <Input type="number" min="0" step="1" aria-label="Credit limit" className="w-28"
                   value={limit} disabled={!options.autoRun} data-testid="create-video-limit"
                   onChange={(event) => set({ maxCredits: Math.max(0, Math.floor(Number(event.target.value) || 0)) })} />
                 credits
@@ -290,15 +287,15 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
 
       {error && (
         <p role="alert" data-testid="create-video-error"
-          className="movies-feedback-error rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          className="rounded-control border border-destructive/30 bg-destructive/10 px-3 py-2 text-control text-destructive [.theme-matrix_&]:!text-red-300">
           {error}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-app-gray-300 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
         <div>
-          <p className="text-xs text-app-gray-600">Estimate. The plan shows the exact price</p>
-          <p className="text-base font-semibold text-app-gray-900" data-testid="create-video-estimate">
+          <p className="text-small text-muted-foreground">Estimate. The plan shows the exact price</p>
+          <p className="text-section text-foreground" data-testid="create-video-estimate">
             About {formatCredits(estimate)} credits
           </p>
         </div>
@@ -319,10 +316,10 @@ export default function CreateVideoDialog({ open, onOpenChange, bookId, bookTitl
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent data-testid="create-video-dialog"
-        className="movies-card max-h-[calc(100dvh-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-app-gray-100 bg-white p-6 shadow-xl">
-        <DialogHeader>
-          <DialogTitle className="text-xl text-app-gray-900">Create a video from {bookTitle || 'this book'}</DialogTitle>
-          <DialogDescription className="text-app-gray-600">
+        className={`${dialogCardClass} max-w-xl`}>
+        <DialogHeader className="!text-left">
+          <DialogTitle className="text-section">Create a video from {bookTitle || 'this book'}</DialogTitle>
+          <DialogDescription className="text-control text-muted-foreground">
             Airabook reads the book, picks the pages worth showing and drafts a plan. Planning is free.
           </DialogDescription>
         </DialogHeader>

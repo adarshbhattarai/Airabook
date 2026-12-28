@@ -16,12 +16,12 @@ const DailyCostChart = ({ days }) => {
 
   return (
     <div data-testid="daily-cost-chart">
-      <div className="mb-4 flex gap-5 text-sm text-muted-foreground">
+      <div className="mb-4 flex gap-5 text-small text-muted-foreground">
         <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-[var(--usage-ai)]" />AI</span>
         <span className="flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-[var(--usage-storage)]" />Storage</span>
       </div>
       <div className="flex">
-        <div className="relative w-14 shrink-0 text-xs tabular-nums text-muted-foreground" style={{ height: HEIGHT }} aria-hidden="true">
+        <div className="relative w-14 shrink-0 text-tiny tabular-nums text-muted-foreground" style={{ height: HEIGHT }} aria-hidden="true">
           {ticks.map((tick) => (
             <span key={tick} className="absolute right-2 translate-y-1/2" style={{ bottom: (tick / max) * HEIGHT }}>{formatUsd(tick)}</span>
           ))}
@@ -53,7 +53,7 @@ const DailyCostChart = ({ days }) => {
             {shown && (
               <div
                 role="status"
-                className="pointer-events-none absolute top-0 z-10 w-44 rounded-lg border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md"
+                className="pointer-events-none absolute top-0 z-10 w-44 rounded-menu border border-border bg-popover p-3 text-small text-popover-foreground shadow-appFloating"
                 style={active < days.length / 2
                   ? { left: `calc(${((active + 1) / days.length) * 100}% + 8px)` }
                   : { right: `calc(${((days.length - active) / days.length) * 100}% + 8px)` }}
@@ -65,7 +65,7 @@ const DailyCostChart = ({ days }) => {
               </div>
             )}
           </div>
-          <div className="mt-2 flex overflow-hidden text-xs text-muted-foreground" aria-hidden="true">
+          <div className="mt-2 flex overflow-hidden text-tiny text-muted-foreground" aria-hidden="true">
             {days.map((day, index) => (
               <span key={day.day} className="relative h-4 min-w-0 flex-1">
                 {index % labelEvery === 0 && <span className="absolute left-0 whitespace-nowrap">{formatDay(day.day)}</span>}
