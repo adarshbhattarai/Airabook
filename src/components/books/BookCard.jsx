@@ -35,7 +35,7 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
         <Link
           to={`/book/${bookId}/view`}
           aria-label={`Open ${title}`}
-          className="block rounded-[6px] transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background group-hover:-translate-y-[3px] motion-reduce:transform-none"
+          className="block rounded-[6px] transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:-translate-y-[3px] group-hover:-translate-y-[3px] motion-reduce:transform-none"
         >
           <BookCover book={book}>
             {/* Movie badge top left, public badge top right */}

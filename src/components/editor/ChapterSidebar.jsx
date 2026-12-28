@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { Draggable, Droppable } from 'react-beautiful-dnd';
 import { ArrowLeft, ChevronRight, Edit, GripVertical, PanelLeftClose, Plus } from 'lucide-react';
 import HoverDeleteMenu from '@/components/app/HoverDeleteMenu';
+import BookCover from '@/components/books/BookCover';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { isPhoneScreen } from '@/hooks/editor/useSidebarResize';
 import { compareOrder } from '@/lib/bookPages';
-import { convertToEmulatorURL } from '@/lib/pageUtils';
 
 // react-beautiful-dnd is not fully StrictMode-safe in React 18 dev.
 // This delays droppable mounting to avoid registry invariant errors.
@@ -81,7 +81,7 @@ export default function ChapterSidebar({
           </div>
 
           <div className="flex shrink-0 items-start gap-3 px-4 pb-4 pt-1">
-            {cover && <img src={convertToEmulatorURL(cover)} alt="Cover" className="h-14 w-[44px] shrink-0 rounded-[4px] border border-border object-cover" />}
+            {cover && <BookCover small book={{ bookId: book?.id, title: book?.babyName, coverImage: cover }} alt="Cover" className="w-[44px] shrink-0" />}
             <div className="min-w-0 flex-1">
               <h1 className="line-clamp-2 break-words text-control font-semibold" title={book?.babyName}>{book?.babyName}</h1>
               <p className="mt-0.5 text-tiny text-muted-foreground">{counts}</p>
