@@ -85,7 +85,7 @@ function App() {
           <Routes>
             {/* Public / marketing routes */}
             <Route path="/aira" element={<MarketingLayout><AiraHome /></MarketingLayout>} />
-            <Route path="/" element={<MarketingLayout><Home /></MarketingLayout>} />
+            <Route path="/" element={<ThemeProvider><Home /></ThemeProvider>} />
             <Route path="/p/:publicationId" element={<ThemeProvider><Publication /></ThemeProvider>} />
             {/* Existing auth routes remain unchanged. */}
             <Route path="/signup" element={<AuthLayout><Signup /></AuthLayout>} />

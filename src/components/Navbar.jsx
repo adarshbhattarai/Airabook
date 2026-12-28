@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Heart, Menu, X, LogOut, UserPlus, LogIn, User as UserIcon } from 'lucide-react';
+import { Menu, X, LogOut, UserPlus, LogIn, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePublicHeader } from '@/hooks/usePublicHeader';
 
@@ -19,10 +19,7 @@ const Navbar = () => {
               whileHover={{ scale: 1.05 }}
               className="flex items-center space-x-2"
             >
-              <Heart className="h-8 w-8 text-violet-500 fill-current" />
-              <span className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-indigo-500 bg-clip-text text-transparent">
-                Airäbook
-              </span>
+              <img src="/brand/airabook-logo.svg" alt="Airabook" className="h-7 w-auto" />
             </motion.div>
           </div>
 

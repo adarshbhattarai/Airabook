@@ -32,9 +32,13 @@ const AuthHeader = () => {
         <button
           type="button"
           onClick={() => { window.location.href = homePath; }}
-          className="rounded-control px-1 text-section text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Airabook home"
+          className="flex items-center gap-2 rounded-control px-1 text-section text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Airäbook
+          <span aria-hidden="true" className="flex h-[26px] w-[26px] items-center justify-center rounded-control bg-brand">
+            <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-4 w-4 object-contain" />
+          </span>
+          Airabook
         </button>
 
         <div className="hidden items-center gap-1.5 md:flex">

@@ -81,11 +81,11 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode }) =
         aria-label={isAdmin ? 'Airabook Admin home' : isEnterprise ? 'Airabook Enterprise home' : 'Airabook Personal home'}
         className={cn('mb-2.5 flex h-9 shrink-0 items-center gap-[9px] rounded-[6px] px-2', collapsed && 'justify-center px-0')}
       >
-        <div className="sidebar-brand-mark flex h-[26px] w-[26px] shrink-0 items-center justify-center overflow-hidden rounded-control bg-brand text-control font-semibold text-white">
+        <div className="flex h-[26px] w-[26px] shrink-0 items-center justify-center overflow-hidden rounded-control bg-brand text-control font-semibold text-white">
           <img
             src="/brand/airabook-mark.svg"
             alt="Airabook logo"
-            className="sidebar-brand-logo h-[18px] w-[18px] object-contain"
+            className="sidebar-brand-logo h-4 w-4 object-contain"
             onError={(e) => {
               e.currentTarget.style.display = 'none';
               const fallback = e.currentTarget.nextElementSibling;

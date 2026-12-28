@@ -125,7 +125,7 @@ test.describe('Sign-in pages', () => {
     await expect(header(page).getByRole('link')).toHaveText(['Home', 'Login', 'Signup']);
     await header(page).getByRole('button', { name: 'Plans & Credits' }).click();
     await expect(page).toHaveURL(/\/v2\/login$/);
-    await header(page).getByText('Airäbook').click();
+    await header(page).getByText('Airabook').click();
     await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$|localhost:\d+\/$/);
   });
 

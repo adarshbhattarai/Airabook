@@ -143,6 +143,7 @@ npx playwright test --ui
 - All dialog components must have `data-testid` on: dialog root, key inputs, confirm/cancel buttons
 
 **Existing test files:**
+- `e2e/home.spec.mjs` — home page links, tour, themes and phone layout; the signed-in part needs the emulators
 - `e2e/movies.spec.mjs` — Movies workspace smoke tests
 - `e2e/manim-video-dialog.spec.mjs` — Manim video prompt dialog
 - `e2e/book-to-video.spec.mjs` — Create video dialog, plan approval, timeline and finished video, with the Spring movies API mocked

@@ -12,7 +12,7 @@ const ProfileSettings = () => {
 
   return (
     <PageContent className="max-w-[784px]">
-      <PageTitle title="Profile Settings" description="Update how you appear across Airäbook and keep your account secure." />
+      <PageTitle title="Profile Settings" description="Update how you appear across Airabook and keep your account secure." />
       {/* The bar sticks only while the form is on screen, so it never covers the billing section below it. */}
       <form onSubmit={save}>
         <ProfileFields profile={profile} />

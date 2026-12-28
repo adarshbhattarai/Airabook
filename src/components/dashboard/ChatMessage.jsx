@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 
 const AiraMark = () => (
   <span aria-hidden="true" className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-brand">
-    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-4 w-4 object-contain" />
+    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-[15px] w-[15px] object-contain" />
   </span>
 );
 
