@@ -91,7 +91,7 @@ test('researches from the dashboard composer and continues the conversation', as
   await expect(page.getByRole('menuitem', { name: 'Upload files' })).toBeEnabled();
   await expect(page.getByRole('menuitem', { name: 'Add context' })).toBeEnabled();
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Debug Test Book', { exact: true })).toBeVisible();
+  await expect(page.locator('form').getByText('Debug Test Book', { exact: true })).toBeVisible();
 
   const suggestion = page.getByRole('button', { name: 'A mystery novel set in 1920s Paris' });
   await suggestion.click();
@@ -120,7 +120,7 @@ test('researches from the dashboard composer and continues the conversation', as
   }]);
   await expect(researchButton).toHaveAttribute('aria-pressed', 'false');
   await expect(message).toHaveValue('');
-  await expect(page.getByText('Debug Test Book', { exact: true })).toBeVisible();
+  await expect(page.locator('form').getByText('Debug Test Book', { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   // Firebase adds a fixed status banner that can cover the bottom composer in this viewport.

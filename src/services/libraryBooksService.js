@@ -73,7 +73,7 @@ export const fetchLibraryBooksPage = async ({ uid, scope, pageSize, cursor = nul
  * them. Shared books come without an order (see above), so more of them are read.
  */
 export const fetchRecentBooks = async ({ uid }) => {
-  const read = (...constraints) => getDocs(query(collection(firestore, 'books'), ...constraints));
+  const read = async (...constraints) => getDocs(query(collection(firestore, 'books'), ...constraints));
   const owned = membershipFilter('owned', uid);
   const ownedByDate = async () => {
     try {
