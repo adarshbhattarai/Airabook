@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { fetchLibraryBooksPage } from '@/services/libraryBooksService';
+import { usePendingDeletion } from '@/context/PendingDeletionContext';
 import { pagerState, toLibraryBook } from '@/lib/libraryBooks';
-
-/** Shared start of every library query key, for refreshing the lists after a book changes. */
-export const LIBRARY_BOOKS_KEY = 'library-books';
+import { LIBRARY_BOOKS_KEY } from '@/lib/queryKeys';
 
 /**
  * One page at a time of the books a user owns (`owned`) or co-authors (`shared`). Pages already
@@ -13,6 +12,7 @@ export const LIBRARY_BOOKS_KEY = 'library-books';
  */
 export const useLibraryBooks = ({ scope, pageSize }) => {
   const { user, appUser } = useAuth();
+  const { hiddenBookIds } = usePendingDeletion();
   const uid = user?.uid;
   const [pageIndex, setPageIndex] = useState(0);
 
@@ -49,11 +49,13 @@ export const useLibraryBooks = ({ scope, pageSize }) => {
     .filter((entry) => entry?.bookId)
     .map((entry) => [entry.bookId, entry])), [appUser?.accessibleBookIds]);
   const books = useMemo(
-    () => (pages?.[pageIndex]?.docs || []).map(({ id, data }) => toLibraryBook(id, data, accessEntries.get(id))),
-    [pages, pageIndex, accessEntries],
+    () => (pages?.[pageIndex]?.docs || []).filter(({ id }) => !hiddenBookIds.has(id)).map(({ id, data }) => toLibraryBook(id, data, accessEntries.get(id))),
+    [pages, pageIndex, accessEntries, hiddenBookIds],
   );
 
+  // Books just deleted leave the count at once, but keep their place in the pages until they are gone.
   const total = pages?.[0]?.total ?? null;
+  const hiddenCount = (pages || []).flatMap((page) => page.docs).filter(({ id }) => hiddenBookIds.has(id)).length;
   const pager = pagerState({ pageIndex, pageSize, total: total ?? 0 });
   const { fetchNextPage } = query;
 
@@ -68,7 +70,8 @@ export const useLibraryBooks = ({ scope, pageSize }) => {
 
   return {
     books,
-    total,
+    total: total === null ? null : total - hiddenCount,
+    listedTotal: total,
     pageIndex,
     pager,
     goNext,

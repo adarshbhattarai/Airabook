@@ -339,7 +339,7 @@ test.describe('My files upload', () => {
     });
     await signIn(page);
 
-    await chooseFileFromMenu(page, 'Add files', {
+    await chooseFileFromMenu(page, 'Add to message', {
       name: 'dashboard-notes.md',
       mimeType: 'text/markdown',
       buffer: Buffer.from('# Research notes'),

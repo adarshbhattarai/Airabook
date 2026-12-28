@@ -108,9 +108,9 @@ for (const theme of ['light', 'dark', 'matrix']) {
 test('controls use the shared height and corners', async ({ page }) => {
   await open(page, 'light');
   for (const control of [page.getByRole('button', { name: 'default' }), page.getByLabel('Name')]) {
-    await expect(control).toHaveCSS('height', '33px');
+    await expect(control).toHaveCSS('height', '35px');
     await expect(control).toHaveCSS('border-radius', '7px');
-    await expect(control).toHaveCSS('font-size', '14px');
+    await expect(control).toHaveCSS('font-size', '16px');
   }
 });
 
@@ -166,14 +166,14 @@ test('page title, empty, error and loading parts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 'light');
   const title = page.getByRole('heading', { level: 1, name: 'Your books' });
-  await expect(title).toHaveCSS('font-size', '23px');
+  await expect(title).toHaveCSS('font-size', '25px');
   await expect(title).toHaveCSS('font-weight', '600');
-  await expect(page.getByTestId('page-content')).toHaveCSS('max-width', '1130px');
+  await expect(page.getByTestId('page-content')).toHaveCSS('max-width', '1196px');
   await expect(page.getByTestId('page-content')).toHaveCSS('padding', '32px');
 
   const empty = page.getByTestId('empty');
-  await expect(empty.getByRole('heading', { name: 'No books yet' })).toHaveCSS('font-size', '17px');
-  await expect(empty.locator('span').first()).toHaveCSS('width', '46px');
+  await expect(empty.getByRole('heading', { name: 'No books yet' })).toHaveCSS('font-size', '19px');
+  await expect(empty.locator('span').first()).toHaveCSS('width', '48px');
   await expect(empty.getByRole('button', { name: 'Create a book' })).toBeVisible();
 
   const error = page.getByRole('alert');

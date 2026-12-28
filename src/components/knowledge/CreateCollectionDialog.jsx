@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,7 @@ import {
   DialogHeader, DialogTitle, DialogTrigger, dialogCardClass,
 } from '@/components/ui/dialog';
 
-export default function CreateCollectionDialog({ collections, onCreate, collection, onSave, disabled = false, triggerLabel = 'New collection', triggerVariant = 'default', onCloseAutoFocus }) {
+export default function CreateCollectionDialog({ collections, onCreate, collection, onSave, disabled = false, triggerLabel = 'New collection', triggerVariant = 'default', onCloseAutoFocus, request }) {
   const editing = !!collection;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -26,6 +26,13 @@ export default function CreateCollectionDialog({ collections, onCreate, collecti
     setDescription(collection?.description || '');
     setError('');
   };
+
+  // Opened from the search palette.
+  useEffect(() => {
+    if (!request?.requested || disabled) return;
+    request.done();
+    changeOpen(true);
+  }, [request?.requested, disabled]);
 
   const submit = async (event) => {
     event.preventDefault();

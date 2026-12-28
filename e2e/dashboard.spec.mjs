@@ -111,7 +111,7 @@ test.describe('Dashboard chat', () => {
       for (let i = 0; i < 3; i += 1) element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     });
     await chat.waitFor(1);
-    await expect(page.getByText('Waiting for first tokens...')).toBeVisible();
+    await expect(page.getByTestId('chat-working').getByText('Thinking…', { exact: true })).toBeVisible();
     await expect(message(page)).toBeDisabled();
     await expect(message(page)).toHaveValue('');
     await expect(page.getByRole('button', { name: /Thinking/ }).last()).toBeDisabled();
@@ -132,6 +132,42 @@ test.describe('Dashboard chat', () => {
     expect(requests[1].conversationId).toBe('tides-1');
     await chat.reply(1, { text: 'It helps.' });
     await expect(page.getByText('It helps.', { exact: true })).toBeVisible();
+  });
+
+  test('the plus menu holds files, books and ideas, and every control sits on one row', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { chat } = await open(page);
+    const add = page.getByRole('button', { name: 'Add to message' });
+    const rowOf = async () => Promise.all([add, page.getByRole('button', { name: 'Research online' }), sendButton(page)]
+      .map(async (control) => { const box = await control.boundingBox(); return Math.round(box.y + box.height / 2); }));
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const centres = await rowOf();
+      expect(Math.max(...centres) - Math.min(...centres), String(width)).toBeLessThanOrEqual(1);
+    }
+    await add.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Upload files' })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Add context' }).click();
+    await page.getByTestId('composer-context-back').click();
+    await page.getByRole('menuitem', { name: 'Add context' }).click();
+    await page.getByRole('menuitem', { name: 'Tide book' }).click();
+    await expect(page.getByRole('button', { name: 'Remove context' })).toBeVisible();
+    await ask(page, chat, 'Hello', 0);
+    expect((await chat.requests())[0].metadata.bookId).toBe('book-e2e');
+  });
+
+  test('a wide table in a reply scrolls inside its own box', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { chat } = await open(page);
+    await ask(page, chat, 'Compare the tides', 0);
+    const cells = ['Spring tide', 'Neap tide', 'Highest water', 'Lowest water', 'Moon position'];
+    const row = (items) => `| ${items.join(' | ')} |`;
+    await chat.reply(0, { text: [row(cells), row(cells.map(() => '---')), row(cells)].join('\n'), conversationId: 'table-1' });
+    const table = page.getByRole('region', { name: 'Table' });
+    await expect(table.getByRole('columnheader')).toHaveCount(5);
+    expect(await table.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
   test('a reply that is still arriving blocks a new or another conversation, and survives the Talk view', async ({ page }) => {

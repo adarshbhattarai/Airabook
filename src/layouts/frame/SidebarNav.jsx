@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { WorkspaceProfileMenu } from '@/components/workspace/WorkspaceMenu';
 import { useAuth } from '@/context/AuthContext';
-import { useWorkspace } from '@/context/WorkspaceContext';
 import UsageDialog, { formatNumber } from '@/layouts/frame/UsageDialog';
-import { getSidebarItems } from '@/layouts/frame/sidebarItems';
+import { useSidebarItems } from '@/layouts/frame/useSidebarItems';
+import { shortcutLabel } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
 const itemClass = ({ active, collapsed, isMobile }) => cn(
@@ -17,22 +17,11 @@ const itemClass = ({ active, collapsed, isMobile }) => cn(
 );
 const iconClass = 'h-icon w-icon shrink-0';
 
-const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode }) => {
-  const isAdmin = mode === 'admin';
-  const workspace = useWorkspace();
-  const isEnterprise = mode === 'enterprise';
-  const canManageWebsiteAgent = isEnterprise && ['OWNER', 'ADMIN'].includes(workspace?.account?.role);
-  const pathFor = workspace?.pathFor || ((path) => path);
-  const homePath = isAdmin ? '/admin/enterprise-approvals' : isEnterprise ? '/v2/enterprise-home' : '/dashboard';
-  const { appUser, billing } = useAuth();
+const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode, onSearch }) => {
+  const { isAdmin, isEnterprise, workspace, pathFor, homePath, sections, bottom, hrefFor } = useSidebarItems(mode);
+  const { billing } = useAuth();
   const { pathname } = useLocation();
   const [usageDialogOpen, setUsageDialogOpen] = useState(false);
-  const hasBooks = Array.isArray(appUser?.accessibleBookIds) && appUser.accessibleBookIds.length > 0;
-
-  const { sections, bottom } = useMemo(
-    () => getSidebarItems({ isAdmin, isEnterprise, hasBooks, canManageWebsiteAgent }),
-    [canManageWebsiteAgent, hasBooks, isAdmin, isEnterprise],
-  );
 
   const renderItem = ({ name, icon: Icon, to, testId, action }) => {
     if (action === 'usage') {
@@ -57,7 +46,7 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode }) =
     return (
       <NavLink
         key={name}
-        to={pathFor(isEnterprise && name === 'Dashboard' ? homePath : to)}
+        to={hrefFor({ name, to })}
         end={isAdmin || name === 'Dashboard'}
         aria-label={name}
         data-testid={testId}
@@ -101,6 +90,22 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode }) =
           </div>
         )}
       </Link>
+
+      {onSearch && (
+        <button
+          type="button"
+          aria-label="Search"
+          aria-haspopup="dialog"
+          data-testid="sidebar-search"
+          title={collapsed ? `Search (${shortcutLabel('K')})` : ''}
+          onClick={onSearch}
+          className={cn(itemClass({ collapsed, isMobile }), 'mb-2 shrink-0 border border-border bg-card')}
+        >
+          <Search aria-hidden="true" className={iconClass} />
+          {!collapsed && <span className="truncate">Search</span>}
+          {!collapsed && !isMobile && <kbd aria-hidden="true" className="ml-auto shrink-0 font-sans text-tiny font-normal">{shortcutLabel('K')}</kbd>}
+        </button>
+      )}
 
       <nav aria-label={isAdmin ? 'Platform administration' : isEnterprise ? 'Enterprise navigation' : 'Personal navigation'} className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide">

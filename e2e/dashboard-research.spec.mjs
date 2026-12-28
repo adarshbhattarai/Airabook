@@ -64,7 +64,8 @@ test('researches from the dashboard composer and continues the conversation', as
   await page.locator('input[name="password"]').fill(process.env.PLAYWRIGHT_PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL('**/dashboard');
-  await page.getByRole('button', { name: 'Add Context' }).click();
+  await page.getByRole('button', { name: 'Add to message' }).click();
+  await page.getByRole('menuitem', { name: 'Add context' }).click();
   await page.getByRole('menuitem', { name: 'Debug Test Book' }).click();
 
   const message = page.getByRole('textbox', { name: 'Message Aira' });
@@ -73,13 +74,23 @@ test('researches from the dashboard composer and continues the conversation', as
   const researchButton = page.getByRole('button', { name: 'Research online' });
   await researchButton.click();
   await expect(researchButton).toHaveAttribute('aria-pressed', 'true');
-  await expect(researchButton).toHaveCSS('box-shadow', /inset/);
+  const selectedFill = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.backgroundColor = 'hsl(var(--selected))';
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  await expect(researchButton).toHaveCSS('background-color', selectedFill);
   await expect(message).toHaveAttribute('placeholder', placeholder);
   await expect(message).toHaveValue('');
   await expect(send).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Add files' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Add to message' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Surprise me' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Add Context' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Add to message' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Upload files' })).toBeEnabled();
+  await expect(page.getByRole('menuitem', { name: 'Add context' })).toBeEnabled();
+  await page.keyboard.press('Escape');
   await expect(page.getByText('Debug Test Book', { exact: true })).toBeVisible();
 
   const suggestion = page.getByRole('button', { name: 'A mystery novel set in 1920s Paris' });
@@ -151,7 +162,8 @@ test('researches from the dashboard composer and continues the conversation', as
   expect(requests.slice(2)).toEqual([followUpRequest, followUpRequest]);
 
   await researchButton.click();
-  await page.getByRole('button', { name: 'Surprise me' }).click();
+  await page.getByRole('button', { name: 'Add to message' }).click();
+  await page.getByRole('menuitem', { name: 'Surprise me' }).click();
   await expect(page.getByText('Try a book about a traveling library.', { exact: true })).toBeVisible();
   await expect(researchButton).toHaveAttribute('aria-pressed', 'false');
   expect(requests[4].body).toMatchObject({

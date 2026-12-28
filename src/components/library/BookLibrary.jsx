@@ -64,7 +64,7 @@ const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, ske
           <p data-testid="library-range" aria-live="polite" className="text-control text-muted-foreground">
             {list.nextFailed
               ? 'The next page could not be loaded. Try again.'
-              : `${pager.first}–${pager.last} of ${list.total} books`}
+              : `${pager.first}–${pager.last} of ${list.listedTotal} books`}
           </p>
           <div className="flex items-center gap-3">
             <Button

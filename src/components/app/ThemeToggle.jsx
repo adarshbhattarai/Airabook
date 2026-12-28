@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/context/ThemeContext';
 
-const themeOptions = [
+export const themeOptions = [
   { value: 'light', label: 'Light', icon: SunMedium },
   { value: 'dark', label: 'Dark', icon: MoonStar },
   { value: 'matrix', label: 'Matrix', icon: Binary },

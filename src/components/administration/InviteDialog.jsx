@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Users } from 'lucide-react';
 import { actionErrorMessage, label, nameOf } from '@/components/administration/teamDisplay';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
 import { enterpriseInvitableRoles } from '@/services/enterpriseTeamPolicy';
 
-const InviteDialog = ({ account, api, onCreated, onConflict, disabled }) => {
+const InviteDialog = ({ account, api, onCreated, onConflict, disabled, request }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState(null);
@@ -29,6 +29,12 @@ const InviteDialog = ({ account, api, onCreated, onConflict, disabled }) => {
     reset();
     setOpen(nextOpen);
   };
+  // Opened from the search palette.
+  useEffect(() => {
+    if (!request?.requested || disabled) return;
+    request.done();
+    changeOpen(true);
+  }, [request?.requested, disabled]);
   const search = async (event) => {
     event.preventDefault();
     const version = ++searchVersion.current;

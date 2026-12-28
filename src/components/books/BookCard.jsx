@@ -4,11 +4,11 @@ import { Clapperboard, Loader2, Play } from 'lucide-react';
 import BookCardMenu from '@/components/books/BookCardMenu';
 import BookCover from '@/components/books/BookCover';
 import BookDeleteDialog from '@/components/books/BookDeleteDialog';
-import { useDeleteBook } from '@/components/books/useDeleteBook';
 import MovieWatchDialog from '@/components/movies/MovieWatchDialog';
 import PublishDialog from '@/components/publish/PublishDialog';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
+import { usePendingDeletion } from '@/context/PendingDeletionContext';
 import { bookMovieAction } from '@/lib/bookMovie';
 import { editedLabel } from '@/lib/libraryBooks';
 import { cn } from '@/lib/utils';
@@ -16,14 +16,14 @@ import { cn } from '@/lib/utils';
 const badgeClass = 'inline-flex items-center gap-1.5 rounded-control bg-black/70 px-2 py-0.5 text-tiny font-medium text-white backdrop-blur-sm';
 
 /** One book in the library. `book` comes from `useLibraryBooks`. */
-const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = false }) => {
+const BookCard = ({ book, movieSummary, movieSummaryLoading = false }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { bookId, title } = book;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [watching, setWatching] = useState(false);
-  const { isDeleting, deleteBook } = useDeleteBook({ bookId, title, onDeleted: onBookDeleted });
+  const { requestBookDeletion } = usePendingDeletion();
 
   const movie = bookMovieAction(bookId, movieSummary);
   const MovieIcon = movie.state === 'ready' ? Play : Clapperboard;
@@ -31,7 +31,7 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
 
   return (
     <>
-      <article data-testid={`book-card-${bookId}`} className={cn('group relative flex h-full min-w-0 flex-col', isDeleting && 'pointer-events-none opacity-60')}>
+      <article data-testid={`book-card-${bookId}`} className="group relative flex h-full min-w-0 flex-col">
         <Link
           to={`/book/${bookId}/view`}
           aria-label={`Open ${title}`}
@@ -86,12 +86,6 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
         {movie.state === 'ready' && (
           <MovieWatchDialog bookId={bookId} bookTitle={title} movies={movie.movies} open={watching} onOpenChange={setWatching} />
         )}
-
-        {isDeleting && (
-          <div role="status" className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-background/80 text-control font-medium text-destructive">
-            <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Deleting...
-          </div>
-        )}
       </article>
 
       <PublishDialog bookId={bookId} open={publishOpen} onOpenChange={setPublishOpen} />
@@ -100,7 +94,7 @@ const BookCard = ({ book, onBookDeleted, movieSummary, movieSummaryLoading = fal
         title={title}
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        onConfirm={() => { setConfirmOpen(false); deleteBook(); }}
+        onConfirm={() => { setConfirmOpen(false); requestBookDeletion({ bookId, title }); }}
       />
     </>
   );

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import Sidebar from '@/layouts/frame/Sidebar';
 import PhoneHeader from '@/layouts/frame/PhoneHeader';
+import SearchPalette from '@/components/search/SearchPalette';
+import { useSearchPalette } from '@/components/search/useSearchPalette';
 import { WorkspaceProfileMenu } from '@/components/workspace/WorkspaceMenu';
 
 const AdminShell = ({ children }) => {
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useSearchPalette();
   return (
     <div className="flex h-screen bg-background text-foreground" data-testid="admin-shell">
       <Sidebar mode="admin" open={open} onClose={() => setOpen(false)} />
@@ -17,6 +20,7 @@ const AdminShell = ({ children }) => {
         </header>
         <main className="flex-1 overflow-y-auto">{children}</main>
       </div>
+      <SearchPalette mode="admin" open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 };

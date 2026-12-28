@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import AppQueryProvider from '@/context/AppQueryProvider';
+import { PendingDeletionProvider } from '@/context/PendingDeletionContext';
 import AuthLayout from '@/layouts/AuthLayout';
 import MarketingLayout from '@/layouts/MarketingLayout';
 import AppShell from '@/layouts/AppShell';
@@ -81,6 +82,7 @@ function App() {
     <AuthProvider>
       <Router>
       <AppQueryProvider>
+      <PendingDeletionProvider>
         <main>
           <Routes>
             {/* Public / marketing routes */}
@@ -361,6 +363,7 @@ function App() {
           </Routes>
         </main>
         <Toaster />
+      </PendingDeletionProvider>
       </AppQueryProvider>
       </Router>
     </AuthProvider>

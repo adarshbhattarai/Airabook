@@ -1,9 +1,11 @@
 import React from 'react';
-import { ArrowLeft, Edit, Eye, Globe, PanelLeftOpen, Users } from 'lucide-react';
+import { ArrowLeft, Edit, Eye, Globe, Maximize2, PanelLeftOpen, Users } from 'lucide-react';
 import VoiceAssistantButton from '@/components/VoiceAssistantButton';
 import BookSourceChip from '@/components/files/BookSourceChip';
 import BookMovieButton from '@/components/movies/BookMovieButton';
+import { keepCursor } from '@/components/editor/FocusModeBar';
 import { Button } from '@/components/ui/button';
+import { shortcutLabel } from '@/lib/shortcuts';
 
 export default function BookHeader({
   book,
@@ -26,11 +28,12 @@ export default function BookHeader({
   onEdit,
   onPublish,
   onOpenCoAuthors,
+  focusMode,
 }) {
   const editing = !readOnlyRoute && canEdit;
 
   return (
-    <div className="z-10 flex min-h-bar shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-background px-3 py-1.5 max-sm:px-2">
+    <div className="book-header z-10 flex min-h-bar shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-background px-3 py-1.5 max-sm:px-2">
       <div className="flex min-w-0 flex-[1_1_180px] items-center gap-1">
         {!sidebarOpen && (
           <>
@@ -56,6 +59,11 @@ export default function BookHeader({
 
       <div className="ml-auto flex flex-wrap items-center gap-1 max-sm:gap-0 sm:shrink-0">
         <BookMovieButton bookId={bookId} bookTitle={book?.babyName} beforeNavigate={editing ? onNavigate : undefined} canCreate={canEdit} className="sm:mr-1" />
+        {focusMode.available && (
+          <Button ref={focusMode.enterButton} variant="ghost" size="icon" className="max-md:hidden" data-testid="focus-mode-enter" title={`Focus mode (${shortcutLabel('.')})`} aria-label="Focus mode" onMouseDown={keepCursor} onClick={focusMode.enter}>
+            <Maximize2 aria-hidden="true" className="h-4 w-4" />
+          </Button>
+        )}
         {canEdit && <VoiceAssistantButton bookId={bookId} chapterId={chapterId} pageId={pageId} />}
         {editing && canOpenCoAuthorModal && (
           <Button

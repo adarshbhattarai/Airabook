@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import SidebarNav from '@/layouts/frame/SidebarNav';
 
-const Sidebar = ({ open, onClose, mode: suppliedMode }) => {
+const Sidebar = ({ open, onClose, onSearch, mode: suppliedMode }) => {
   const workspace = useWorkspace();
   const mode = suppliedMode || workspace?.mode || 'personal';
   // Initialize from localStorage or default to false (expanded)
@@ -58,7 +58,7 @@ const Sidebar = ({ open, onClose, mode: suppliedMode }) => {
         className={`hidden md:flex app-sidebar shrink-0 flex-col bg-sidebar border-r border-border transition-[width] duration-200 motion-reduce:transition-none ${collapsed ? 'w-[60px]' : 'w-[244px]'
           } matrix-surface-soft`}
       >
-        <SidebarNav collapsed={collapsed} toggleCollapse={toggleCollapse} isMobile={false} mode={mode} />
+        <SidebarNav collapsed={collapsed} toggleCollapse={toggleCollapse} isMobile={false} mode={mode} onSearch={onSearch} />
       </aside>
 
       {/* Phone drawer: opens below the header, which stays in view */}
@@ -71,7 +71,7 @@ const Sidebar = ({ open, onClose, mode: suppliedMode }) => {
             onClick={onClose}
           />
           <div className="relative z-50 h-full app-sidebar w-[280px] max-w-[85vw] bg-sidebar border-r border-border shadow-appCard matrix-surface-soft">
-            <SidebarNav onNavigate={onClose} collapsed={false} isMobile={true} mode={mode} />
+            <SidebarNav onNavigate={onClose} collapsed={false} isMobile={true} mode={mode} onSearch={onSearch && (() => { onClose(); onSearch(); })} />
           </div>
         </div>
       )}

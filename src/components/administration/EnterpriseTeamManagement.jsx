@@ -24,7 +24,7 @@ const teamApi = {
 
 const EnterpriseTeamManagement = ({
   account, actorUserId, members = [], invitations = [], isLoading = false, isRefreshing = false,
-  invitationStatus = 'PENDING', isInvitationsLoading = false, onInvitationStatusChange, onRefresh, api = teamApi,
+  invitationStatus = 'PENDING', isInvitationsLoading = false, onInvitationStatusChange, onRefresh, api = teamApi, inviteRequest,
 }) => {
   const { toast } = useToast();
   const [memberFilter, setMemberFilter] = useState('CURRENT');
@@ -73,7 +73,7 @@ const EnterpriseTeamManagement = ({
         <div><h2 className="text-section text-foreground">Team management</h2><p className="mt-0.5 text-control text-muted-foreground">Manage workspace roles, access, and invitations.</p></div>
         <div className="flex gap-2">
           <Button variant="outline" size="icon" disabled={isLoading || isRefreshing || busy} onClick={onRefresh} aria-label="Refresh team"><RefreshCw className="h-4 w-4" /></Button>
-          {canInvite && <InviteDialog key={account.id} account={account} api={api} disabled={isLoading || isRefreshing || busy}
+          {canInvite && <InviteDialog key={account.id} account={account} api={api} request={inviteRequest} disabled={isLoading || isRefreshing || busy}
             onConflict={onRefresh} onCreated={() => { setError(''); toast({ title: 'Invitation created', description: 'The recipient can respond from their workspace hub.', variant: 'appSuccess' }); onRefresh(); }} />}
         </div>
       </div>

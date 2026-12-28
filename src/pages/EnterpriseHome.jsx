@@ -8,6 +8,7 @@ import { ArrowUpRight } from 'lucide-react';
 import EnterpriseTeamManagement from '@/components/administration/EnterpriseTeamManagement';
 import EnterpriseApiKeyDialog from '@/components/administration/EnterpriseApiKeyDialog';
 import { useAuth } from '@/context/AuthContext';
+import { useDialogRequest } from '@/hooks/useDialogRequest';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { getActiveWorkspaces } from '@/services/workspaceSelection';
 import { administrationKey, memberQueryOptions, invitationQueryOptions } from '@/services/enterpriseQueries';
@@ -32,6 +33,7 @@ const EnterpriseHome = () => {
   const workspace = useWorkspace();
   const client = useQueryClient();
   const account = workspace.account;
+  const inviteRequest = useDialogRequest('invite');
   const websiteUrl = getWebsiteUrl(account?.website);
   const [invitationStatus, setInvitationStatus] = useState('PENDING');
   const [refreshing, setRefreshing] = useState(false);
@@ -106,6 +108,7 @@ const EnterpriseHome = () => {
         invitationStatus={invitationStatus}
         onInvitationStatusChange={setInvitationStatus}
         onRefresh={refresh}
+        inviteRequest={inviteRequest}
       />
     </PageContent>
   );

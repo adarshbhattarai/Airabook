@@ -1786,9 +1786,9 @@ test('desktop frame sizes, theme menu and the account row of a collapsed sidebar
   const sidebar = page.locator('aside');
   await expect(sidebar).toHaveCSS('width', '244px');
   await expect(page.getByTestId('header-page-name')).toHaveText('Books');
-  expect((await page.locator('header').filter({ visible: true }).boundingBox()).height).toBe(49);
+  expect((await page.locator('header').filter({ visible: true }).boundingBox()).height).toBe(51);
   const books = sidebar.getByRole('link', { name: 'Books', exact: true });
-  await expect(books).toHaveCSS('height', '31px');
+  await expect(books).toHaveCSS('height', '33px');
   await expect(books).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('button', { name: 'Light mode', exact: true }).click();
@@ -2285,7 +2285,7 @@ test('Enterprise shares the creation landing page and content navigation, Person
   await expect(nav.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'Movies', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Asset Registry', exact: true })).toBeVisible();
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await page.screenshot({ path: '/tmp/airabook-enterprise-shared-dashboard.png' });
   await nav.getByRole('link', { name: 'Books', exact: true }).click();
   await expect(page).toHaveURL(/\/books\?accountId=team-one$/);
@@ -2392,7 +2392,7 @@ test('Enterprise shared-page access errors keep content visible and support retr
   state.failMe = true;
   await page.getByRole('link', { name: 'Books', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Workspace service unavailable');
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Books page' })).toBeVisible();
   state.failMe = false;
   await page.getByRole('button', { name: 'Retry workspace access' }).click();
@@ -2520,7 +2520,7 @@ test('Invitations page preserves the desktop sidebar and top navigation through 
   await expect(page.getByRole('heading', { name: 'Your Airabook workspaces' })).toBeVisible();
   await expect(page.locator('aside')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Invitations & requests', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open profile menu' })).toBeVisible();
   await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Invitations for you' })).toBeVisible();
@@ -2529,7 +2529,7 @@ test('Invitations page preserves the desktop sidebar and top navigation through 
   await page.screenshot({ path: '/tmp/airabook-invitations-with-layout.png' });
   await page.reload();
   await expect(page.locator('aside')).toBeVisible();
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your Airabook workspaces' })).toBeVisible();
   await page.getByRole('link', { name: '← Dashboard', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -2564,7 +2564,7 @@ test('Invitations page retains its shell while loading and when the API fails', 
   await page.getByRole('link', { name: 'Invitations & requests', exact: true }).click();
   await expect(page.getByText('Loading workspace access…', { exact: true })).toBeVisible();
   await expect(page.locator('aside')).toBeVisible();
-  await expect(page.getByPlaceholder('Search books, chapters, pages...')).toBeVisible();
+  await expect(page.locator('aside').getByRole('button', { name: 'Search', exact: true })).toBeVisible();
   release();
   await expect(page.getByRole('alert')).toContainText('Workspace service unavailable');
   await expect(page.locator('aside')).toBeVisible();

@@ -63,7 +63,7 @@ export default function ChapterSidebar({
       <div
         aria-label="Book contents"
         role="region"
-        className={`${sidebar.open ? 'flex' : 'hidden'} max-w-[85vw] shrink-0 flex-col overflow-visible border-r border-border bg-sidebar text-foreground max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-50 md:relative md:z-20`}
+        className={`book-chapters ${sidebar.open ? 'flex' : 'hidden'} max-w-[85vw] shrink-0 flex-col overflow-visible border-r border-border bg-sidebar text-foreground max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-50 md:relative md:z-20`}
         style={{ width: sidebar.width }}
       >
           <div

@@ -3263,3 +3263,16 @@ a:focus-visible {
     transform: perspective(900px) rotateY(12deg);
   }
 }
+
+/* Focus mode: only the page, its bar and the way out stay. Hidden parts keep running and come back as they were. */
+@media (min-width: 768px) {
+  [data-focus-mode='on'] :is(.app-sidebar, .app-header, .book-chapters, .book-header, .book-assistant-panel, .book-assistant-launcher) {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  [data-testid='focus-mode-bar'] {
+    display: none;
+  }
+}

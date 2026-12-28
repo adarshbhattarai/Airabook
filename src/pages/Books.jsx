@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -10,14 +9,13 @@ import FactStrip from '@/components/app/FactStrip';
 import PageTitle, { PageContent } from '@/components/app/PageTitle';
 import AppLoader from '@/components/app/AppLoader';
 import { useBookMovieSummaries } from '@/hooks/useBookMovieSummaries';
-import { LIBRARY_BOOKS_KEY, useLibraryBooks } from '@/hooks/useLibraryBooks';
+import { useLibraryBooks } from '@/hooks/useLibraryBooks';
 
 const PAGE_SIZE = 8;
 
 const Books = () => {
   const { appUser, appLoading } = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [scope, setScope] = useState('owned');
   const owned = useLibraryBooks({ scope: 'owned', pageSize: PAGE_SIZE });
   const shared = useLibraryBooks({ scope: 'shared', pageSize: PAGE_SIZE });
@@ -81,7 +79,6 @@ const Books = () => {
         renderBook={(book) => (
           <BookCard
             book={book}
-            onBookDeleted={() => queryClient.invalidateQueries({ queryKey: [LIBRARY_BOOKS_KEY] })}
             movieSummary={movieSummaries[book.bookId]}
             movieSummaryLoading={movieSummariesLoading}
           />

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { DragDropContext } from 'react-beautiful-dnd';
 import { Loader2 } from 'lucide-react';
+import FocusModeBar from '@/components/editor/FocusModeBar';
 import EditBookModal from '@/components/EditBookModal';
 import BookHeader from '@/components/editor/BookHeader';
 import BookLoading from '@/components/editor/BookLoading';
@@ -24,6 +25,7 @@ import { useAddPage } from '@/hooks/editor/useAddPage';
 import { useChapterTitleEditing } from '@/hooks/editor/useChapterTitleEditing';
 import { useCoAuthors } from '@/hooks/editor/useCoAuthors';
 import { useCreateChapter } from '@/hooks/editor/useCreateChapter';
+import { useFocusMode } from '@/hooks/editor/useFocusMode';
 import { useDeleteFromBook } from '@/hooks/editor/useDeleteFromBook';
 import { usePageClips } from '@/hooks/editor/usePageClips';
 import { usePageDrag } from '@/hooks/editor/usePageDrag';
@@ -223,7 +225,8 @@ const BookDetail = () => {
   // ---------------------------------------------------------------------------
   // 🚀 Fast-Path: Handle typing at end of full page
   // ---------------------------------------------------------------------------
-  const pageAlign = !sidebar.open && isChatMinimized ? 'center' : 'start';
+  const focusMode = useFocusMode(!isForcedReadRoute && canEdit && viewMode === 'pages' && pages.length > 0);
+  const pageAlign = focusMode.active || (!sidebar.open && isChatMinimized) ? 'center' : 'start';
 
   useEffect(() => {
     setViewMode(isForcedReadRoute ? 'pages' : 'chapter');
@@ -1151,7 +1154,9 @@ const BookDetail = () => {
             />
 
             <div className="flex min-w-0 flex-1 flex-col">
+          {focusMode.active && <FocusModeBar title={chapterTitle || book?.babyName} focusMode={focusMode} />}
           <BookHeader
+            focusMode={focusMode}
             book={book}
             bookId={bookId}
             chapterId={selectedChapterId}

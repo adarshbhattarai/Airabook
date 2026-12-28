@@ -38,6 +38,11 @@ export const toLibraryBook = (bookId, data = {}, accessEntry = {}) => ({
   updatedAt: typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis() : null,
 });
 
+/** The books edited last, newest first. Books without a date come last. */
+export const newestBooks = (books, count) => (
+  [...books].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, count)
+);
+
 /** "Edited Dec 20", with the year when it is not the current one. Empty when the date is unknown. */
 export const editedLabel = (updatedAt, now = new Date()) => {
   if (!updatedAt) return '';

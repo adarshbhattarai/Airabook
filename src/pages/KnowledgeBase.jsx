@@ -18,6 +18,7 @@ import KnowledgeCollectionDetail from '@/components/knowledge/KnowledgeCollectio
 import KnowledgeCollectionCard from '@/components/knowledge/KnowledgeCollectionCard';
 import useKnowledgeCollectionDeletion from '@/components/knowledge/useKnowledgeCollectionDeletion';
 import useKnowledgeFileDeletion from '@/components/knowledge/useKnowledgeFileDeletion';
+import { useDialogRequest } from '@/hooks/useDialogRequest';
 import useKnowledgeFileIndexing from '@/hooks/useKnowledgeFileIndexing';
 import useKnowledgeFilePublication from '@/hooks/useKnowledgeFilePublication';
 import { knowledgeCollectionsOptions, knowledgeFilesOptions } from '@/services/enterpriseQueries';
@@ -42,6 +43,7 @@ function KnowledgeBaseWorkspace({ account }) {
   const [params, setParams] = useSearchParams();
   const collectionId = params.get('collectionId');
   const heading = useRef(null);
+  const collectionRequest = useDialogRequest('new-collection');
   const { requestFileDeletion, deleteDialog } = useKnowledgeFileDeletion({ uid: user?.uid, account, heading });
   const [search, setSearch] = useState('');
   const [collectionView, setCollectionView] = useState('grid');
@@ -176,7 +178,7 @@ function KnowledgeBaseWorkspace({ account }) {
       <PageTitle headingRef={heading} title="Knowledge Base"
         description={`Organize source documents into collections for your team’s knowledge.\n${account.name}`}
         actions={<>
-          {canManageCollections && <CreateCollectionDialog collections={collections} onCreate={createCollection} disabled={!hasCollectionData} triggerVariant="outline" />}
+          {canManageCollections && <CreateCollectionDialog collections={collections} onCreate={createCollection} disabled={!hasCollectionData} triggerVariant="outline" request={collectionRequest} />}
           {!fileAccessDenied && <KnowledgeUploadDialog collections={uploadCollections} onUploadFile={uploadFile} />}
         </>} />
 

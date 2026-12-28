@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import BookIdeas from '@/components/dashboard/BookIdeas';
 import ChatMessage from '@/components/dashboard/ChatMessage';
 import Composer from '@/components/dashboard/Composer';
+import ContinueWriting from '@/components/dashboard/ContinueWriting';
 import DashboardHeaderActions from '@/components/dashboard/DashboardHeaderActions';
 import DashboardTalkView from '@/components/dashboard/DashboardTalkView';
 import Talk3DErrorBoundary from '@/components/dashboard/talk3d/Talk3DErrorBoundary';
@@ -156,6 +157,7 @@ const Dashboard = () => {
                 onSurprise={surprise}
                 onNewConversation={handleNewConversation}
               />
+              {!isChatStarted && <ContinueWriting bookCount={books.length} />}
               {!isChatStarted && <BookIdeas onPick={setPrompt} onSurprise={surprise} disabled={composerDisabled} />}
             </div>
           </div>
