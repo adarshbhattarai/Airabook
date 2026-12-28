@@ -81,7 +81,7 @@ export default function BookSourceChip({ book }) {
         data-testid="book-source-chip"
         onClick={() => setOpen(true)}
         title={`Open the original file: ${source.fileName}${translated ? ` · ${translated}` : ''}`}
-        className="inline-flex h-7 max-w-[14rem] shrink items-center gap-1.5 rounded-pill px-3 text-xs"
+        className="inline-flex h-7 max-w-[14rem] shrink items-center gap-1.5 rounded-control px-3 text-xs"
       >
         <FileText className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{source.fileName}</span>

@@ -20,7 +20,7 @@ const EnterpriseOnboardingNotice = ({ request, onNavigate, onDismiss }) => {
         <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold text-foreground">{request.proposedAccountName}: {requestStatusCopy[request.status] || 'status available'}</p>
-          <Link onClick={onNavigate} to="/v2/workspaces" className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
+          <Link onClick={onNavigate} to="/v2/workspaces" className="mt-1 inline-flex items-center gap-1 text-mini font-semibold text-primary hover:underline">
             View request status<ArrowRight className="h-3 w-3" />
           </Link>
         </div>

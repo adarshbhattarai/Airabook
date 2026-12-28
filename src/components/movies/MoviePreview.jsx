@@ -26,7 +26,7 @@ export default function MoviePreview({ pages, jobsByPage, cover, loading, onEdit
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-[#14151c] text-white" data-testid="movies-sequence-player">
+    <div className="overflow-hidden rounded-card border border-border bg-[#14151c] text-white" data-testid="movies-sequence-player">
       <div className="relative isolate flex aspect-video max-h-[52vh] min-h-40 items-center justify-center bg-[#13131b]">
         {playRequested && url && failedUrl !== url ? (
           <video ref={video} key={`${current.id}-${attempt}`} src={url} controls playsInline preload="metadata"
@@ -41,11 +41,11 @@ export default function MoviePreview({ pages, jobsByPage, cover, loading, onEdit
         ) : (
           <>
             {cover && <img src={cover} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-25" />}
-            <div className="absolute inset-0 -z-10 bg-gradient-to-tr from-black/70 via-transparent to-indigo-400/15" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-tr from-black/70 via-transparent to-transparent" />
             <div className="p-6 text-center">
               {playRequested && url ? (
                 <>
-                  <p className="text-lg font-semibold">Clip could not play</p>
+                  <p className="text-body font-medium !text-white">Clip could not play</p>
                   <button className="mt-2 underline" onClick={() => {
                     continuePlaying.current = true;
                     setAttempt(n => n + 1);
@@ -54,18 +54,18 @@ export default function MoviePreview({ pages, jobsByPage, cover, loading, onEdit
                 </>
               ) : (url || loading) && !playRequested ? (
                 <button type="button" onClick={requestPlayback} aria-label="Play movie"
-                  className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-white text-[#14151c] shadow-lg transition hover:scale-105 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                  className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#fff] !text-[#14151c] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                   <Play className="ml-1 h-7 w-7" fill="currentColor" />
                 </button>
               ) : loading ? (
-                <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+                <p role="status" className="flex items-center gap-2 text-control font-medium !text-white">
                   <Loader2 className="h-5 w-5 animate-spin" />Loading movie…
                 </p>
               ) : (
                 <>
-                  <Clapperboard className="mx-auto mb-3 h-8 w-8 text-violet-200" />
-                  <p className="text-lg font-semibold">Your movie preview</p>
-                  <p className="mt-1 text-sm text-white/70">{pages.length ? 'Render your first clip to watch it here.' : 'Add a page to your book to start a clip.'}</p>
+                  <Clapperboard className="mx-auto mb-3 h-8 w-8 text-white/70" />
+                  <p className="text-body font-medium !text-white">Your movie preview</p>
+                  <p className="mt-1 text-control !text-white/70">{pages.length ? 'Render your first clip to watch it here.' : 'Add a page to your book to start a clip.'}</p>
                 </>
               )}
             </div>
@@ -73,15 +73,15 @@ export default function MoviePreview({ pages, jobsByPage, cover, loading, onEdit
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-white/10 px-4 py-3">
-        <Film className="h-4 w-4 text-violet-300" />
-        <div className="min-w-0 flex-1" aria-live="polite">
-          <p className="truncate text-sm font-semibold">{current?.title || 'Movie preview'}</p>
-          <p className="text-xs text-white/65">{current ? `Clip ${index + 1} of ${clips.length} rendered · Book order` : 'Book order'}</p>
+        <Film className="h-4 w-4 text-white/70" />
+        <div className="min-w-0 flex-1 basis-40" aria-live="polite">
+          <p className="truncate text-control font-medium !text-white">{current?.title || 'Movie preview'}</p>
+          <p className="text-small !text-white/70">{current ? `Clip ${index + 1} of ${clips.length} rendered · Book order` : 'Book order'}</p>
         </div>
         {current && <>
-          <button aria-label="Previous rendered clip" disabled={!index} className="rounded-lg p-2 hover:bg-white/10 disabled:opacity-30" onClick={() => move(index - 1, video.current?.paused === false)}><ChevronLeft size={18} /></button>
-          <button aria-label="Next rendered clip" disabled={index === clips.length - 1} className="rounded-lg p-2 hover:bg-white/10 disabled:opacity-30" onClick={() => move(index + 1, video.current?.paused === false)}><ChevronRight size={18} /></button>
-          <button className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-3 py-2 text-xs font-semibold hover:bg-white/10" onClick={() => onEdit(current.chapterId, current.id)}><PencilLine size={14} />Edit this clip</button>
+          <button aria-label="Previous rendered clip" disabled={!index} className="rounded-control p-2 hover:bg-white/10 disabled:opacity-30" onClick={() => move(index - 1, video.current?.paused === false)}><ChevronLeft size={18} /></button>
+          <button aria-label="Next rendered clip" disabled={index === clips.length - 1} className="rounded-control p-2 hover:bg-white/10 disabled:opacity-30" onClick={() => move(index + 1, video.current?.paused === false)}><ChevronRight size={18} /></button>
+          <button className="inline-flex items-center gap-2 rounded-control border border-white/25 px-3 py-2 text-small font-medium hover:bg-white/10" onClick={() => onEdit(current.chapterId, current.id)}><PencilLine size={14} />Edit this clip</button>
         </>}
       </div>
     </div>

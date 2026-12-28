@@ -36,6 +36,13 @@ function fakeDb(initial = {}) {
     path,
     id: path.split("/").pop(),
     doc: (id) => docRef(`${path}/${id}`),
+    where: (field, op, value) => ({
+      async get() {
+        assert.equal(op, "==");
+        const { docs: all } = await collectionRef(path).get();
+        return { docs: all.filter((doc) => field.split(".").reduce((at, key) => at?.[key], doc.data()) === value) };
+      },
+    }),
     async get() {
       const depth = path.split("/").length + 1;
       const children = Array.from(docs.keys()).filter(
@@ -91,6 +98,7 @@ function fakeBucket(objects) {
         }));
       return [files];
     },
+    file: (name) => ({ async delete() { store.delete(name); } }),
   };
 }
 
@@ -138,6 +146,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     "books/b1/movieJobs/j1": { status: "DONE" },
     "books/b1/movieJobs/j1/runs/r1": { status: "DONE" },
     "books/b1/movies/mov1": { status: "CLIPS_READY" },
+    "books/b1/movies/mov1/versions/ex_1": { items: [] },
     "books/b1/movieBriefs/hash1": { json: "{}" },
     "books/b1/bookDrafts/bd_1": { status: "CHAPTER_READY" },
     "books/b1/chapters/c9": { title: "missed" },
@@ -152,6 +161,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     "coauthor/books/b1/chapters/c1/pages/p1/music/n2.mp3": 400,
     "renders/b1/c1/p1/job/out.mp4": 7000,
     "renders/b1/movies/mov1/out.mp4": 9000,
+    "renders/b1/movies/mov1/ex_1/movie.mp4": 9000,
     "owner/other/x/media/image/keep.jpg": 10,
     "owner/b10/c/p/media/image/not-this-book.jpg": 10,
     "owner/books/b10/chapters/c/pages/p/narration/not-this-book.mp3": 10,
@@ -192,7 +202,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     ["owner/b10/c/p/media/image/not-this-book.jpg",
       "owner/books/b10/chapters/c/pages/p/narration/not-this-book.mp3", "owner/other/x/media/image/keep.jpg"]);
   assert.equal(db.docs.get("users/owner").quotaCounters.storageBytesUsed, 5000 - 1075);
-  assert.equal(result.storage.deletedObjects, 8);
+  assert.equal(result.storage.deletedObjects, 9);
 
   for (const key of db.docs.keys()) assert.ok(!key.startsWith("books/b1/"), `left behind ${key}`);
   assert.ok(db.recursiveDeleted.indexOf("books/b1/chapters/c9/pages")
@@ -297,4 +307,58 @@ test("deleting a book takes its published book and movie off the dashboard", asy
     db, bucket: fakeBucket({}), FieldValue, bookId: "b6", bookData: { ownerId: "owner" }, log: quietLog,
   });
   assert.deepEqual([...db.docs.keys()].filter((key) => key.startsWith("publications/")), ["publications/book_other"]);
+});
+
+const coverLink = (path) => `https://firebasestorage.googleapis.com/v0/b/bucket/o/${encodeURIComponent(path)}?alt=media&token=t`;
+
+/** Deletes book b7 with this cover and tells which of the files are left. */
+const coversLeft = async (cover, docs = {}, bookData = { ownerId: "owner" }) => {
+  const db = fakeDb({ "albums/b7": { accessPermission: { ownerId: "owner" }, coverImage: coverLink(cover) }, ...docs });
+  const bucket = fakeBucket({ [cover]: 10 });
+  await cleanupDeletedBook({
+    db, bucket, FieldValue, bookId: "b7", bookData: { ...bookData, coverImageUrl: coverLink(cover) }, log: quietLog,
+  });
+  return [...bucket.store.keys()];
+};
+
+test("deleting a book deletes the cover uploaded for it", async () => {
+  assert.deepEqual(await coversLeft("owner/covers/1.png"), []);
+  assert.deepEqual(await coversLeft("owner/albums/b7/cover_1.png"), []);
+  assert.deepEqual(await coversLeft("owner/b7/c1/p1/media/image/1.png"), []);
+  assert.deepEqual(await coversLeft("owner/covers/1.png", {}, { ownerId: "owner", members: { owner: "Owner", coauthor: "Co-author" } }), []);
+});
+
+test("deleting a book keeps a cover file outside the owner's cover folders", async () => {
+  for (const path of ["someone/covers/1.png", "coauthor/covers/1.png", "owner/other/c/p/media/image/1.png", "renders/other/1.png"]) {
+    assert.deepEqual(await coversLeft(path, {}, { ownerId: "owner", members: { coauthor: "Co-author" } }), [path]);
+  }
+});
+
+test("deleting a book keeps a cover another book, album or published page uses", async () => {
+  const cover = "owner/covers/1.png";
+  for (const docs of [
+    { "books/b8": { ownerId: "owner", coverImageUrl: `${coverLink(cover)}2` } },
+    { "books/b8": { ownerId: "someone", coverImageUrl: coverLink(cover) } },
+    { "albums/a8": { accessPermission: { ownerId: "owner" }, images: [{ storagePath: cover }] } },
+    { "publications/book_b8": { coverUrl: coverLink(cover) } },
+  ]) assert.deepEqual(await coversLeft(cover, docs), [cover]);
+});
+
+test("an album of another account is left alone, with its files", async () => {
+  const photo = "someone/b9/_album_/_album_/media/image/1.png";
+  const album = { accessPermission: { ownerId: "someone" }, images: [{ storagePath: photo }] };
+  const run = async (docs, members = {}) => {
+    const db = fakeDb({ "users/someone": { accessibleAlbums: [{ id: "b9" }] }, ...docs });
+    const bucket = fakeBucket({ [photo]: 10, "owner/b9/c/p/media/image/mine.png": 10 });
+    await cleanupDeletedBook({ db, bucket, FieldValue, bookId: "b9", bookData: { ownerId: "owner", members }, log: quietLog });
+    return { db, left: [...bucket.store.keys()] };
+  };
+  for (const members of [{}, { someone: "Co-author" }]) {
+    const { db, left } = await run({ "albums/b9": album }, members);
+    assert.deepEqual(left, [photo]);
+    assert.deepEqual(db.docs.get("albums/b9"), album);
+    assert.deepEqual(db.docs.get("users/someone").accessibleAlbums, [{ id: "b9" }]);
+  }
+  // Without an owner on the album, its photos of people outside the book are kept too.
+  assert.deepEqual((await run({ "albums/b9": { ...album, accessPermission: {} } })).left, [photo]);
 });

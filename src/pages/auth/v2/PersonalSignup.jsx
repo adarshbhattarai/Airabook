@@ -1,11 +1,11 @@
 import React from 'react';
-import MarketingLayout from '@/layouts/MarketingLayout';
+import AuthLayout from '@/layouts/AuthLayout';
 import Signup from '@/pages/Signup';
 
 const PersonalSignup = () => (
-  <MarketingLayout>
+  <AuthLayout>
     <Signup loginPath="/v2/personal-login" />
-  </MarketingLayout>
+  </AuthLayout>
 );
 
 export default PersonalSignup;

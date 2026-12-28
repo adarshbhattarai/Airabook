@@ -1,0 +1,427 @@
+/* The baby journal page: one quiet column. Colours come from the theme, so all three themes share these rules. */
+.page-sheet-writing .journal-scroll {
+  --writing-content-inset: 32px;
+}
+
+.page-sheet-writing .journal-scroll > :not(.writing-page-toolbar) {
+  max-width: 720px;
+}
+
+.page-sheet-writing .journal-scroll > .journal-column {
+  padding: 56px var(--writing-content-inset) 0;
+}
+
+.page-sheet-writing .journal-scroll > .journal-column-end {
+  padding-top: 0;
+}
+
+.page-sheet-writing .journal-column-end > .writing-page-links {
+  padding-left: 0;
+}
+
+.journal-page {
+  max-width: 656px;
+  color: hsl(var(--foreground));
+}
+
+.journal-title {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: calc(36px + var(--size-step));
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.026em;
+  overflow-wrap: anywhere;
+}
+
+.journal-title-field {
+  display: grid;
+}
+
+.journal-title-field::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+}
+
+.journal-title-field > textarea,
+.journal-title-field::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.journal-title-field > textarea {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.journal-title-field > textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+  opacity: 0.8;
+}
+
+.journal-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 10px 0 28px -8px;
+}
+
+.journal-date {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  height: calc(33px + var(--size-step));
+  padding: 0 8px;
+  border-radius: 7px;
+  color: hsl(var(--muted-foreground));
+  font-size: calc(14px + var(--size-step));
+}
+
+.journal-date:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.journal-date:focus-within {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.journal-date > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.journal-title-tip,
+.journal-quiet {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.journal-heading:has(textarea:focus) .journal-title-tip,
+.journal-reflection:hover .journal-quiet,
+.journal-reflection:focus-within .journal-quiet {
+  opacity: 1;
+}
+
+.journal-reflection:hover .journal-quiet:disabled,
+.journal-reflection:focus-within .journal-quiet:disabled {
+  opacity: 0.5;
+}
+
+.journal-add-row,
+.journal-add-tile {
+  display: flex;
+  align-items: center;
+  border: 1px dashed hsl(var(--muted-foreground) / 0.45);
+  border-radius: 10px;
+  color: hsl(var(--foreground));
+  transition: background-color 120ms ease;
+}
+
+.journal-add-row {
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: calc(14px + var(--size-step));
+}
+
+.journal-add-tile {
+  aspect-ratio: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  color: hsl(var(--muted-foreground));
+}
+
+.journal-add-row:hover,
+.journal-add-tile:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.journal-add-row:focus-visible,
+.journal-add-tile:focus-visible,
+.journal-media-item > button:first-child:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.journal-media {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.journal-media-item {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.journal-media-item > button:first-child {
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.journal-media-reading {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.journal-media-reading > :first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 9;
+}
+
+.journal-media-item .journal-media-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: calc(28px + var(--size-step));
+  height: calc(28px + var(--size-step));
+  opacity: 0;
+}
+
+.journal-media-item:hover .journal-media-remove,
+.journal-media-item:focus-within .journal-media-remove {
+  opacity: 1;
+}
+
+.journal-reflection {
+  padding: 26px 0 14px;
+}
+
+.journal-reflection + .journal-reflection {
+  border-top: 1px solid hsl(var(--border));
+}
+
+.journal-reflection-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.journal-reflection-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: calc(33px + var(--size-step));
+  margin-top: 4px;
+}
+
+/* The formatting tools: Quill builds the buttons' icons and the two colour menus. */
+.journal-tools.ql-toolbar.ql-snow {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.journal-reflection:hover .journal-tools.ql-toolbar,
+.journal-reflection:focus-within .journal-tools.ql-toolbar {
+  opacity: 1;
+}
+
+.journal-tools.ql-snow > button,
+.journal-tools.ql-snow .ql-picker,
+.journal-tools.ql-snow .ql-picker-label {
+  width: calc(28px + var(--size-step));
+  height: calc(28px + var(--size-step));
+  border: 0;
+  border-radius: 7px;
+}
+
+.journal-tools.ql-snow > button,
+.journal-tools.ql-snow .ql-picker-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+}
+
+.journal-tools.ql-snow .ql-picker {
+  float: none;
+  display: block;
+}
+
+.journal-tools.ql-snow > button:hover,
+.journal-tools.ql-snow > button.ql-active,
+.journal-tools.ql-snow .ql-picker-label:hover,
+.journal-tools.ql-snow .ql-picker-label.ql-active {
+  background: hsl(var(--accent));
+}
+
+.journal-tools.ql-snow > button:focus-visible,
+.journal-tools.ql-snow .ql-picker-label:focus-visible,
+.journal-tools.ql-snow .ql-picker-item:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+}
+
+.journal-tools.ql-snow .ql-stroke:not(.ql-color-label) {
+  stroke: hsl(var(--muted-foreground)) !important;
+}
+
+.journal-tools.ql-snow .ql-fill:not(.ql-color-label) {
+  fill: hsl(var(--muted-foreground)) !important;
+}
+
+.journal-tools.ql-snow :is(button, .ql-picker-label):is(:hover, .ql-active) .ql-stroke:not(.ql-color-label) {
+  stroke: hsl(var(--foreground)) !important;
+}
+
+.journal-tools.ql-snow :is(button, .ql-picker-label):is(:hover, .ql-active) .ql-fill:not(.ql-color-label) {
+  fill: hsl(var(--foreground)) !important;
+}
+
+.journal-tools.ql-snow .ql-picker.ql-expanded .ql-picker-options {
+  right: 0;
+  z-index: 30;
+  border: 1px solid hsl(var(--border));
+  border-radius: 9px;
+  background: hsl(var(--popover));
+}
+
+.journal-writing .ql-container.ql-snow {
+  border: 0;
+  font-family: inherit;
+  font-size: calc(17px + var(--size-step));
+}
+
+.journal-writing .ql-editor,
+.journal-text {
+  color: hsl(var(--foreground));
+  font-size: calc(17px + var(--size-step));
+  line-height: 1.7;
+  letter-spacing: -0.008em;
+  overflow-wrap: anywhere;
+}
+
+.journal-writing .ql-editor {
+  min-height: 88px;
+  height: auto;
+  margin-top: 10px;
+  padding: 0;
+  overflow: visible;
+}
+
+.journal-writing .ql-editor.ql-blank::before {
+  right: 0;
+  left: 0;
+  color: hsl(var(--muted-foreground));
+  font-style: normal;
+  opacity: 0.8;
+}
+
+.journal-text {
+  margin-top: 10px;
+}
+
+.journal-text ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+
+.journal-text ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+
+.journal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0 -10px;
+}
+
+/* A touch screen has no hover, so what hovering shows on a computer is always there. */
+@media (hover: none) {
+  .journal-media-item .journal-media-remove {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-sheet-writing .journal-scroll {
+    --writing-content-inset: 20px;
+  }
+
+  .page-sheet-writing .journal-scroll > .journal-column:not(.journal-column-end) {
+    padding-top: 28px;
+  }
+
+  .journal-title {
+    font-size: calc(29px + var(--size-step));
+  }
+
+  .journal-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+
+  .journal-date,
+  .journal-control,
+  .template-save-pill .writing-toolbar-btn.journal-control {
+    height: calc(40px + var(--size-step));
+  }
+
+  .journal-title-tip {
+    min-height: calc(32px + var(--size-step));
+    padding-left: 8px;
+  }
+
+  .journal-media {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .journal-media-item .journal-media-remove {
+    opacity: 1;
+  }
+
+  .journal-reflection-heading {
+    flex-wrap: wrap;
+  }
+
+  .journal-tools.ql-toolbar.ql-snow {
+    display: none;
+    order: 1;
+    width: 100%;
+    margin-left: -6px;
+  }
+
+  .journal-reflection:focus-within .journal-tools.ql-toolbar {
+    display: flex;
+  }
+
+  .journal-tools.ql-snow > button,
+  .journal-tools.ql-snow .ql-picker,
+  .journal-tools.ql-snow .ql-picker-label {
+    width: calc(40px + var(--size-step));
+    height: calc(40px + var(--size-step));
+  }
+
+  .journal-tools.ql-snow > button,
+  .journal-tools.ql-snow .ql-picker-label {
+    padding: 11px;
+  }
+}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, PencilLine, PlusCircle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, dialogCardClass } from '@/components/ui/dialog';
 import { bookMovieGenerateUrl, movieFacts } from '@/lib/bookMovie';
 import { movieEditUrl } from '@/lib/movies';
 import { cn } from '@/lib/utils';
@@ -33,11 +33,11 @@ export default function MovieWatchDialog({ bookId, bookTitle, movies, open, onOp
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="movies-card max-h-full max-w-4xl overflow-y-auto rounded-2xl border border-app-gray-100 bg-white p-4 shadow-xl sm:p-5" data-testid="movie-watch-dialog">
+      <DialogContent className={`${dialogCardClass} max-w-4xl p-4 sm:p-5`} data-testid="movie-watch-dialog">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <DialogTitle className="truncate text-lg font-semibold leading-snug text-app-gray-900">{title}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-sm text-app-gray-600">
+            <DialogTitle className="truncate text-section leading-snug text-foreground">{title}</DialogTitle>
+            <DialogDescription className="mt-0.5 text-control text-muted-foreground">
               {[movieFacts(movie), bookTitle !== title && bookTitle].filter(Boolean).join(' · ')}
             </DialogDescription>
           </div>
@@ -49,14 +49,14 @@ export default function MovieWatchDialog({ bookId, bookTitle, movies, open, onOp
         </div>
 
         {failedUrl === movie.videoUrl ? (
-          <div role="alert" className="flex aspect-video flex-col items-center justify-center gap-3 rounded-xl bg-[#14151c] p-6 text-center text-sm text-white" data-testid="movie-watch-error">
+          <div role="alert" className="flex aspect-video flex-col items-center justify-center gap-3 rounded-card bg-[#14151c] p-6 text-center text-control text-white" data-testid="movie-watch-error">
             This movie could not be played. It may have been joined again.
             <Button variant="outline" size="sm" onClick={refresh}>Try again</Button>
           </div>
         ) : (
           <video key={movie.videoUrl} src={movie.videoUrl} poster={movie.posterUrl || undefined} controls autoPlay playsInline
             aria-label={title} data-testid="movie-watch-player" onError={() => setFailedUrl(movie.videoUrl)}
-            className={cn('w-full rounded-xl bg-[#14151c] object-contain', movie.aspect === '9:16' ? 'h-[60vh]' : 'aspect-video max-h-[65vh]')} />
+            className={cn('w-full rounded-card bg-[#14151c] object-contain', movie.aspect === '9:16' ? 'h-[60vh]' : 'aspect-video max-h-[65vh]')} />
         )}
 
         {movies.length > 1 && (
@@ -66,7 +66,7 @@ export default function MovieWatchDialog({ bookId, bookTitle, movies, open, onOp
                 className="h-auto max-w-56 shrink-0 flex-col items-start gap-0 px-3 py-2 text-left" data-testid={`movie-watch-pick-${entry.movieId}`}
                 onClick={() => setSelectedId(entry.movieId)}>
                 <span className="w-full truncate">{entry.title || 'Movie'}</span>
-                <span className="text-xs font-normal">{movieFacts(entry)}</span>
+                <span className="text-small font-normal">{movieFacts(entry)}</span>
               </Button>
             ))}
           </div>

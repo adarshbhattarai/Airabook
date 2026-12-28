@@ -2,17 +2,21 @@
 .workspace-chooser {
   color-scheme: light;
   --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
+  --foreground: 240 5.9% 10%;
   --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
-  --muted: 210 40% 96%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96%;
-  --accent-foreground: 222.2 84% 4.9%;
-  --border: 214.3 31.8% 91.4%;
-  --ring: 252 75% 52%;
-  --primary: 252 75% 52%;
-  --primary-foreground: 355 7% 97%;
+  --card-foreground: 240 5.9% 10%;
+  --secondary: 240 9.1% 95.7%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 9.1% 95.7%;
+  --muted-foreground: 240 5% 39.2%;
+  --accent: 240 9.1% 95.7%;
+  --accent-foreground: 240 5.9% 10%;
+  --border: 240 8.7% 91%;
+  --input: 240 7.9% 85.1%;
+  --ring: 240 5.9% 10%;
+  --primary: 240 5.9% 10%;
+  --primary-hover: 240 5.5% 21.6%;
+  --primary-foreground: 0 0% 100%;
 }
 
 .workspace-chooser .chooser-avatar {

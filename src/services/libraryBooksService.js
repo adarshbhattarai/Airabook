@@ -67,3 +67,23 @@ export const fetchLibraryBooksPage = async ({ uid, scope, pageSize, cursor = nul
       : null,
   };
 };
+
+/**
+ * Reads the books a user may have edited last: a few of their own, newest first, and books shared with
+ * them. Shared books come without an order (see above), so more of them are read.
+ */
+export const fetchRecentBooks = async ({ uid }) => {
+  const read = async (...constraints) => getDocs(query(collection(firestore, 'books'), ...constraints));
+  const owned = membershipFilter('owned', uid);
+  const ownedByDate = async () => {
+    try {
+      const newest = await read(owned, orderBy('updatedAt', 'desc'), limit(5));
+      if (!newest.empty) return newest;
+    } catch (error) {
+      if (error?.code !== 'failed-precondition') throw error;
+    }
+    return read(owned, limit(20));
+  };
+  const snapshots = await Promise.all([ownedByDate(), read(membershipFilter('shared', uid), limit(20))]);
+  return snapshots.flatMap((snapshot) => snapshot.docs.map((bookDoc) => ({ id: bookDoc.id, data: bookDoc.data() })));
+};

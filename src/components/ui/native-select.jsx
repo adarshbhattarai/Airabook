@@ -7,10 +7,10 @@ const chevron = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 export const NativeSelect = React.forwardRef(({ className, style, ...props }, ref) => (
   <select
     ref={ref}
-    className={cn(inputClassName, 'min-w-0 appearance-none text-foreground', className, 'pr-10')}
+    className={cn(inputClassName, 'min-w-0 appearance-none text-foreground', className, 'pr-8')}
     style={{
       backgroundImage: chevron,
-      backgroundPosition: 'right 0.75rem center',
+      backgroundPosition: 'right 0.625rem center',
       backgroundSize: '1rem 1rem',
       backgroundRepeat: 'no-repeat',
       ...style,

@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { ExternalLink } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { AnswerTable, answerPlugins } from '@/components/chat/answerMarkdown';
+
+const answerParts = { table: AnswerTable };
 
 const MARKUP_TAGS = new Set(['a', 'div', 'span', 'style', 'svg', 'g', 'path', 'circle', 'rect', 'title']);
 const MARKUP_ATTRIBUTES = new Set([
@@ -90,12 +93,12 @@ export default function ResearchResult({ result }) {
   return (
     <section aria-label="Web research result" className="space-y-3">
       {retrieved && Number.isFinite(retrieved.getTime()) && (
-        <time dateTime={retrievedAt} className="block text-[11px] text-muted-foreground">
+        <time dateTime={retrievedAt} className="block text-mini text-muted-foreground">
           Searched {retrieved.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
         </time>
       )}
       <div className="book-assistant-answer">
-        <ReactMarkdown skipHtml disallowedElements={['a', 'img']} unwrapDisallowed>
+        <ReactMarkdown remarkPlugins={answerPlugins} components={answerParts} skipHtml disallowedElements={['a', 'img']} unwrapDisallowed>
           {answer}
         </ReactMarkdown>
       </div>

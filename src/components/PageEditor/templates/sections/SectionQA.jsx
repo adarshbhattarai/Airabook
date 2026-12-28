@@ -126,7 +126,7 @@ const SectionQA = ({
                             />
                         )}
                     </div>
-                    <div className="rounded-b-2xl border-t border-app-gray-100 bg-app-gray-50/70 px-4 py-2 text-[11px] text-app-gray-500 flex items-center justify-between">
+                    <div className="rounded-b-2xl border-t border-app-gray-100 bg-app-gray-50/70 px-4 py-2 text-mini text-app-gray-500 flex items-center justify-between">
                         <span>{section.guidance || 'Keep it short and heartfelt.'}</span>
                         {hasMaxChars && (
                             <span className="inline-flex items-center gap-2">

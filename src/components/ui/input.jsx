@@ -2,8 +2,8 @@ import React from "react"
 import { cn } from "@/lib/utils"
 
 export const inputClassName =
-  "flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background " +
-  "file:border-0 file:bg-transparent file:text-base file:font-medium " +
+  "flex h-control w-full rounded-control border border-input bg-background px-2.5 py-1 text-control ring-offset-background " +
+  "file:border-0 file:bg-transparent file:text-control file:font-medium " +
   "placeholder:text-muted-foreground focus-visible:outline-none " +
   "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 " +
   "disabled:cursor-not-allowed disabled:opacity-50";
@@ -30,7 +30,7 @@ export const AppInput = React.forwardRef(({ className, type, ...props }, ref) =>
       ref={ref}
       type={type}
       className={cn(
-        "h-12 rounded-md border border-border bg-card px-4 py-2.5 text-base text-foreground " +
+        "border-border bg-card text-foreground " +
           "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 " +
           "focus-visible:ring-app-iris focus-visible:ring-offset-0",
         className

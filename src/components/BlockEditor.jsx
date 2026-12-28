@@ -19,7 +19,7 @@ const NotionSuggestionMenu = ({ items, selectedIndex, onItemClick, loadingState 
       rows.push(
         <div
           key={`group-${groupLabel}-${index}`}
-          className="bn-slash-group px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide"
+          className="bn-slash-group px-3 pt-2 pb-1 text-mini font-semibold uppercase tracking-wide"
         >
           {groupLabel}
         </div>
@@ -54,7 +54,7 @@ const NotionSuggestionMenu = ({ items, selectedIndex, onItemClick, loadingState 
   return (
     <div
       id="bn-suggestion-menu"
-      className="bn-slash-menu min-w-[320px] max-w-[360px] rounded-2xl border shadow-2xl backdrop-blur"
+      className="bn-slash-menu min-w-[320px] max-w-[430px] rounded-2xl border shadow-2xl backdrop-blur"
     >
       <div className="bn-slash-filter px-3 pt-3 pb-2 border-b text-xs">
         Filter...
@@ -69,7 +69,7 @@ const NotionSuggestionMenu = ({ items, selectedIndex, onItemClick, loadingState 
           <div className="bn-slash-empty px-3 py-2 text-xs">No results</div>
         )}
       </div>
-      <div className="bn-slash-footer flex items-center justify-between px-3 py-2 border-t text-[11px]">
+      <div className="bn-slash-footer flex items-center justify-between px-3 py-2 border-t text-mini">
         <span>Type '/' on the page</span>
         <span>esc</span>
       </div>

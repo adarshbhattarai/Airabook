@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookCoverPalette, editedLabel, pagerState, toLibraryBook } from './libraryBooks.js';
+import { bookCoverColors, bookCoverPalette, editedLabel, newestBooks, pagerState, toLibraryBook } from './libraryBooks.js';
 
 test('a library book prefers the book document over the user document entry', () => {
   const book = toLibraryBook('b1', {
@@ -14,6 +14,13 @@ test('a library book falls back to the user document entry, then to defaults', (
   assert.deepEqual(toLibraryBook('b1'), {
     bookId: 'b1', ownerId: null, title: 'Untitled Book', coverImage: null, published: false, updatedAt: null,
   });
+});
+
+test('the newest books come first and an unknown date comes last', () => {
+  const books = [{ id: 'a', updatedAt: 1 }, { id: 'b', updatedAt: null }, { id: 'c', updatedAt: 3 }];
+  assert.deepEqual(newestBooks(books, 2).map(({ id }) => id), ['c', 'a']);
+  assert.deepEqual(newestBooks(books, 9).map(({ id }) => id), ['c', 'a', 'b']);
+  assert.equal(books[0].id, 'a');
 });
 
 test('the edited label shows the year only for other years', () => {
@@ -36,4 +43,11 @@ test('the pager knows its range and its ends', () => {
 test('a book keeps the same fallback cover', () => {
   assert.equal(bookCoverPalette('abc'), bookCoverPalette('abc'));
   assert.match(bookCoverPalette(), /^from-/);
+});
+
+test('a book without a cover always gets the same colors, and all colors are used', () => {
+  assert.deepEqual(bookCoverColors('book-1'), bookCoverColors('book-1'));
+  const seen = new Set(Array.from({ length: 200 }, (_, index) => bookCoverColors(`book-${index}`).backgroundColor));
+  assert.equal(seen.size, 8);
+  assert.ok(bookCoverColors().color);
 });
