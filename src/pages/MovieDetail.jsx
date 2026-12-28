@@ -11,14 +11,17 @@ import MoviePlayer from '@/components/movies/MoviePlayer';
 import MovieProgress from '@/components/movies/MovieProgress';
 import MovieQuoteCard from '@/components/movies/MovieQuoteCard';
 import MovieSkippedPages from '@/components/movies/MovieSkippedPages';
+import MovieSoundPanel from '@/components/movies/MovieSoundPanel';
 import MovieStatusPill from '@/components/movies/MovieStatusPill';
 import MovieTimeline from '@/components/movies/MovieTimeline';
+import MovieVersions from '@/components/movies/MovieVersions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import { useMovie, useMovieFormats } from '@/hooks/useMovies';
 import { getCreditBalance } from '@/lib/billing';
 import {
+  canEditParts,
   formatCredits,
   formatDuration,
   isClip,
@@ -34,11 +37,17 @@ import {
   timelineItems,
 } from '@/lib/movies';
 import {
+  addMovieItem,
   approveMovie,
   cancelMovie,
+  changeMovieAudio,
+  changeMovieItem,
+  deleteMovieVersion,
+  restoreMovieVersion,
   retryMovieItem,
   reviseMovie,
   stitchMovie,
+  undoMovieItem,
   updateMovieLine,
   updateMovieTimeline,
   writeMovieNarration,
@@ -56,7 +65,8 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
   const [selectedId, setSelectedId] = useState('');
   const [searchParams] = useSearchParams();
   const [editing, setEditing] = useState(searchParams.has('edit'));
-  const [adding, setAdding] = useState(false);
+  // Null when closed. `afterItemId` is where the new part goes, or undefined for the end.
+  const [adding, setAdding] = useState(null);
   const [cancelling, setCancelling] = useState(false);
   const [showLast, setShowLast] = useState(false);
 
@@ -75,16 +85,19 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
   // Editing a finished video keeps its file until the next one is joined.
   const lastVersion = Boolean(movie.output) && !finished;
   const missingLines = items.some((item) => item.kind !== 'TITLE' && !item.narration);
-  const planned = movie.sourceKind === 'BOOK' && !items.some((item) => item.clipJobId);
+  const editsParts = editable && canEditParts(formats);
+  // A video that was finished once is edited part by part, so its plan is not written again.
+  const planned = movie.sourceKind === 'BOOK' && !movie.output && !items.some((item) => item.clipJobId);
 
-  /** Every button goes through here: one change at a time, and the server's answer replaces what is shown. */
+  /** Every button goes through here: one change at a time, and the server's answer replaces what is shown and is returned. */
   const run = async (name, action) => {
     if (busy) return false;
     setBusy(name);
     setError('');
     try {
-      setMovie(await action());
-      return true;
+      const changed = await action();
+      setMovie(changed);
+      return changed;
     } catch (failure) {
       setError(failure.message || 'That did not work. Try again.');
       if (failure.status === 409) reload();
@@ -98,7 +111,15 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
     items: next,
   }));
   const addItem = async (entry) => {
-    if (await saveTimeline([...timelineItems(items), entry])) setAdding(false);
+    if (await saveTimeline([...timelineItems(items), entry])) setAdding(null);
+  };
+  const addPart = async (part, afterItemId) => {
+    const changed = await run('add', () => addMovieItem(ids, {
+      timelineVersion: movie.timelineVersion, ...part, ...(afterItemId ? { afterItemId } : {}),
+    }));
+    if (!changed) return;
+    setAdding(null);
+    setSelectedId(changed.items.find((item) => !items.some((known) => known.itemId === item.itemId))?.itemId || selectedId);
   };
   const stitch = () => run('stitch', () => stitchMovie(ids, raisedLimit(movie, movie.stitchCredits)));
   const clipPrice = (item) => (item.kind === 'VEO_CLIP' ? formats?.creditsPerVeoClip : formats?.creditsPerManimClip) || 0;
@@ -201,7 +222,8 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
               {status === 'AWAITING_APPROVAL' && planned ? 'Plan' : 'Timeline'} · {items.length} {items.length === 1 ? 'part' : 'parts'} · about {formatDuration(items.reduce((sum, item) => sum + itemDuration(item), 0))}
             </h2>
             {editable && <p className="mb-3 text-control text-muted-foreground">In story order. Move, remove or select a part to change it.</p>}
-            <MovieTimeline movie={movie} styles={formats?.styles} selectedId={selected?.itemId} editable={editable} disabled={!!busy}
+            <MovieTimeline movie={movie} styles={formats?.styles} selectedId={selected?.itemId}
+              onInsert={editsParts ? (item) => setAdding({ afterItemId: item.itemId }) : undefined} editable={editable} disabled={!!busy}
               retryable={own && ['NEEDS_ATTENTION', 'RENDERING'].includes(status)} retryLabel={retryLabel}
               onSelect={setSelectedId}
               onMove={(index, step) => saveTimeline(timelineItems(moveItem(items, index, step)))}
@@ -210,8 +232,8 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
 
             {editable && (
               <div className="flex flex-wrap items-center gap-2.5 border-t border-border pt-4">
-                <Button variant="outline" size="sm" disabled={!!busy} onClick={() => setAdding(true)} data-testid="movie-add-page">
-                  <Plus aria-hidden="true" className="mr-2 h-4 w-4" />Add a page
+                <Button variant="outline" size="sm" disabled={!!busy} onClick={() => setAdding({})} data-testid="movie-add-page">
+                  <Plus aria-hidden="true" className="mr-2 h-4 w-4" />{editsParts ? 'Add a part' : 'Add a page'}
                 </Button>
                 {missingLines && (
                   <Button variant="outline" size="sm" disabled={!!busy} onClick={() => run('write', () => writeMovieNarration(ids))} data-testid="movie-write-narration">
@@ -245,12 +267,18 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
                 onApprove={(maxCredits) => run('approve', () => approveMovie(ids, { quoteId: movie.quote.quoteId, maxCredits }))} />
             )}
             {selected && (
-              <MovieItemPanel key={`${selected.itemId}-${movie.timelineVersion}`} item={selected} styles={formats?.styles} portrait={movie.aspects?.[0] === '9:16'}
+              <MovieItemPanel key={`${selected.itemId}-${movie.timelineVersion}`} item={selected} formats={formats} portrait={movie.aspects?.[0] === '9:16'}
                 editable={editable} disabled={!!busy}
                 onSaveLine={(item, text) => run('line', () => updateMovieLine(ids, item.itemId, text))}
                 onTrim={(item, trimStartMs, trimEndMs) => saveTimeline(timelineItems(items.map((other) => (
                   other === item ? { ...item, trimStartMs, trimEndMs } : other
-                ))))} />
+                ))))}
+                onChange={(item, change) => run('change', () => changeMovieItem(ids, item.itemId, { timelineVersion: movie.timelineVersion, ...change }))}
+                onUndo={(item) => run('undo', () => undoMovieItem(ids, item.itemId, movie.timelineVersion))} />
+            )}
+            {editsParts && (
+              <MovieSoundPanel key={JSON.stringify(movie.audio)} audio={movie.audio} musicAvailable={formats.musicAvailable} disabled={!!busy}
+                onSave={(change) => run('sound', () => changeMovieAudio(ids, { timelineVersion: movie.timelineVersion, ...change }))} />
             )}
             {movie.brief?.summary && (
               <section className={card}>
@@ -262,8 +290,12 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
         </div>
       )}
 
-      <AddPageDialog open={adding} onOpenChange={setAdding} error={error} bookId={bookId} movie={movie} formats={formats}
-        disabled={!!busy} onAdd={addItem} />
+      <MovieVersions movie={movie} own={own} restorable={isMovieEditable(movie) || status === 'CANCELLED'} disabled={!!busy}
+        onRestore={(exportId) => run('restore', () => restoreMovieVersion(ids, exportId))}
+        onDelete={(exportId) => run('delete-version', () => deleteMovieVersion(ids, exportId))} />
+
+      <AddPageDialog open={!!adding} onOpenChange={(open) => setAdding(open ? {} : null)} afterItemId={adding?.afterItemId} error={error}
+        bookId={bookId} movie={movie} formats={formats} disabled={!!busy} onAdd={canEditParts(formats) ? addPart : addItem} />
     </div>
   );
 };
