@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  audioChange,
+  canEditParts,
   createMovieRequest,
   defaultMovieOptions,
   defaultSpendingLimit,
@@ -8,12 +10,16 @@ import {
   formatDuration,
   isOutputOutdated,
   itemDuration,
+  listedVersions,
+  makesNewClip,
   movieErrorText,
   movieStatus,
   movieUrl,
   movieWarnings,
   moveItem,
   newerMovie,
+  partChange,
+  partForm,
   quoteLine,
   raisedLimit,
   retryLimit,
@@ -124,4 +130,44 @@ test('a finished file is out of date once the timeline changes', () => {
 
 test('links encode their ids', () => {
   assert.equal(movieUrl('a b', 'mov_1'), '/movies/a%20b/mov_1');
+});
+
+test('a changed part sends only what the user touched', () => {
+  const clip = { itemId: 'a', kind: 'MANIM_CLIP', title: 'Ripples', prompt: 'A lake', durationMs: 12_000, style: null };
+  const form = partForm(clip);
+  assert.deepEqual(partChange(clip, form), {});
+  assert.deepEqual(partChange(clip, { ...form, title: ' Waves ', transition: 'CUT' }), { title: 'Waves', transition: 'CUT' });
+  assert.equal(makesNewClip(clip, { title: 'Waves', transition: 'CUT' }), false);
+  const cinematic = partChange(clip, { ...form, kind: 'VEO_CLIP', prompt: 'A lake at dawn', seconds: '20' });
+  assert.deepEqual(cinematic, { kind: 'VEO_CLIP', prompt: 'A lake at dawn' });
+  assert.equal(makesNewClip(clip, cinematic), true);
+  // Clearing the look is a change too: the clip then follows its description.
+  assert.deepEqual(partChange({ ...clip, style: 'COSMIC' }, form), { style: '' });
+  const card = { itemId: 't', kind: 'TITLE', title: 'One', durationMs: 4_000 };
+  const longer = partChange(card, { ...partForm(card), seconds: '6' });
+  assert.deepEqual(longer, { seconds: 6 });
+  assert.equal(makesNewClip(card, longer), false);
+});
+
+test('a sound change keeps what was not touched, and an empty description removes the music', () => {
+  const audio = { narration: 'AI', voiceId: 'v1', captions: true, clipSound: false, music: { prompt: 'Piano', volume: 0.5 } };
+  const form = { narration: 'AI', voiceId: 'v1', captions: true, clipSound: false, musicPrompt: 'Piano', musicVolume: 0.5 };
+  assert.deepEqual(audioChange(audio, form), {});
+  assert.deepEqual(audioChange(audio, { ...form, voiceId: '', captions: false }), { voiceId: '', captions: false });
+  assert.deepEqual(audioChange(audio, { ...form, musicVolume: 0.25 }), { music: { volume: 0.25 } });
+  assert.deepEqual(audioChange(audio, { ...form, musicPrompt: ' ', musicVolume: 0.25 }), { music: { prompt: '' } });
+});
+
+test('versions are listed newest first, and a lone current one only when there are changes to drop', () => {
+  const [one, two] = [{ exportId: 'e1', number: 1 }, { exportId: 'e2', number: 2 }];
+  const movie = { timelineVersion: 3, output: { ...two, timelineVersion: 3 }, versions: [one, two] };
+  assert.deepEqual(listedVersions(movie), [two, one]);
+  assert.deepEqual(listedVersions({ ...movie, versions: [two] }), []);
+  assert.deepEqual(listedVersions({ ...movie, versions: [two], timelineVersion: 4 }), [two]);
+  assert.deepEqual(listedVersions({ timelineVersion: 1 }), []);
+});
+
+test('a server from before part editing keeps the older page', () => {
+  assert.equal(canEditParts(formats), false);
+  assert.equal(canEditParts({ ...formats, musicAvailable: false }), true);
 });

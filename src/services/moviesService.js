@@ -48,6 +48,19 @@ export const updateMovieLine = (ids, itemId, text) => (
 );
 export const writeMovieNarration = (ids) => change(ids, '/narration', 'POST');
 export const stitchMovie = (ids, maxCredits) => change(ids, '/stitch', 'POST', { maxCredits });
+const itemPath = (itemId, action = '') => `/items/${encodeURIComponent(itemId)}${action}`;
+const versionPath = (exportId, action = '') => `/versions/${encodeURIComponent(exportId)}${action}`;
+
+/** The three edits below take the movie's `timelineVersion` in the body and are free until a new clip is approved. */
+export const addMovieItem = (ids, body) => change(ids, '/items', 'POST', body);
+export const changeMovieItem = (ids, itemId, body) => change(ids, itemPath(itemId), 'PUT', body);
+export const changeMovieAudio = (ids, body) => change(ids, '/audio', 'PUT', body);
+/** Swaps an item's picture with the one it had before. */
+export const undoMovieItem = ({ bookId, movieId }, itemId, timelineVersion) => (
+  call(url(moviePath(movieId, itemPath(itemId, '/undo')), { bookId, timelineVersion }), { method: 'POST' })
+);
+export const restoreMovieVersion = (ids, exportId) => change(ids, versionPath(exportId, '/restore'), 'POST');
+export const deleteMovieVersion = (ids, exportId) => change(ids, versionPath(exportId), 'DELETE');
 export const cancelMovie = (ids) => change(ids, '/cancel', 'POST');
 
 /** Calls `onMovie` with each change until the movie waits for the user or the connection ends. */

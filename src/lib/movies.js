@@ -60,6 +60,7 @@ const ERRORS = {
   INSUFFICIENT_CREDITS: 'You do not have enough credits for this.',
   BILLING_REQUIRED: 'You need credits for this.',
   NARRATION_FAILED: 'The voice could not be recorded. Your clips are safe. Try joining again.',
+  MUSIC_FAILED: 'The music could not be made. Your clips are safe. Try joining again.',
   STITCH_FAILED: 'The video could not be joined. Your clips are safe. Try again.',
   STITCH_TIMEOUT: 'Joining took too long. Your clips are safe. Try again.',
   MOVIE_TOO_LONG: 'The video is longer than 15 minutes. Remove or trim a few clips.',
@@ -155,10 +156,12 @@ const QUOTE_LINES = {
   VEO_CLIPS: 'Cinematic clips',
   MANIM_CLIPS: 'Animated clips',
   NARRATION: 'AI narration',
+  MUSIC: 'Music',
 };
-export const quoteLine = (line) => (
-  `${QUOTE_LINES[line.step] || line.step} · ${line.step === 'NARRATION' ? plural(line.units, 'line') : line.units}`
-);
+export const quoteLine = (line) => {
+  if (line.step === 'MUSIC') return QUOTE_LINES.MUSIC;
+  return `${QUOTE_LINES[line.step] || line.step} · ${line.step === 'NARRATION' ? plural(line.units, 'line') : line.units}`;
+};
 
 /** A tenth more, because the price of an animated clip is an estimate. Whole numbers, so no rounding error adds a credit. */
 export const withMargin = (credits) => credits + Math.ceil(credits / 10);
@@ -188,6 +191,65 @@ export const retryLimit = (movie, item, price) => {
 export const isOutputOutdated = (movie) => (
   Boolean(movie?.output) && movie.output.timelineVersion !== movie.timelineVersion
 );
+
+/** False for a server from before single parts, sound and versions could be edited. */
+export const canEditParts = (formats) => typeof formats?.musicAvailable === 'boolean';
+
+/** Seconds a kind of part may last. A cinematic clip always has the same length. */
+export const PART_SECONDS = { TITLE: [2, 6], STILL: [3, 15], MANIM_CLIP: [5, 60] };
+
+/** The values the form for one part starts with. */
+export const partForm = (item) => ({
+  kind: item.kind,
+  title: item.title || '',
+  prompt: item.prompt || '',
+  style: item.style || '',
+  seconds: String(Math.round((item.durationMs || 0) / 1000)),
+  transition: item.transition || '',
+});
+
+/** Only what the user changed, so the server keeps the rest. */
+export const partChange = (item, form) => {
+  const before = partForm(item);
+  const change = {};
+  if (form.kind !== before.kind) change.kind = form.kind;
+  if (form.title.trim() && form.title.trim() !== before.title) change.title = form.title.trim();
+  if (isClip(form)) {
+    if (form.prompt.trim() && form.prompt.trim() !== before.prompt) change.prompt = form.prompt.trim();
+    if (form.style !== before.style) change.style = form.style;
+  }
+  if (PART_SECONDS[form.kind] && Number(form.seconds) !== Number(before.seconds)) change.seconds = Number(form.seconds);
+  if (form.transition && form.transition !== before.transition) change.transition = form.transition;
+  return change;
+};
+
+/** Whether a change asks for another clip, which costs credits once it is approved. */
+export const makesNewClip = (item, change) => {
+  const kind = change.kind || item.kind;
+  return isClip({ kind }) && ['kind', 'prompt', 'style', 'seconds'].some((key) => key in change);
+};
+
+/** What has to be sent to turn the saved sound into `form`. */
+export const audioChange = (audio, form) => {
+  const change = {};
+  if (form.narration !== (audio?.narration || 'AI')) change.narration = form.narration;
+  if (form.voiceId !== (audio?.voiceId || '')) change.voiceId = form.voiceId;
+  if (form.captions !== Boolean(audio?.captions)) change.captions = form.captions;
+  if (form.clipSound !== Boolean(audio?.clipSound)) change.clipSound = form.clipSound;
+  const music = {};
+  const prompt = form.musicPrompt.trim();
+  if (prompt !== (audio?.music?.prompt || '')) music.prompt = prompt;
+  if (prompt && form.musicVolume !== (audio?.music?.volume ?? 0.5)) music.volume = form.musicVolume;
+  if (Object.keys(music).length) change.music = music;
+  return change;
+};
+
+/** Finished videos to list, newest first. One that is current and up to date is already on the page. */
+export const listedVersions = (movie) => {
+  const versions = [...(movie?.versions || [])].reverse();
+  const onlyCurrent = versions.length === 1 && versions[0].exportId === movie.output?.exportId;
+  return onlyCurrent && !isOutputOutdated(movie) ? [] : versions;
+};
 
 /** Streams and button presses overlap, so an answer that is older than what is shown is dropped. */
 export const newerMovie = (current, next) => {
