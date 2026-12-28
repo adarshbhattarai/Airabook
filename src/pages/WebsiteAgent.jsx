@@ -8,7 +8,6 @@ import WebsiteAgentTests from '@/components/chatbots/tests/WebsiteAgentTests';
 import { requestConfiguration } from '@/components/chatbots/chatbotConfiguration';
 import useChatbotEditor from '@/components/chatbots/useChatbotEditor';
 import { PageContent } from '@/components/app/PageTitle';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/context/AuthContext';
@@ -38,7 +37,7 @@ function WebsiteAgentEditor({ account }) {
           <p className="mt-0.5 text-control text-muted-foreground">Website chatbot · {account.name}</p>
         </div>
         <div className="flex w-full items-center justify-between gap-4 sm:w-auto">
-          <div className="min-w-0 max-w-xs text-small text-muted-foreground sm:text-right">
+          <div className="min-w-0 max-w-lg text-small text-muted-foreground sm:text-right">
             {publishedAt && <p>Last published {lastPublished}</p>}
             <p role="status">{announcement || (publicationId ? 'Publish to make these changes available to new website chats.' : 'Your website chatbot has not been published yet.')}</p>
           </div>
@@ -73,16 +72,7 @@ function WebsiteAgentEditor({ account }) {
           </Tabs>
         </section>
 
-        <section aria-labelledby="agent-preview-heading" className="flex min-h-[34rem] min-w-0 flex-col border-t border-border bg-sidebar px-4 py-5 md:px-8 xl:border-l xl:border-t-0">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 id="agent-preview-heading" className="text-section">Chatbot Preview</h2>
-              <p className="mt-0.5 text-small text-muted-foreground">Try a visitor question with the settings you’re editing. Sources appear under each answer.</p>
-            </div>
-            <Badge variant="success">Preview</Badge>
-          </div>
-          <WebsiteAgentPreview configuration={configuration} onPreviewQuestion={previewQuestion} />
-        </section>
+        <WebsiteAgentPreview configuration={configuration} onPreviewQuestion={previewQuestion} />
       </div>
     </div>
   );

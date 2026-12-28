@@ -3,6 +3,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import AppQueryProvider from '@/context/AppQueryProvider';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { WorkspaceProvider } from '@/context/WorkspaceContext';
 import Sidebar from '@/layouts/frame/Sidebar';
 import WebsiteAgent from '@/pages/WebsiteAgent';
@@ -23,5 +24,5 @@ function WorkspaceFixture() {
 }
 
 createRoot(document.getElementById('root')).render(
-  <BrowserRouter><AppQueryProvider><WorkspaceProvider><WorkspaceFixture /></WorkspaceProvider></AppQueryProvider></BrowserRouter>,
+  <ThemeProvider><BrowserRouter><AppQueryProvider><WorkspaceProvider><WorkspaceFixture /></WorkspaceProvider></AppQueryProvider></BrowserRouter></ThemeProvider>,
 );

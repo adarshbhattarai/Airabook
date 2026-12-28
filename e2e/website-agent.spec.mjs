@@ -300,6 +300,44 @@ test('previews fallback contact only when enabled and shows preview service erro
   await expect(widget.locator('#preview-error')).toContainText('Preview service is unavailable.');
 });
 
+test('starts the preview over and keeps the conversation in the large view', async ({ page }) => {
+  const { state } = await fixture(page, { direct: true });
+  const widget = preview(page);
+  const ask = async (question) => {
+    await widget.getByLabel('Ask a preview question').fill(question);
+    await widget.getByRole('button', { name: 'Send preview question' }).click();
+    await expect(widget.locator('#preview-replies')).not.toBeEmpty();
+  };
+  await page.getByLabel('Chatbot instructions').fill('Keep these instructions.');
+  await ask('What does the Mustang guide cover?');
+
+  await page.getByTestId('website-agent-preview-large').click();
+  await expect(page.getByRole('dialog', { name: 'Chatbot preview, large view' })).toBeVisible();
+  await expect(page.getByTestId('website-agent-preview-large-close')).toBeFocused();
+  await expect(widget.locator('#preview-replies')).not.toBeEmpty();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('website-agent-preview-large')).toBeFocused();
+  await expect(widget.locator('#preview-replies')).not.toBeEmpty();
+
+  await page.getByTestId('website-agent-preview-start-over').click();
+  await expect(widget.locator('#preview-replies')).toBeEmpty();
+  await expect(page.getByLabel('Chatbot instructions')).toHaveValue('Keep these instructions.');
+  await ask('And in winter?');
+  expect(state.previewRequests).toHaveLength(2);
+  expect(state.previewRequests[1].body.history || []).toEqual([]);
+});
+
+test('the preview opens in the theme of the app', async ({ page }) => {
+  await fixture(page, { direct: true });
+  const frame = page.getByTestId('website-agent-preview-frame');
+  await expect(frame).not.toHaveAttribute('src', /theme=/);
+  await page.addInitScript(() => localStorage.setItem('airabook-theme', 'dark'));
+  await fixture(page, { direct: true });
+  await expect(frame).toHaveAttribute('src', /[?&]theme=dark(&|$)/);
+  await expect(preview(page).locator('#preview-title')).toHaveText('Gurkha Encounters');
+});
+
 test('keeps the Agent Window usable on a narrow mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, { direct: true });
