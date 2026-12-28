@@ -5,6 +5,7 @@ import ChatbotPageSkeleton from '@/components/chatbots/ChatbotPageSkeleton';
 import ChatbotStyleTab from '@/components/chatbots/ChatbotStyleTab';
 import WebsiteAgentPreview from '@/components/chatbots/WebsiteAgentPreview';
 import WebsiteAgentTests from '@/components/chatbots/tests/WebsiteAgentTests';
+import { usePreviewWidth } from '@/components/chatbots/usePreviewWidth';
 import { requestConfiguration } from '@/components/chatbots/chatbotConfiguration';
 import useChatbotEditor from '@/components/chatbots/useChatbotEditor';
 import { PageContent } from '@/components/app/PageTitle';
@@ -18,6 +19,7 @@ const ACCESS_ROLES = new Set(['OWNER', 'ADMIN']);
 
 function WebsiteAgentEditor({ account }) {
   const { user } = useAuth();
+  const previewWidth = usePreviewWidth();
   const editor = useChatbotEditor({ uid: user?.uid, account });
   const {
     agentQuery, configuration, activeTab, setActiveTab, publicationId, publishedAt, announcement,
@@ -30,7 +32,7 @@ function WebsiteAgentEditor({ account }) {
   const lastPublished = publishedAt && new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(publishedAt));
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col xl:h-full xl:min-h-0">
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border bg-background px-4 py-3 md:py-4 md:px-8">
         <div className="min-w-0 max-w-2xl flex-1 basis-72">
           <h1 className="text-title text-foreground">Chatbots</h1>
@@ -51,8 +53,11 @@ function WebsiteAgentEditor({ account }) {
         <span>{publishError}</span>{conflict && <Button type="button" variant="outline" size="sm" disabled={reloadBusy} onClick={() => void reloadLatest()}>{reloadBusy ? 'Loading…' : 'Reload latest settings'}</Button>}
       </div>}
 
-      <div className="grid min-h-0 flex-1 xl:grid-cols-2">
-        <section aria-label="Chatbot settings" className="min-w-0 px-4 py-5 md:px-8">
+      <div
+        className="grid min-h-0 flex-1 xl:grid-rows-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_min(var(--preview-width),60%,calc(100%-420px))]"
+        style={{ '--preview-width': `${previewWidth.width}px` }}
+      >
+        <section aria-label="Chatbot settings" className="min-w-0 px-4 py-5 md:px-8 xl:overflow-y-auto">
           <p className="mb-4 max-w-2xl text-control text-muted-foreground">Answers come only from the Knowledge Base collections you choose, and each answer cites the file and page it used.</p>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList aria-label="Chatbot settings sections">
@@ -72,7 +77,7 @@ function WebsiteAgentEditor({ account }) {
           </Tabs>
         </section>
 
-        <WebsiteAgentPreview configuration={configuration} onPreviewQuestion={previewQuestion} />
+        <WebsiteAgentPreview configuration={configuration} onPreviewQuestion={previewQuestion} resize={previewWidth} />
       </div>
     </div>
   );

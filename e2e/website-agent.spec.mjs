@@ -328,6 +328,77 @@ test('starts the preview over and keeps the conversation in the large view', asy
   expect(state.previewRequests[1].body.history || []).toEqual([]);
 });
 
+test('the preview starts small and is resized with the mouse and the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page, { direct: true });
+  const line = page.getByTestId('website-agent-preview-resize');
+  const panel = page.getByRole('region', { name: 'Preview', exact: true });
+  const width = async () => Math.round((await panel.boundingBox()).width);
+  await preview(page).getByLabel('Ask a preview question').fill('Still here');
+  expect(await width()).toBe(432);
+
+  const drag = async (distance) => {
+    const box = await line.boundingBox();
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, 450);
+    await page.mouse.down();
+    await page.mouse.move(x + distance / 2, 450);
+    await page.mouse.move(x + distance, 450);
+    await page.mouse.up();
+  };
+  await drag(-150);
+  expect(await width()).toBe(582);
+  await expect(preview(page).getByLabel('Ask a preview question')).toHaveValue('Still here');
+  // Back to the right, over the chat frame.
+  await drag(100);
+  expect(await width()).toBe(482);
+  await drag(-1200);
+  expect((await page.getByRole('region', { name: 'Chatbot settings' }).boundingBox()).width).toBeGreaterThanOrEqual(420);
+
+  await line.focus();
+  await page.keyboard.press('Home');
+  expect(await width()).toBe(320);
+  await page.keyboard.press('ArrowLeft');
+  expect(await width()).toBe(344);
+  expect(await page.evaluate(() => localStorage.getItem('airabook-chatbot-preview-width'))).toBe('344');
+  await line.dblclick();
+  expect(await width()).toBe(432);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(line).toBeHidden();
+});
+
+test('the chat keeps its proportion and fits at every size', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page, { direct: true });
+  const line = page.getByTestId('website-agent-preview-resize');
+  const chat = page.getByTestId('website-agent-preview-window');
+  const panel = page.getByRole('region', { name: 'Preview', exact: true });
+  const check = async () => {
+    const box = await chat.boundingBox();
+    const outer = await panel.boundingBox();
+    expect(box.width / box.height).toBeCloseTo(2 / 3, 2);
+    const left = box.x - outer.x;
+    const right = outer.x + outer.width - box.x - box.width;
+    expect(Math.abs(left - right)).toBeLessThan(2);
+    expect(Math.min(left, right)).toBeGreaterThanOrEqual(16);
+    return box.width;
+  };
+  await expect(preview(page).getByLabel('Ask a preview question')).toBeVisible();
+  await check();
+  await line.focus();
+  await page.keyboard.press('Home');
+  const narrow = await check();
+  await page.keyboard.press('End');
+  expect(await check()).toBeGreaterThan(narrow);
+  await page.getByTestId('website-agent-preview-large').click();
+  const large = await chat.boundingBox();
+  expect(large.width / large.height).toBeCloseTo(2 / 3, 2);
+  expect(large.y + large.height).toBeLessThanOrEqual(900);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await check();
+});
+
 test('the preview opens in the theme of the app', async ({ page }) => {
   await fixture(page, { direct: true });
   const frame = page.getByTestId('website-agent-preview-frame');
