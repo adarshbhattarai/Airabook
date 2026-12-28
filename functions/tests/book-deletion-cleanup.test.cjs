@@ -148,6 +148,7 @@ test("deleting a book removes its album, assets, clips and subcollections and qu
     "books/b1/movies/mov1": { status: "CLIPS_READY" },
     "books/b1/movies/mov1/versions/ex_1": { items: [] },
     "books/b1/movieBriefs/hash1": { json: "{}" },
+    "books/b1/bookDrafts/bd_1": { status: "CHAPTER_READY" },
     "books/b1/chapters/c9": { title: "missed" },
     "books/b1/chapters/c9/pages/p9": { title: "missed" },
   });
