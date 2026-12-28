@@ -1,5 +1,14 @@
 const preferenceKey = (firebaseUid) => `airabook:selected-workspace:${firebaseUid}`;
 
+const listeners = new Set();
+const notify = () => listeners.forEach((listener) => listener());
+
+/** Runs `listener` after this tab saves or clears the selected workspace. Returns the unsubscribe function. */
+export const subscribeToPreferredWorkspace = (listener) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
 export const getActiveWorkspaces = (profile) => (profile?.accounts || []).filter((account) => (
   account.accountStatus === 'ACTIVE' && account.membershipStatus === 'ACTIVE'
 ));
@@ -17,6 +26,7 @@ export const savePreferredWorkspaceId = (firebaseUid, accountId) => {
   if (!firebaseUid || !accountId || typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(preferenceKey(firebaseUid), String(accountId));
+    notify();
   } catch {
     // Workspace preference is optional and must never block navigation.
   }
@@ -26,6 +36,7 @@ export const clearPreferredWorkspaceId = (firebaseUid) => {
   if (!firebaseUid || typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(preferenceKey(firebaseUid));
+    notify();
   } catch {
     // Ignore unavailable browser storage; the preference is not authorization.
   }

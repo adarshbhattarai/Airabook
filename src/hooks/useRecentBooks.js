@@ -6,8 +6,10 @@ import { newestBooks, toLibraryBook } from '@/lib/libraryBooks';
 import { LIBRARY_BOOKS_KEY } from '@/lib/queryKeys';
 import { fetchRecentBooks } from '@/services/libraryBooksService';
 
+const COUNT = 3;
+
 /** The books a user owns or co-authors that were edited last, newest first. */
-export const useRecentBooks = ({ count = 3, enabled = true } = {}) => {
+export const useRecentBooks = ({ enabled = true } = {}) => {
   const { user, appUser } = useAuth();
   const { hiddenBookIds } = usePendingDeletion();
   const uid = user?.uid;
@@ -25,8 +27,8 @@ export const useRecentBooks = ({ count = 3, enabled = true } = {}) => {
     const accessEntries = new Map((appUser?.accessibleBookIds || []).map((entry) => [entry?.bookId || entry, entry]));
     return newestBooks((query.data || [])
       .filter(({ id }) => accessEntries.has(id) && !hiddenBookIds.has(id))
-      .map(({ id, data }) => toLibraryBook(id, data, accessEntries.get(id))), count);
-  }, [query.data, appUser?.accessibleBookIds, count, hiddenBookIds]);
+      .map(({ id, data }) => toLibraryBook(id, data, accessEntries.get(id))), COUNT);
+  }, [query.data, appUser?.accessibleBookIds, hiddenBookIds]);
 
   return { books, loading: query.isPending };
 };

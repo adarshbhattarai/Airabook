@@ -33,11 +33,11 @@ export default function Publication() {
 
   const heading = publication && (
     <header>
-      <h1 className="text-balance text-[34px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[42px]">{publication.title}</h1>
+      <h1 className="text-balance text-[32px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[40px]">{publication.title}</h1>
       <p className="mt-3 text-control text-muted-foreground">
         {publication.kind === 'movie' ? 'Movie' : 'Book'} by {publication.authorName} · {publicationLength(publication.kind, publication.partCount)}
       </p>
-      {publication.description && <p className="mt-4 text-[19px] leading-7">{publication.description}</p>}
+      {publication.description && <p className="mt-4 text-[17px] leading-7">{publication.description}</p>}
     </header>
   );
 

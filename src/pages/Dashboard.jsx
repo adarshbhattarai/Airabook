@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import BookIdeas from '@/components/dashboard/BookIdeas';
 import ChatMessage from '@/components/dashboard/ChatMessage';
 import Composer from '@/components/dashboard/Composer';
-import ContinueWriting from '@/components/dashboard/ContinueWriting';
 import DashboardHeaderActions from '@/components/dashboard/DashboardHeaderActions';
 import DashboardTalkView from '@/components/dashboard/DashboardTalkView';
 import Talk3DErrorBoundary from '@/components/dashboard/talk3d/Talk3DErrorBoundary';
@@ -140,10 +139,10 @@ const Dashboard = () => {
             <div className="mx-auto w-full max-w-[720px]">
               {!isChatStarted && (
                 <div className="mb-5">
-                  <h1 className="text-[31px] font-semibold leading-tight tracking-[-0.024em] text-foreground">
+                  <h1 className="text-[29px] font-semibold leading-tight tracking-[-0.024em] text-foreground">
                     What do you want to create?
                   </h1>
-                  <p className="mt-1.5 text-[18px] leading-6 text-muted-foreground">
+                  <p className="mt-1.5 text-[16px] leading-6 text-muted-foreground">
                     Describe your book idea, and I'll help you bring it to life.
                   </p>
                 </div>
@@ -157,7 +156,6 @@ const Dashboard = () => {
                 onSurprise={surprise}
                 onNewConversation={handleNewConversation}
               />
-              {!isChatStarted && <ContinueWriting bookCount={books.length} />}
               {!isChatStarted && <BookIdeas onPick={setPrompt} onSurprise={surprise} disabled={composerDisabled} />}
             </div>
           </div>

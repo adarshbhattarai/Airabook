@@ -144,7 +144,7 @@ const Movies = () => {
               {editing && selectedJob?.latestError && <MovieNotice role="alert">{selectedJob.latestError}</MovieNotice>}
               {editing && latestWarning && <MovieNotice tone="warning">{latestWarning}</MovieNotice>}
               {editing ? <ClipEditor workspace={workspace} actions={actions} /> : (
-                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_344px]">
+                <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                   <MoviePreview key={selectedBookId} pages={pages} jobsByPage={jobByPageId} cover={selectedBook?.coverImage} loading={loadingJobs || loadingStructure} onEdit={handleSelectPage} />
                   <ClipStrip workspace={workspace} />
                 </div>

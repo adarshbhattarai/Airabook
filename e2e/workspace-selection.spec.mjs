@@ -1786,9 +1786,9 @@ test('desktop frame sizes, theme menu and the account row of a collapsed sidebar
   const sidebar = page.locator('aside');
   await expect(sidebar).toHaveCSS('width', '244px');
   await expect(page.getByTestId('header-page-name')).toHaveText('Books');
-  expect((await page.locator('header').filter({ visible: true }).boundingBox()).height).toBe(51);
+  expect((await page.locator('header').filter({ visible: true }).boundingBox()).height).toBe(49);
   const books = sidebar.getByRole('link', { name: 'Books', exact: true });
-  await expect(books).toHaveCSS('height', '33px');
+  await expect(books).toHaveCSS('height', '31px');
   await expect(books).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('button', { name: 'Light mode', exact: true }).click();

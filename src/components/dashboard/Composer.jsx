@@ -73,7 +73,7 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
         aria-label="Message Aira"
         placeholder={isChatStarted ? "Reply to Airabook..." : "e.g. A children's book about a brave little toaster who travels to Mars..."}
         className={cn(
-          'w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-[18px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none',
+          'w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-[16px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none',
           isChatStarted ? 'min-h-[50px] max-h-[120px]' : 'min-h-[104px]',
         )}
         disabled={composerDisabled}
@@ -123,7 +123,7 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
         </div>
 
         {/* While working, the hidden label keeps the button its size. */}
-        <Button type="submit" variant="appPrimary" disabled={!canSend} className="relative shrink-0 max-md:h-10 max-sm:px-3">
+        <Button type="submit" variant="appPrimary" disabled={!canSend} className="relative shrink-0 max-md:h-10">
           <span className={cn('inline-flex items-center gap-1.5', isSubmitting && 'invisible')}>
             Send
             <Send aria-hidden="true" className="h-3.5 w-3.5" />

@@ -22,7 +22,7 @@ export default function KnowledgeCollectionCard({ collection, listView, path, do
         </div>
         {listView && <CollectionFacts collection={collection} documentCount={documentCount} className="w-full pl-[30px] sm:w-44 sm:flex-col sm:pl-0" />}
       </Link>
-      {children && <div className={cn('flex flex-wrap items-center border-t border-border px-1.5 py-1.5 [&>button]:gap-1 [&>button]:px-1.5', listView && 'lg:border-t-0 lg:px-3')}>{children}</div>}
+      {children && <div className={cn('flex flex-wrap items-center gap-1 border-t border-border px-2 py-1.5', listView && 'lg:border-t-0 lg:px-3')}>{children}</div>}
     </Card>
   );
 }

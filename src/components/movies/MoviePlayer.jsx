@@ -22,7 +22,7 @@ export default function MoviePlayer({ movie, outdated }) {
   const { output } = movie;
   const portrait = movie.aspects?.[0] === '9:16';
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_344px]">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section aria-label="Finished video" className="rounded-card border border-border bg-card p-4">
         <video key={output.videoUrl} src={output.videoUrl} poster={output.posterUrl || undefined} controls playsInline
           preload="metadata" data-testid="movie-player"

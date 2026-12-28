@@ -27,7 +27,7 @@
 .journal-title {
   margin: 0;
   color: hsl(var(--foreground));
-  font-size: calc(36px + var(--size-step));
+  font-size: 36px;
   font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.026em;
@@ -82,11 +82,11 @@
   flex-shrink: 0;
   align-items: center;
   gap: 8px;
-  height: calc(33px + var(--size-step));
+  height: 33px;
   padding: 0 8px;
   border-radius: 7px;
   color: hsl(var(--muted-foreground));
-  font-size: calc(14px + var(--size-step));
+  font-size: 14px;
 }
 
 .journal-date:hover {
@@ -139,7 +139,7 @@
   width: 100%;
   padding: 12px 14px;
   text-align: left;
-  font-size: calc(14px + var(--size-step));
+  font-size: 14px;
 }
 
 .journal-add-tile {
@@ -193,8 +193,8 @@
   position: absolute;
   top: 6px;
   right: 6px;
-  width: calc(28px + var(--size-step));
-  height: calc(28px + var(--size-step));
+  width: 28px;
+  height: 28px;
   opacity: 0;
 }
 
@@ -221,7 +221,7 @@
   display: flex;
   align-items: center;
   gap: 4px 12px;
-  min-height: calc(33px + var(--size-step));
+  min-height: 33px;
   margin-top: 4px;
 }
 
@@ -244,8 +244,8 @@
 .journal-tools.ql-snow > button,
 .journal-tools.ql-snow .ql-picker,
 .journal-tools.ql-snow .ql-picker-label {
-  width: calc(28px + var(--size-step));
-  height: calc(28px + var(--size-step));
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: 7px;
 }
@@ -303,13 +303,13 @@
 .journal-writing .ql-container.ql-snow {
   border: 0;
   font-family: inherit;
-  font-size: calc(17px + var(--size-step));
+  font-size: 17px;
 }
 
 .journal-writing .ql-editor,
 .journal-text {
   color: hsl(var(--foreground));
-  font-size: calc(17px + var(--size-step));
+  font-size: 17px;
   line-height: 1.7;
   letter-spacing: -0.008em;
   overflow-wrap: anywhere;
@@ -370,7 +370,7 @@
   }
 
   .journal-title {
-    font-size: calc(29px + var(--size-step));
+    font-size: 29px;
   }
 
   .journal-meta {
@@ -382,11 +382,11 @@
   .journal-date,
   .journal-control,
   .template-save-pill .writing-toolbar-btn.journal-control {
-    height: calc(40px + var(--size-step));
+    height: 40px;
   }
 
   .journal-title-tip {
-    min-height: calc(32px + var(--size-step));
+    min-height: 32px;
     padding-left: 8px;
   }
 
@@ -416,8 +416,8 @@
   .journal-tools.ql-snow > button,
   .journal-tools.ql-snow .ql-picker,
   .journal-tools.ql-snow .ql-picker-label {
-    width: calc(40px + var(--size-step));
-    height: calc(40px + var(--size-step));
+    width: 40px;
+    height: 40px;
   }
 
   .journal-tools.ql-snow > button,

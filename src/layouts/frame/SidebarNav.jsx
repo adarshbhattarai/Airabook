@@ -9,7 +9,7 @@ import { shortcutLabel } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
 const itemClass = ({ active, collapsed, isMobile }) => cn(
-  'sidebar-link flex w-full items-center gap-[9px] rounded-[6px] px-2 text-[16.5px] font-medium transition-colors',
+  'sidebar-link flex w-full items-center gap-[9px] rounded-[6px] px-2 text-[14.5px] font-medium transition-colors',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
   isMobile ? 'h-11' : 'h-row',
   collapsed && 'justify-center px-0',
@@ -85,7 +85,7 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode, onS
         </div>
         {!collapsed && (
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-body font-semibold leading-[21px] text-foreground">Airabook</span>
+            <span className="truncate text-body font-semibold leading-[18px] text-foreground">Airabook</span>
             <span className="truncate text-tiny leading-4 text-muted-foreground" title={workspace?.account?.name}>{isAdmin ? 'System Admin' : isEnterprise ? workspace?.account?.name || 'Enterprise workspace' : 'Personal workspace'}</span>
           </div>
         )}

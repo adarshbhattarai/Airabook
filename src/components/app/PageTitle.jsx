@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 /** Page width and padding shared by every page inside the app frame. */
 export const PageContent = ({ className, ...props }) => (
-  <div className={cn('mx-auto w-full max-w-[1196px] px-4 py-6 md:p-8', className)} {...props} />
+  <div className={cn('mx-auto w-full max-w-[1130px] px-4 py-6 md:p-8', className)} {...props} />
 );
 
 /** Page title with an optional muted description and actions on the right. Pass headingRef to move focus to it. */

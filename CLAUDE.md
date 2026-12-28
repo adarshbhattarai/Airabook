@@ -153,7 +153,6 @@ npx playwright test --ui
 - `e2e/ui-parts.spec.mjs` — shared buttons, inputs, tabs, badge and checkbox, with a contrast check in all three themes (operations config, no server data needed)
 - `e2e/library-pagination.spec.mjs` — paged Books and Movies libraries through the real Firestore rules (emulators required)
 - `e2e/search-palette.spec.mjs` — Ctrl/Cmd+K search, its pages, actions and books (emulators required)
-- `e2e/continue-writing.spec.mjs` — the last edited books on the Dashboard (emulators required)
 - `e2e/book-delete-undo.spec.mjs` — hiding a book, Undo and the seven seconds before it is deleted (emulators required)
 - `e2e/focus-mode.spec.mjs` — focus mode in the editor on normal, A4 and scrapbook pages (emulators required)
 - `e2e/book-delete-cleanup.spec.mjs` / `e2e/book-delete-preview.spec.mjs` — book deletion cleanup on the emulators (Functions required) and the delete dialog

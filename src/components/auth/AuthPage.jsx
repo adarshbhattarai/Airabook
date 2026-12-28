@@ -7,7 +7,7 @@ export const authLinkClass = 'rounded-[4px] font-medium text-foreground underlin
 
 export const BrandMark = () => (
   <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-card bg-brand">
-    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-[27px] w-[27px] object-contain" />
+    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-[25px] w-[25px] object-contain" />
   </span>
 );
 

@@ -75,7 +75,7 @@ const Notes = () => {
           className="mb-8 flex items-center justify-between gap-3"
         >
           <div>
-            <h1 className="text-[30px] font-semibold text-app-gray-900 leading-tight">
+            <h1 className="text-[28px] font-semibold text-app-gray-900 leading-tight">
               Notes & stories
             </h1>
             <p className="mt-2 text-sm text-app-gray-600">

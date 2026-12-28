@@ -24,8 +24,8 @@ export default function ClipPreview({ workspace, actions }) {
     <Tabs variant="pill" value={activeEditorTab} onValueChange={setActiveEditorTab} className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TabsList aria-label="Clip or page">
-          <TabsTrigger className="max-sm:px-2" value="movie" data-testid="movies-editor-movie"><Film aria-hidden="true" className="h-4 w-4" />Clip</TabsTrigger>
-          <TabsTrigger className="max-sm:px-2" value="page" data-testid="movies-editor-page"><BookOpen aria-hidden="true" className="h-4 w-4" />Source page</TabsTrigger>
+          <TabsTrigger value="movie" data-testid="movies-editor-movie"><Film aria-hidden="true" className="h-4 w-4" />Clip</TabsTrigger>
+          <TabsTrigger value="page" data-testid="movies-editor-page"><BookOpen aria-hidden="true" className="h-4 w-4" />Source page</TabsTrigger>
         </TabsList>
         {actions}
       </div>

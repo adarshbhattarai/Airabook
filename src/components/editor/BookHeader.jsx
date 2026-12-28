@@ -33,7 +33,7 @@ export default function BookHeader({
   const editing = !readOnlyRoute && canEdit;
 
   return (
-    <div className="book-header z-10 flex min-h-bar shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-background px-3 py-1.5 max-sm:px-2">
+    <div className="book-header z-10 flex min-h-bar shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-background px-3 py-1.5">
       <div className="flex min-w-0 flex-[1_1_180px] items-center gap-1">
         {!sidebarOpen && (
           <>
@@ -57,8 +57,8 @@ export default function BookHeader({
         <BookSourceChip book={book} />
       </div>
 
-      <div className="ml-auto flex flex-wrap items-center gap-1 max-sm:gap-0 sm:shrink-0">
-        <BookMovieButton bookId={bookId} bookTitle={book?.babyName} beforeNavigate={editing ? onNavigate : undefined} canCreate={canEdit} className="sm:mr-1" />
+      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1">
+        <BookMovieButton bookId={bookId} bookTitle={book?.babyName} beforeNavigate={editing ? onNavigate : undefined} canCreate={canEdit} className="mr-1" />
         {focusMode.available && (
           <Button ref={focusMode.enterButton} variant="ghost" size="icon" className="max-md:hidden" data-testid="focus-mode-enter" title={`Focus mode (${shortcutLabel('.')})`} aria-label="Focus mode" onMouseDown={keepCursor} onClick={focusMode.enter}>
             <Maximize2 aria-hidden="true" className="h-4 w-4" />
@@ -87,7 +87,7 @@ export default function BookHeader({
           </Button>
         )}
         {editing && canOpenCoAuthorModal && isOwner && (
-          <Button variant="outline" size="sm" onClick={onPublish} data-testid="book-publish-button" className="gap-1.5 max-sm:gap-1 max-sm:px-1.5 sm:ml-1">
+          <Button variant="outline" size="sm" onClick={onPublish} data-testid="book-publish-button" className="ml-1 gap-1.5">
             <Globe aria-hidden="true" className="h-3.5 w-3.5" />
             {isPublished ? 'Published' : 'Publish'}
           </Button>

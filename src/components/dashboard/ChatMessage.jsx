@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 const AiraMark = () => (
   <span aria-hidden="true" className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-brand">
-    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-[17px] w-[17px] object-contain" />
+    <img src="/brand/airabook-mark.svg" alt="" className="sidebar-brand-logo h-[15px] w-[15px] object-contain" />
   </span>
 );
 
@@ -24,7 +24,7 @@ const ChatMessage = ({ msg, disabled, onAction, onCardAction, onDecision }) => {
       {!fromUser && <AiraMark />}
       <div
         className={cn(
-          'min-w-0 break-words text-[18px] leading-[1.65] text-foreground',
+          'min-w-0 break-words text-[16px] leading-[1.65] text-foreground',
           fromUser ? 'max-w-[82%] rounded-dialog bg-accent px-4 py-2.5' : 'flex-1',
         )}
       >
