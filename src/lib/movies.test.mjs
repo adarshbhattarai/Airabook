@@ -63,6 +63,9 @@ test('a limit is sent only when the video runs without a review', () => {
   assert.equal(request.instruction, 'simple');
   assert.equal(request.audio.narration, 'NONE');
   assert.deepEqual(request.source, { kind: 'BOOK', chapterIds: ['c1'] });
+  const idea = createMovieRequest(null, options);
+  assert.equal('bookId' in idea, false);
+  assert.deepEqual(idea.source, { kind: 'PROMPT' });
   const auto = createMovieRequest('b1', { ...options, autoRun: true, instruction: ' ' });
   assert.equal(auto.maxCredits, 500);
   assert.equal(auto.review, 'AUTO');

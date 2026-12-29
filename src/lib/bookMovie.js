@@ -24,7 +24,7 @@ export const movieFacts = (movie) => [
 ].filter(Boolean).join(' · ');
 
 /**
- * Returns what to show for one book:
+ * Returns what to show for one book. `movieId` is only set for a movie that was made without a book:
  * - `state`: ready, in-progress, review, none or unknown (summary not loaded or the lookup failed)
  * - `badge`: short text for the cover badge, or null when there is nothing to show
  * - `status`: a short line beside the card's button
@@ -33,7 +33,21 @@ export const movieFacts = (movie) => [
  * - `editHref`: where Edit goes, or null when there is nothing this user can edit
  * - `movies`: the finished movies, newest first
  */
-export const bookMovieAction = (bookId, summary) => {
+export const bookMovieAction = (bookId, summary, movieId) => {
+  // A movie made from an idea has no book to go to, so everything leads to the movie itself.
+  const ownMovie = movieId && !summary?.movies?.length && !summary?.unfinishedMovie;
+  if (ownMovie) {
+    return {
+      state: summary ? 'none' : 'unknown',
+      badge: null,
+      status: summary ? 'Not finished' : '',
+      detail: 'Open this movie.',
+      actionLabel: 'Open movie',
+      href: movieUrl(bookId, movieId),
+      editHref: null,
+      movies: [],
+    };
+  }
   if (!summary) {
     return {
       state: 'unknown',

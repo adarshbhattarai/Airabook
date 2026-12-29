@@ -88,8 +88,8 @@ const Check = ({ checked, onChange, title, hint, testId, disabled }) => (
   </label>
 );
 
-const initialOptions = (formats, instruction) => ({
-  ...defaultMovieOptions(formats, 'MOVIE'),
+const initialOptions = (formats, instruction, outputId) => ({
+  ...defaultMovieOptions(formats, outputId),
   format: 'AUTO',
   narration: true,
   captions: true,
@@ -100,8 +100,10 @@ const initialOptions = (formats, instruction) => ({
   instruction: instruction || '',
 });
 
-const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) => {
-  const [options, setOptions] = useState(() => initialOptions(formats, instruction));
+/** The choices for a new video. Without a `bookId` it is made from the user's idea, which is then required. */
+export const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) => {
+  // An idea starts as a short, which costs far less to try than a movie of several minutes.
+  const [options, setOptions] = useState(() => initialOptions(formats, instruction, bookId ? 'MOVIE' : 'SHORT'));
   const [advanced, setAdvanced] = useState(false);
   const [wholeBook, setWholeBook] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -123,7 +125,7 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
   const toggleChapter = (id, checked) => set({
     chapterIds: checked ? [...options.chapterIds, id] : options.chapterIds.filter((other) => other !== id),
   });
-  const noChapters = !wholeBook && !options.chapterIds.length;
+  const incomplete = bookId ? !wholeBook && !options.chapterIds.length : !options.instruction.trim();
 
   const submit = async (event) => {
     event.preventDefault();
@@ -143,6 +145,14 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
 
   return (
     <form onSubmit={submit} className="mt-5 space-y-5">
+      {!bookId && (
+        <div>
+          <Label htmlFor="create-video-idea" className="text-small font-medium text-muted-foreground">What is it about?</Label>
+          <Textarea id="create-video-idea" value={options.instruction} maxLength={1000} required
+            onChange={(event) => set({ instruction: event.target.value })}
+            placeholder="For example: how a volcano forms, told by a curious fox" className="mt-2 min-h-[112px]" data-testid="create-video-idea" />
+        </div>
+      )}
       <ChoiceRow label="What do you want">
         {formats.outputTypes.map((type) => (
           <Choice key={type.id} title={type.label} hint={outputHint(type)} selected={type.id === output.id}
@@ -169,15 +179,17 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
         </ChoiceRow>
       )}
 
-      <div>
-        <Label htmlFor="create-video-instruction" className="text-small font-medium text-muted-foreground">
-          Anything to focus on? (optional)
-        </Label>
-        <Textarea id="create-video-instruction" value={options.instruction} maxLength={1000}
-          onChange={(event) => set({ instruction: event.target.value })}
-          placeholder="For example: keep it simple, and spend more time on chapter 2"
-          className="mt-2 min-h-[64px]" data-testid="create-video-instruction" />
-      </div>
+      {bookId && (
+        <div>
+          <Label htmlFor="create-video-instruction" className="text-small font-medium text-muted-foreground">
+            Anything to focus on? (optional)
+          </Label>
+          <Textarea id="create-video-instruction" value={options.instruction} maxLength={1000}
+            onChange={(event) => set({ instruction: event.target.value })}
+            placeholder="For example: keep it simple, and spend more time on chapter 2"
+            className="mt-2 min-h-[64px]" data-testid="create-video-instruction" />
+        </div>
+      )}
 
       <div className="rounded-card border border-border bg-muted">
         <button type="button" aria-expanded={advanced} onClick={() => setAdvanced((open) => !open)}
@@ -231,17 +243,19 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <Check title="AI narration" hint="A voice reads a script made from your book" checked={options.narration}
+              <Check title="AI narration" hint={`A voice reads a script made from your ${bookId ? 'book' : 'idea'}`} checked={options.narration}
                 onChange={(narration) => set({ narration })} testId="create-video-narration" />
               <Check title="Captions" hint="Shown in the video, plus a .vtt file" checked={options.captions}
                 onChange={(captions) => set({ captions })} testId="create-video-captions" />
               <Check title="Sound in cinematic clips" hint="Keep the sound Veo makes" checked={options.clipSound}
                 disabled={!options.veoClips} onChange={(clipSound) => set({ clipSound })} testId="create-video-clip-sound" />
-              <Check title="Whole book" hint="Airabook picks the pages worth showing" checked={wholeBook}
-                onChange={(checked) => {
-                  setWholeBook(checked);
-                  set({ chapterIds: [] });
-                }} testId="create-video-whole-book" />
+              {bookId && (
+                <Check title="Whole book" hint="Airabook picks the pages worth showing" checked={wholeBook}
+                  onChange={(checked) => {
+                    setWholeBook(checked);
+                    set({ chapterIds: [] });
+                  }} testId="create-video-whole-book" />
+              )}
             </div>
 
             {!wholeBook && (
@@ -301,7 +315,7 @@ const CreateVideoForm = ({ bookId, instruction, formats, onCancel, onCreated }) 
         </div>
         <div className="flex gap-2.5">
           <Button variant="outline" onClick={onCancel} type="button" data-testid="create-video-cancel">Cancel</Button>
-          <Button variant="appPrimary" type="submit" disabled={submitting || noChapters} data-testid="create-video-submit">
+          <Button variant="appPrimary" type="submit" disabled={submitting || incomplete} data-testid="create-video-submit">
             {submitting && <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />}
             {options.autoRun ? 'Create video' : 'Create plan'}
           </Button>

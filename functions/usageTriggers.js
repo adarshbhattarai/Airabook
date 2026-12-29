@@ -35,11 +35,14 @@ exports.onBookDeleted = onDocumentDeleted(
       return null;
     }
 
-    try {
-      await assertAndIncrementCounter(db, ownerId, "books", -1);
-      console.log(`📉 Decremented book counter for user ${ownerId}`);
-    } catch (err) {
-      console.error("❌ Failed to decrement book counter on delete:", err);
+    // The hidden book behind a movie made from an idea (Spring MovieStore.createFromPrompt) was never counted.
+    if (prev.kind !== "MOVIE") {
+      try {
+        await assertAndIncrementCounter(db, ownerId, "books", -1);
+        console.log(`📉 Decremented book counter for user ${ownerId}`);
+      } catch (err) {
+        console.error("❌ Failed to decrement book counter on delete:", err);
+      }
     }
 
     // Remove book access for owner + members

@@ -1,17 +1,24 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clapperboard, Loader2, PencilLine, Play } from 'lucide-react';
+import { Clapperboard, Loader2, PencilLine, Play, Trash2 } from 'lucide-react';
+import BookDeleteDialog from '@/components/books/BookDeleteDialog';
 import MovieWatchDialog from '@/components/movies/MovieWatchDialog';
+import { Button } from '@/components/ui/button';
+import { usePendingDeletion } from '@/context/PendingDeletionContext';
 import { bookMovieAction } from '@/lib/bookMovie';
 import { bookCoverPalette } from '@/lib/libraryBooks';
 
-/** A book in the Movie library. A finished movie plays in a panel; otherwise the card offers the next step. */
+/** A book, or a movie made from an idea, in the Movie library. A finished movie plays in a panel; otherwise the card offers the next step. */
 export default function MovieLibraryCard({ book, summary, summaryLoading = false }) {
   const navigate = useNavigate();
   const [failedCover, setFailedCover] = useState(null);
   const [watching, setWatching] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { requestBookDeletion } = usePendingDeletion();
   const hasCover = book.coverImage && failedCover !== book.coverImage;
-  const movie = bookMovieAction(book.bookId, summary);
+  const movie = bookMovieAction(book.bookId, summary, book.movieId);
+  // A movie without a book is known by its own title, once the planner has written one.
+  const title = (book.movieId && (movie.movies[0]?.title || summary?.unfinishedMovie?.title)) || book.title;
   const ready = movie.state === 'ready';
   const Icon = movie.state === 'in-progress' ? Loader2 : Clapperboard;
 
@@ -25,7 +32,7 @@ export default function MovieLibraryCard({ book, summary, summaryLoading = false
         <div className="absolute inset-0 bg-black/20" />
         <button
           type="button"
-          aria-label={`${ready ? 'Play movie' : movie.actionLabel}: ${book.title}`}
+          aria-label={`${ready ? 'Play movie' : movie.actionLabel}: ${title}`}
           data-testid={`movies-book-card-${book.bookId}`}
           data-movie-state={movie.state}
           onClick={() => (ready ? setWatching(true) : navigate(movie.href))}
@@ -45,7 +52,7 @@ export default function MovieLibraryCard({ book, summary, summaryLoading = false
         {movie.editHref && !summaryLoading && (
           <button
             type="button"
-            aria-label={`Edit movie: ${book.title}`}
+            aria-label={`Edit movie: ${title}`}
             data-testid={`movies-book-edit-${book.bookId}`}
             onClick={() => navigate(movie.editHref)}
             className="absolute right-2.5 top-2.5 inline-flex min-h-8 items-center gap-1.5 rounded-control bg-black/75 px-2.5 text-small font-medium !text-white transition hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -55,9 +62,23 @@ export default function MovieLibraryCard({ book, summary, summaryLoading = false
           </button>
         )}
       </div>
-      <h2 className="mt-2.5 truncate text-body font-medium text-foreground">{book.title}</h2>
-      <p className="min-h-5 truncate text-control text-muted-foreground" title={movie.detail}>{summaryLoading ? 'Checking movie…' : movie.status}</p>
-      {ready && <MovieWatchDialog bookId={book.bookId} bookTitle={book.title} movies={movie.movies} open={watching} onOpenChange={setWatching} />}
+      <div className="mt-2.5 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="truncate text-body font-medium text-foreground">{title}</h2>
+          <p className="min-h-5 truncate text-control text-muted-foreground" title={movie.detail}>{summaryLoading ? 'Checking movie…' : movie.status}</p>
+        </div>
+        {book.movieId && (
+          <Button variant="ghost" size="icon" className="-mt-1 h-8 w-8 shrink-0 text-muted-foreground" aria-label={`Delete movie: ${title}`}
+            onClick={() => setConfirmOpen(true)} data-testid={`movies-delete-${book.bookId}`}>
+            <Trash2 aria-hidden="true" className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+      {ready && <MovieWatchDialog bookId={book.bookId} bookTitle={title} movies={movie.movies} canCreate={!book.movieId} open={watching} onOpenChange={setWatching} />}
+      {book.movieId && (
+        <BookDeleteDialog movie bookId={book.bookId} title={title} open={confirmOpen} onOpenChange={setConfirmOpen}
+          onConfirm={() => { setConfirmOpen(false); requestBookDeletion({ bookId: book.bookId, title, movie: true }); }} />
+      )}
     </article>
   );
 }

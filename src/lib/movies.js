@@ -119,11 +119,15 @@ export const estimateCredits = (formats, options) => (
   + (options.narration ? Math.ceil((options.targetSeconds / 60) * (formats.creditsPerNarratedMinute || 0)) : 0)
 );
 
+/** What the video is made from when there is no book: the words in `instruction`. */
+export const isIdeaMovie = (movie) => movie?.sourceKind === 'PROMPT';
+
+/** Without a `bookId` the video is made from the instruction alone. */
 export const createMovieRequest = (bookId, options) => ({
-  bookId,
+  ...(bookId ? { bookId } : {}),
   outputType: options.outputType,
   format: options.format,
-  source: { kind: 'BOOK', chapterIds: options.chapterIds },
+  source: bookId ? { kind: 'BOOK', chapterIds: options.chapterIds } : { kind: 'PROMPT' },
   targetSeconds: options.targetSeconds,
   aspects: [options.aspect],
   engines: { veoClips: options.veoClips, manimClips: options.manimClips },
