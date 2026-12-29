@@ -7,7 +7,6 @@ import DashboardHeaderActions from '@/components/dashboard/DashboardHeaderAction
 import DashboardTalkView from '@/components/dashboard/DashboardTalkView';
 import Talk3DErrorBoundary from '@/components/dashboard/talk3d/Talk3DErrorBoundary';
 import useWebGLSupport from '@/components/dashboard/talk3d/useWebGLSupport';
-import PublishedFeed from '@/components/publish/PublishedFeed';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import useChatCards from '@/hooks/dashboard/useChatCards';
@@ -115,7 +114,7 @@ const Dashboard = () => {
           <DashboardTalkView initialVisualMode={talkVisualMode} bookId={voiceBookId} />
         )
       ) : (
-        // Before a chat starts, the composer and the published feed scroll together. Afterwards this
+        // Before a chat starts, the composer and the ideas scroll together. Afterwards this
         // wrapper disappears from the layout and only the conversation scrolls.
         <div className={isChatStarted ? 'contents' : 'flex min-h-0 flex-1 flex-col overflow-y-auto'}>
           <div className={isChatStarted ? 'flex-1 overflow-y-auto px-4 py-7' : 'hidden'}>
@@ -159,7 +158,6 @@ const Dashboard = () => {
               {!isChatStarted && <BookIdeas onPick={setPrompt} onSurprise={surprise} disabled={composerDisabled} />}
             </div>
           </div>
-          {!isChatStarted && workspace?.mode !== 'enterprise' && <PublishedFeed />}
         </div>
       )}
     </div>

@@ -15,6 +15,7 @@ import { useClipActions } from '@/components/movies/useClipActions';
 import { useMovieWorkspace } from '@/components/movies/useMovieWorkspace';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
+import { useLibraryTab } from '@/hooks/useLibraryTab';
 import { useMovieFormats } from '@/hooks/useMovies';
 import { normalizeBooks, stripHtml } from '@/lib/movieClips';
 
@@ -28,6 +29,7 @@ const Movies = () => {
     jobs, jobByPageId, pages, loadingJobs, loadingStructure, error,
     handleSelectPage, setCreatingVideo, openClipEditor, handleBackToLibrary,
   } = workspace;
+  const [tab] = useLibraryTab();
   const [showClips, setShowClips] = useState(false);
   const videosAvailable = useMovieFormats().data?.available === true;
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -57,35 +59,32 @@ const Movies = () => {
 
   if (appLoading) return <AppLoader />;
 
-  if (!books.length) {
-    return (
-      <PageContent>
-        <EmptyState
-          data-testid="movies-empty-state"
-          icon={Clapperboard}
-          title="Movies will appear when you have a book"
-          description="Create your first book, add page content, and then generate page clips from the Movies workspace."
-        >
-          <Button variant="appPrimary" onClick={() => navigate('/create-book')}>Create your first book</Button>
-        </EmptyState>
-      </PageContent>
-    );
-  }
-
-  if (!selectedBookId) {
+  if (!books.length || !selectedBookId) {
+    const isPublic = tab === 'public';
     return (
       <PageContent>
         <div data-testid="movies-landing-shell">
           <PageTitle
-            title="Movie library"
-            description="Play a finished movie, or turn a book into a new one."
-            actions={(
+            title={isPublic ? 'Public movies' : 'Movie library'}
+            description={isPublic ? 'Movies people have published.' : 'Play a finished movie, or turn a book into a new one.'}
+            actions={books.length > 0 && (
               <Button variant="appPrimary" onClick={handleOpenCreateModal} data-testid="movies-create-new">
                 <Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />Create new movie
               </Button>
             )}
           />
-          <MovieLibrary />
+          <MovieLibrary
+            ownedEmpty={!books.length && (
+              <EmptyState
+                data-testid="movies-empty-state"
+                icon={Clapperboard}
+                title="Movies will appear when you have a book"
+                description="Create your first book, add page content, and then generate page clips from the Movies workspace."
+              >
+                <Button variant="appPrimary" onClick={() => navigate('/create-book')}>Create your first book</Button>
+              </EmptyState>
+            )}
+          />
         </div>
         <CreateMovieDialog
           open={createModalOpen} onOpenChange={setCreateModalOpen} books={books}

@@ -3,11 +3,11 @@ import {
   BarChart3, Building2, Users, FileSearch, MessageCircle,
 } from 'lucide-react';
 
-// The items every Personal and Enterprise user has. Movies needs a book.
-const mainItems = (hasBooks) => [
+// The items every Personal and Enterprise user has.
+const mainItems = [
   { name: 'Dashboard', icon: Home, to: '/dashboard' },
   { name: 'Books', icon: BookOpen, to: '/books' },
-  ...(hasBooks ? [{ name: 'Movies', icon: Clapperboard, to: '/movies', testId: 'movies-sidebar-link' }] : []),
+  { name: 'Movies', icon: Clapperboard, to: '/movies', testId: 'movies-sidebar-link' },
   { name: 'Asset Registry', icon: ImageIcon, to: '/media' },
   { name: 'My files', icon: Folder, to: '/files' },
 ];
@@ -27,11 +27,11 @@ const adminItems = [
 
 // `sections` sit at the top of the sidebar and `bottom` above the account row.
 // An item with an `action` is a button instead of a link.
-export const getSidebarItems = ({ isAdmin, isEnterprise, hasBooks, canManageWebsiteAgent }) => {
+export const getSidebarItems = ({ isAdmin, isEnterprise, canManageWebsiteAgent }) => {
   if (isAdmin) return { sections: [{ id: 'admin', items: adminItems }], bottom: [] };
   return {
     sections: [
-      { id: 'main', items: mainItems(hasBooks) },
+      { id: 'main', items: mainItems },
       ...(isEnterprise ? [{ id: 'enterprise', label: 'Enterprise', items: enterpriseItems(canManageWebsiteAgent) }] : []),
     ],
     bottom: [

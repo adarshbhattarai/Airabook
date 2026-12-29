@@ -5,6 +5,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
+  /* The words of a book, on normal writing pages and in published books. The app around them uses Inter.
+     Loaded by useBookFont. */
+  --font-book: 'Literata', Georgia, serif;
   --background: 0 0% 100%;
   --foreground: 240 5.9% 10%;
   --card: 0 0% 100%;
@@ -1253,6 +1256,34 @@ a:focus-visible {
 
 .page-writing-canvas-flow .app-blocknote .bn-editor {
   padding-inline: var(--writing-content-inset);
+  font-family: var(--font-book);
+  font-size: 18px;
+}
+
+/* The editor sets its line height on each block. */
+.page-writing-canvas-flow .app-blocknote .bn-block-outer {
+  line-height: 1.72;
+}
+
+.page-writing-canvas-flow .app-blocknote [data-content-type='checkListItem'] > input {
+  height: 31px;
+}
+
+/* Headings keep the size they had with 16px text. */
+.page-writing-canvas-flow [data-content-type='heading'] {
+  line-height: 1.35;
+}
+
+.page-writing-canvas-flow [data-content-type='heading']:is(:not([data-level]), [data-level='1']) {
+  --level: 48px;
+}
+
+.page-writing-canvas-flow [data-content-type='heading'][data-level='2'] {
+  --level: 32px;
+}
+
+.page-writing-canvas-flow [data-content-type='heading'][data-level='3'] {
+  --level: 21px;
 }
 
 .page-writing-canvas-warning {
@@ -1341,10 +1372,11 @@ a:focus-visible {
 .writing-page-title-input {
   margin: 0;
   color: hsl(var(--foreground));
+  font-family: var(--font-book);
   font-size: clamp(1.5rem, 2vw, 2rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.3;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
@@ -3059,7 +3091,7 @@ a:focus-visible {
 @media (max-width: 640px) { .book-assistant-panel { left: 0; width: 100% !important; max-width: none; border-left: 0; box-shadow: none; } .book-assistant-launcher { right: 1rem; bottom: 1rem; } }
 
 /* Pages of a published book. Their HTML carries no classes, so the text styles live here. */
-.publication-page { font-size: 1.125rem; line-height: 1.7; overflow-wrap: anywhere; }
+.publication-page { font-family: var(--font-book); font-size: 1.125rem; line-height: 1.7; overflow-wrap: anywhere; }
 .publication-page p + p,
 .publication-page :is(ul, ol, blockquote, pre, table, figure, img, video) + p,
 .publication-page :is(ul, ol, blockquote, pre, table, figure, img, video) { margin-top: 1rem; }

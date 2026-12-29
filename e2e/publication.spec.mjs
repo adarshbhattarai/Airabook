@@ -72,6 +72,30 @@ test.describe('The public book page', () => {
     await expect(page.getByText('secret-coauthor')).toHaveCount(0);
   });
 
+  test('the book font never holds up the page, and the home page does not load it', async ({ page }) => {
+    // Google does not answer until the test lets it.
+    let answer;
+    const answered = new Promise((resolve) => { answer = resolve; });
+    let asked = 0;
+    await page.route(/fonts\.googleapis\.com.*Literata/, async (route) => {
+      asked += 1;
+      await answered;
+      await route.fulfill({ contentType: 'text/css', body: "@font-face { font-family: 'Literata'; src: local('Arial'); }" });
+    });
+    await page.goto('/', { waitUntil: 'load' });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(asked).toBe(0);
+
+    const reader = await open(page);
+    await expect(reader.getByText('The sea was loud.')).toBeVisible();
+    await expect.poll(() => asked).toBe(1);
+    await expect.poll(() => page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length)).toBe(1);
+    await expect(reader.locator('.publication-page')).toHaveCSS('font-family', /^Literata, Georgia, serif$/);
+    expect(await page.evaluate(() => [...document.fonts].some((font) => font.family === 'Literata'))).toBe(false);
+    answer();
+    await expect.poll(() => page.evaluate(() => [...document.fonts].some((font) => font.family === 'Literata'))).toBe(true);
+  });
+
   test('page formatting is kept', async ({ page }) => {
     const reader = await open(page);
     await expect(reader.getByRole('heading', { name: 'Grey water' })).toBeVisible();

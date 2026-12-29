@@ -23,7 +23,7 @@ const summary = (kind, option) => {
   return option.parts ? `${plural(option.parts, 'page')} in ${plural(option.chapters, 'chapter')}` : 'No pages with content yet';
 };
 
-/** Publishes a book, or its movie, to the dashboard. `onChanged` runs after publishing or unpublishing. */
+/** Publishes a book, or its movie, to the public tab of Books or Movies. `onChanged` runs after publishing or unpublishing. */
 export default function PublishDialog({ bookId, open, onOpenChange, onChanged }) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -76,7 +76,7 @@ export default function PublishDialog({ bookId, open, onOpenChange, onChanged })
     onSuccess: () => {
       afterChange();
       onOpenChange(false);
-      toast({ title: `Your ${chosen} is private again`, description: 'It is off the dashboard and its link no longer works.' });
+      toast({ title: `Your ${chosen} is private again`, description: 'It is off the public list and its link no longer works.' });
     },
   });
   const busy = publish.isPending || unpublish.isPending;
@@ -88,7 +88,7 @@ export default function PublishDialog({ bookId, open, onOpenChange, onChanged })
         <DialogHeader>
           <DialogTitle>Publish</DialogTitle>
           <DialogDescription>
-            People will find it on the dashboard, and anyone with the link can open it.
+            People will find it under Public {chosen === 'movie' ? 'movies' : 'books'}, and anyone with the link can open it.
           </DialogDescription>
         </DialogHeader>
 

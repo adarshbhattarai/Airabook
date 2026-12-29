@@ -21,7 +21,7 @@ const PublishedPage = ({ page }) => {
   const mediaClass = several ? 'w-full rounded-card' : 'mx-auto max-h-[75vh] max-w-full rounded-card';
   return (
     <>
-      {page.title && <h2 className="mb-6 text-heading font-semibold leading-8 tracking-[-0.02em] [overflow-wrap:anywhere]">{page.title}</h2>}
+      {page.title && <h2 className="mb-6 font-[family-name:var(--font-book)] text-heading font-medium leading-8 tracking-[-0.02em] [overflow-wrap:anywhere]">{page.title}</h2>}
       {page.media?.length > 0 && (
         <div className={`mb-8 grid items-start gap-3 ${several ? 'sm:grid-cols-2' : ''}`}>
           {page.media.map((item) => (item.type === 'video'

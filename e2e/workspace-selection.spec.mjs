@@ -1780,6 +1780,74 @@ test('phone sidebar opens below the header with every item and large touch targe
   expect(state.crashes).toEqual([]);
 });
 
+test('the sidebar is resized with the mouse and the keyboard, closes to icons and remembers its width', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/books' });
+  const sidebar = page.locator('aside');
+  const edge = page.getByRole('separator', { name: 'Resize sidebar' });
+  const width = async () => Math.round((await sidebar.boundingBox()).width);
+  const drag = async (to) => {
+    const from = await width();
+    await page.mouse.move(from, 450);
+    await page.mouse.down();
+    await page.mouse.move((from + to) / 2, 450);
+    await page.mouse.move(to, 450);
+    await page.mouse.up();
+  };
+  const rowHeight = async () => (await sidebar.getByRole('link', { name: 'Books', exact: true }).boundingBox()).height;
+  // Until someone drags it, the menu follows the window. What is in it keeps its size.
+  await expect.poll(width).toBe(244);
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await expect.poll(width).toBe(298);
+  expect(await rowHeight()).toBe(31);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(width).toBe(244);
+  await drag(325);
+  await expect.poll(width).toBe(325);
+  expect(await rowHeight()).toBe(31);
+  await drag(700);
+  await expect.poll(width).toBe(340);
+  await drag(195);
+  await expect.poll(width).toBe(220);
+  expect(await page.evaluate(() => localStorage.getItem('airabook-sidebar-width'))).toBe('220');
+
+  // Far enough to the left it closes to icons, and it opens again at the width it had.
+  await drag(300);
+  await expect.poll(width).toBe(300);
+  await drag(90);
+  await expect.poll(width).toBe(60);
+  await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
+  await expect.poll(width).toBe(300);
+  await drag(90);
+  await expect.poll(width).toBe(60);
+  await drag(260);
+  await expect.poll(width).toBe(260);
+  await expect(page.getByRole('button', { name: 'Collapse sidebar', exact: true })).toBeVisible();
+
+  await edge.dblclick();
+  await expect.poll(width).toBe(244);
+  expect(await page.evaluate(() => localStorage.getItem('airabook-sidebar-width'))).toBeNull();
+  await edge.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(width).toBe(292);
+  await page.keyboard.press('Home');
+  await expect.poll(width).toBe(220);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(width).toBe(60);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(width).toBe(220);
+  await page.keyboard.press('End');
+  await expect.poll(width).toBe(340);
+
+  // A small window leaves the room to the page, and a phone has no edge to drag.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect.poll(width).toBe(266);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(edge).toBeHidden();
+  expect(state.crashes).toEqual([]);
+});
+
 test('desktop frame sizes, theme menu and the account row of a collapsed sidebar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const state = await fixture(page, { signedIn: true, initialRoute: '/books' });

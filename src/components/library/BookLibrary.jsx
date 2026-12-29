@@ -1,6 +1,7 @@
 import React, { useId, useRef } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { EmptyState, ErrorState } from '@/components/app/PageStates';
+import PublicLibrary from '@/components/publish/PublicLibrary';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -11,14 +12,17 @@ const TABS = [
 ];
 
 /**
- * Paginated library grid with a tab for own books and one for shared books. `lists` holds a
- * `useLibraryBooks` result for each scope; `renderBook` draws one card.
+ * Paginated library grid with a tab for own books, one for shared books and one for what people have
+ * published. `lists` holds a `useLibraryBooks` result for each of the first two scopes and `renderBook` draws
+ * one of their cards. `publicKind` is 'book' or 'movie'. `ownedEmpty` replaces the empty state of own books.
  */
-const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, skeletonClassName, renderBook }) => {
+const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, skeletonClassName, renderBook, publicKind, ownedEmpty }) => {
   const topRef = useRef(null);
   const panelId = useId();
   const list = lists[scope];
-  const { pager } = list;
+  const pager = list?.pager;
+  const tabs = [...TABS, { scope: 'public', label: publicKind === 'movie' ? 'Public movies' : 'Public books' }];
+  const tab = tabs.find((item) => item.scope === scope);
 
   const turnPage = async (turn) => {
     await turn();
@@ -29,16 +33,18 @@ const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, ske
     <section aria-label="Library" data-testid="library">
       <Tabs variant="pill" value={scope} onValueChange={onScopeChange} className="mb-5">
         <TabsList ref={topRef} aria-label="Library" className="scroll-mt-24">
-          {TABS.map((tab) => (
-            <TabsTrigger key={tab.scope} value={tab.scope} count={lists[tab.scope].total} data-testid={`library-tab-${tab.scope}`} aria-controls={panelId}>
-              {tab.label}
+          {tabs.map((item) => (
+            <TabsTrigger key={item.scope} value={item.scope} count={lists[item.scope]?.total} data-testid={`library-tab-${item.scope}`} aria-controls={panelId}>
+              {item.label}
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
 
-      <div id={panelId} role="tabpanel" aria-label={TABS.find((tab) => tab.scope === scope).label}>
-        {list.loading && (
+      <div id={panelId} role="tabpanel" aria-label={tab.label}>
+        {scope === 'public' && <PublicLibrary kind={publicKind} gridClassName={gridClassName} skeletonClassName={skeletonClassName} />}
+
+        {list?.loading && (
           <div className={gridClassName} data-testid="library-loading" aria-busy="true">
             {Array.from({ length: pageSize }, (_, index) => (
               <div key={index} className={cn('animate-pulse rounded-card bg-muted motion-reduce:animate-none', skeletonClassName)} />
@@ -46,12 +52,12 @@ const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, ske
           </div>
         )}
 
-        {list.failed && (
+        {list?.failed && (
           <ErrorState data-testid="library-error" title="Your books could not be loaded" description="Check your connection and try again." onRetry={() => list.retry()} retryTestId="library-retry" />
         )}
 
-        {!list.loading && !list.failed && (list.total === 0 ? (
-          <EmptyState data-testid="library-empty" icon={BookOpen} title={TABS.find((tab) => tab.scope === scope).empty} />
+        {list && !list.loading && !list.failed && (list.total === 0 ? (
+          (scope === 'owned' && ownedEmpty) || <EmptyState data-testid="library-empty" icon={BookOpen} title={tab.empty} />
         ) : (
           <div data-testid="library-grid" className={gridClassName}>
             {list.books.map((book) => <React.Fragment key={book.bookId}>{renderBook(book)}</React.Fragment>)}
@@ -59,7 +65,7 @@ const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, ske
         ))}
       </div>
 
-      {pager.pageCount > 1 && (
+      {pager?.pageCount > 1 && (
         <nav aria-label="Library pages" className="flex flex-wrap items-center justify-between gap-3 pt-7">
           <p data-testid="library-range" aria-live="polite" className="text-control text-muted-foreground">
             {list.nextFailed

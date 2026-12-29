@@ -25,7 +25,7 @@ const bookDoc = (title, index, extra = {}) => ({
   ...extra,
 });
 
-const signIn = async (page) => {
+const signIn = async (page, person = account) => {
   await mockPersonalWorkspaceAccess(page);
   await page.route('**/api/v1/videos/book-summaries**', (route) => {
     const ids = new URL(route.request().url()).searchParams.getAll('bookIds');
@@ -34,8 +34,8 @@ const signIn = async (page) => {
     });
   });
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  await page.locator('input[type="email"], input[name="email"]').fill(account.email);
-  await page.locator('input[type="password"], input[name="password"]').fill(account.password);
+  await page.locator('input[type="email"], input[name="email"]').fill(person.email);
+  await page.locator('input[type="password"], input[name="password"]').fill(person.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL('**/dashboard', { timeout: 15_000 });
 };
@@ -138,6 +138,80 @@ test.describe('Library pagination', () => {
     await expect(page.getByTestId('library-range')).toHaveText('10–18 of 19 books');
     await page.getByTestId(`movies-book-card-${bookIdAt(9)}`).click();
     await expect(page.getByTestId('movies-workspace-shell')).toContainText('Library book 10');
+  });
+
+  test('the public tabs load when opened, stay in the address and keep own counts apart', async ({ page }) => {
+    const publication = (kind, index) => [`${kind}_${foreignId}_${index}`, {
+      kind, bookId: `${foreignId}_${index}`, title: `Public ${kind} ${index}`, description: '', authorName: 'Someone else', coverUrl: null,
+      contents: [], partCount: index, versionId: 'v1', publishedAt: new Date(Date.UTC(2036, 0, index)), updatedAt: new Date(Date.UTC(2036, 0, index)),
+    }];
+    const publications = [...Array.from({ length: 10 }, (_, index) => publication('book', index + 1)), publication('movie', 1)];
+    for (const [id, data] of publications) await writeDoc(`publications/${id}`, data);
+    const publicCards = page.locator('[data-testid^="publication-card-"]');
+    try {
+      await signIn(page);
+      await page.goto('/books?from=mail');
+      await expect(cards(page)).toHaveCount(8);
+      await expect(publicCards).toHaveCount(0);
+
+      await page.getByTestId('library-tab-public').click();
+      await expect(page).toHaveURL(/\/books\?from=mail&tab=public$/);
+      await expect(page.getByRole('heading', { name: 'Public books' })).toBeVisible();
+      await expect(publicCards).toHaveCount(9);
+      await expect(publicCards.first()).toContainText('Public book 10');
+      await expect(publicCards.first()).toContainText('Someone else · 10 pages');
+      await expect(publicCards.first().getByRole('button')).toHaveCount(0);
+      await expect(page.getByTestId('library-tab-owned')).toContainText('19');
+      await expect(page.getByTestId('library-range')).toHaveCount(0);
+      await expect(page.getByText('Current plan')).toHaveCount(0);
+      await page.getByTestId('published-more').click();
+      await expect(page.getByTestId(publications.map(([id]) => `publication-card-${id}`)[0])).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByTestId('library-tab-public')).toHaveAttribute('aria-selected', 'true');
+      await publicCards.first().click();
+      await page.getByRole('link', { name: 'Public books' }).click();
+      await expect(publicCards.first()).toBeVisible();
+      await page.goto('/books');
+      await page.getByTestId('library-tab-public').click();
+      await expect(publicCards.first()).toBeVisible();
+      await page.goBack();
+      await expect(page.getByTestId('library-range')).toHaveText('1–8 of 19 books');
+
+      await page.goto('/movies?tab=public');
+      await expect(page.getByRole('heading', { name: 'Public movies' })).toBeVisible();
+      await expect(publicCards.first()).toContainText('Public movie 1');
+      await expect(publicCards.first()).toContainText('1 clip');
+    } finally {
+      for (const [id] of publications) await deleteDoc(`publications/${id}`);
+    }
+  });
+
+  test('someone without a book can open the public books and movies', async ({ page }) => {
+    const newcomer = { uid: `${uid}-new`, email: `${uid}-new@airabook.dev`, password: account.password };
+    const publicId = (kind) => `${kind}_${foreignId}`;
+    await createAuthUser(newcomer);
+    await writeDoc(`users/${newcomer.uid}`, { uid: newcomer.uid, email: newcomer.email, displayName: 'Newcomer', accessibleBookIds: [], accessibleAlbums: [], billing: { planTier: 'free' } });
+    for (const kind of ['book', 'movie']) {
+      await writeDoc(`publications/${publicId(kind)}`, {
+        kind, bookId: foreignId, title: `Public ${kind}`, description: '', authorName: 'Someone else', coverUrl: null,
+        contents: [], partCount: 1, versionId: 'v1', publishedAt: new Date(Date.UTC(2036, 1, 1)), updatedAt: new Date(Date.UTC(2036, 1, 1)),
+      });
+    }
+    try {
+      await signIn(page, newcomer);
+      for (const [name, kind] of [['Books', 'book'], ['Movies', 'movie']]) {
+        await page.getByRole('link', { name, exact: true }).click();
+        await expect(page.getByTestId(`${kind}s-empty-state`)).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Create your first book' })).toBeVisible();
+        await page.getByTestId('library-tab-public').click();
+        await expect(page.getByTestId(`publication-card-${publicId(kind)}`)).toContainText(`Public ${kind}`);
+      }
+    } finally {
+      for (const kind of ['book', 'movie']) await deleteDoc(`publications/${publicId(kind)}`);
+      await deleteAuthUser(newcomer.uid);
+      await deleteDoc(`users/${newcomer.uid}`);
+    }
   });
 
   test('still lists a book that has no edit date', async ({ page }) => {
