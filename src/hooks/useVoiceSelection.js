@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 const STORAGE_KEY = 'airabook:voice-selection:elevenlabs';
-const HARDCODED_VOICES = [
+export const HARDCODED_VOICES = [
   { id: 'bIHbv24MWmeRgasZH58o', name: 'Will', gender: 'UNSPECIFIED' },
   { id: '21m00Tcm4TlvDq8ikWAM', name: 'Antony', gender: 'UNSPECIFIED' },
   { id: 'BaW4Cx7nYOh1XNVQBrK2', name: 'Sejoin', gender: 'UNSPECIFIED' },

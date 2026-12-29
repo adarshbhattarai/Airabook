@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { PencilLine, Undo2 } from 'lucide-react';
+import ChangePartForm from '@/components/movies/ChangePartForm';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { isClip, itemKind, styleLabel } from '@/lib/movies';
+import { canEditParts, isClip, itemKind, styleLabel } from '@/lib/movies';
 
 const VEO_SECONDS = 8;
 const MAX_LINE = 1_000;
@@ -23,8 +25,31 @@ const Preview = ({ item, portrait }) => {
   );
 };
 
-/** One part of the video: its preview, the words spoken over it, and where the clip starts and ends. */
-export default function MovieItemPanel({ item, styles, portrait, editable, disabled, onSaveLine, onTrim }) {
+/** The picture a part had before its last change, which the user can take back. */
+const EarlierPicture = ({ item, portrait, disabled, onUndo }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-4 border-t border-border pt-4" data-testid="movie-part-earlier">
+      <p className="text-control text-foreground">
+        {item.status === 'READY' ? 'The picture this part had before is kept.' : 'This part has a new picture that is not made yet. The one before is kept.'}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((shown) => !shown)}>
+          {open ? 'Hide earlier picture' : 'Show earlier picture'}
+        </Button>
+        <Button variant="outline" size="sm" disabled={disabled} onClick={() => onUndo(item)} data-testid="movie-part-undo">
+          <Undo2 aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />Use earlier picture
+        </Button>
+      </div>
+      {open && <div className="mt-3"><Preview item={item.previous} portrait={portrait} /></div>}
+    </div>
+  );
+};
+
+/** One part of the video: its preview, the words spoken over it, where the clip starts and ends, and how to change it. */
+export default function MovieItemPanel({ item, formats, portrait, editable, disabled, onSaveLine, onTrim, onChange, onUndo }) {
+  const styles = formats?.styles;
+  const [changing, setChanging] = useState(false);
   const [line, setLine] = useState(item.narration || '');
   const [start, setStart] = useState(toSeconds(item.trimStartMs));
   const [end, setEnd] = useState(toSeconds(item.trimEndMs));
@@ -72,6 +97,15 @@ export default function MovieItemPanel({ item, styles, portrait, editable, disab
           </div>
         </fieldset>
       )}
+
+      {editable && item.previous && <EarlierPicture item={item} portrait={portrait} disabled={disabled} onUndo={onUndo} />}
+      {editable && canEditParts(formats) && (changing ? (
+        <ChangePartForm item={item} formats={formats} disabled={disabled} onSave={onChange} onClose={() => setChanging(false)} />
+      ) : (
+        <Button variant="outline" size="sm" className="mt-4" disabled={disabled} onClick={() => setChanging(true)} data-testid="movie-part-change">
+          <PencilLine aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />Change this part
+        </Button>
+      ))}
     </section>
   );
 }

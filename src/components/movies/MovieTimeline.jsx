@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, Clapperboard, ImageIcon, RotateCcw, Shapes, Type, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clapperboard, ImageIcon, Plus, RotateCcw, Shapes, Type, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import MovieStatusPill from '@/components/movies/MovieStatusPill';
 import {
@@ -54,9 +54,9 @@ const Thumb = ({ item }) => {
   );
 };
 
-/** The parts of a video in playing order. `disabled` hides nothing but stops changes while one is being saved. */
+/** The parts of a video in playing order. Without `onInsert` parts can only be added at the end. `disabled` hides nothing but stops changes while one is being saved. */
 export default function MovieTimeline({
-  movie, styles, selectedId, editable, retryable, retryLabel, disabled, onSelect, onMove, onRemove, onRetry,
+  movie, styles, selectedId, editable, retryable, retryLabel, disabled, onSelect, onMove, onRemove, onRetry, onInsert,
 }) {
   const { items } = movie;
   return (
@@ -109,6 +109,13 @@ export default function MovieTimeline({
                   <Button variant="outline" size="sm" className="h-8 px-2.5 text-small" disabled={disabled}
                     onClick={() => onRetry(item)} data-testid={`movie-item-retry-${item.itemId}`}>
                     <RotateCcw aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />{retryLabel(item)}
+                  </Button>
+                )}
+                {editable && onInsert && (
+                  <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Add a part after ${item.title}`}
+                    title="Add a part after this one" disabled={disabled} onClick={() => onInsert(item)}
+                    data-testid={`movie-item-insert-${item.itemId}`}>
+                    <Plus className="h-4 w-4" />
                   </Button>
                 )}
                 {editable && (

@@ -35,7 +35,7 @@ export default function MoviePlayer({ movie, outdated }) {
       <section aria-labelledby="movie-download-title" className="rounded-card border border-border bg-card p-4">
         <h2 id="movie-download-title" className="text-section text-foreground">Download</h2>
         <p className="mb-3 mt-1 text-small text-muted-foreground">
-          Anyone with a link can open the file. The links stop working when you join the video again or delete the book.
+          Anyone with a link can open the file. {movie.versions ? 'The links work until you delete this version or the book.' : 'The links stop working when you join the video again or delete the book.'}
         </p>
         <DownloadRow primary title="Video" hint="MP4" href={output.videoUrl} testId="movie-download-video" />
         {output.captionsUrl && <DownloadRow title="Captions" hint="VTT, same words as the narration" href={output.captionsUrl} testId="movie-download-captions" />}

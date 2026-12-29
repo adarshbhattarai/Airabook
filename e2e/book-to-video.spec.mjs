@@ -91,6 +91,38 @@ const mockMovies = async (page, movie = null) => {
         ? { ...known.get(entry.itemId), trimStartMs: entry.trimStartMs, trimEndMs: entry.trimEndMs }
         : item(`new${index}`, entry.kind || 'VEO_CLIP', 'Added part', entry.clipJobId ? { clipJobId: entry.clipJobId, status: 'READY' } : {}))))));
     }
+    // The edits of single parts, sound and versions, close to what MovieEditService does.
+    if (path === `/${movieId}/items` && method === 'POST') {
+      const { timelineVersion, afterItemId, ...part } = body;
+      const added = item(`added${timelineVersion}`, part.kind || 'VEO_CLIP', part.title || 'Added part', { ...part, credits: 85 });
+      const items = [...api.movie.items];
+      items.splice(items.findIndex((entry) => entry.itemId === afterItemId) + 1, 0, added);
+      return reply(save(priced(items)));
+    }
+    if (/^\/[^/]+\/items\/[^/]+(\/undo)?$/.test(path)) {
+      const itemId = path.split('/')[3];
+      return reply(save(priced(api.movie.items.map((entry) => {
+        if (entry.itemId !== itemId) return entry;
+        if (path.endsWith('/undo')) return entry.previous;
+        const { timelineVersion, ...change } = body;
+        return change.prompt ? { ...entry, ...change, status: 'PLANNED', credits: 85, previewUrl: null, previous: entry } : { ...entry, ...change };
+      }))));
+    }
+    if (path === `/${movieId}/audio`) {
+      const { timelineVersion, music, ...audio } = body;
+      return reply(save({
+        ...priced(api.movie.items), audio: { ...api.movie.audio, ...audio, ...(music ? { music: { volume: 0.5, ...music } } : {}) }, stitchCredits: 30,
+      }));
+    }
+    if (path.includes('/versions/')) {
+      const exportId = path.split('/')[3];
+      if (method === 'DELETE') return reply(save({ versions: api.movie.versions.filter((entry) => entry.exportId !== exportId) }));
+      const timelineVersion = api.movie.timelineVersion + 1;
+      return reply(save({
+        status: 'COMPLETED', quote: null, timelineVersion,
+        output: { ...api.movie.versions.find((entry) => entry.exportId === exportId), timelineVersion },
+      }));
+    }
     if (path === `/${movieId}/approve`) return reply(save({ status: 'RENDERING', maxCredits: body.maxCredits, quote: null }), 202);
     if (path === `/${movieId}/stitch`) return reply(save({ status: 'STITCHING' }), 202);
     if (path === `/${movieId}/cancel`) return reply(save({ status: 'CANCELLED' }));
@@ -129,6 +161,21 @@ const existing = (api, change) => {
     status: 'CLIPS_READY', items: [], skippedPages: [], warnings: [], creditsUsed: 0, maxCredits: 0, timelineVersion: 1,
     stitchCredits: 0, updatedAt: new Date().toISOString(), ...change,
   };
+};
+
+/** A video that was joined twice, with both versions kept. */
+const finished = (api) => {
+  const version = (number) => ({
+    exportId: `e${number}`, number, durationMs: 40_000, videoUrl: `https://files.example/e${number}.mp4`, createdAt: '2026-12-26T10:00:00Z',
+  });
+  existing(api, {
+    status: 'COMPLETED', timelineVersion: 4, maxCredits: 500, versions: [version(1), version(2)], output: { ...version(2), timelineVersion: 4 },
+    audio: { narration: 'AI', voiceId: null, captions: true, clipSound: false, music: null },
+    items: [
+      item('a', 'MANIM_CLIP', 'A point', { status: 'READY', prompt: 'A point', previewUrl: 'https://files.example/a.mp4' }),
+      item('b', 'MANIM_CLIP', 'A line', { status: 'READY', prompt: 'A line', previewUrl: 'https://files.example/b.mp4' }),
+    ],
+  });
 };
 
 test.describe('Book to video', () => {
@@ -259,13 +306,94 @@ test.describe('Book to video', () => {
     await expect(page.getByTestId('movie-status')).toHaveText('Cancelled');
   });
 
+  test('changes one clip of a finished video, takes it back, and adds a part in the middle', async ({ page }) => {
+    const api = await mockMovies(page);
+    api.formats = { ...formats, musicAvailable: true };
+    await signIn(page, api);
+    finished(api);
+    await page.goto(`/movies/${bookId}/${movieId}?edit=1`);
+
+    await page.getByTestId('movie-item-b').locator('button[aria-pressed]').click();
+    await page.getByTestId('movie-item-panel').getByTestId('movie-part-change').click();
+    await expect(page.getByTestId('movie-part-save')).toBeDisabled();
+    await page.getByTestId('movie-part-seconds').fill('90');
+    await expect(page.getByTestId('movie-part-form')).toContainText('from 5 to 60 seconds');
+    await page.getByTestId('movie-part-seconds').fill('20');
+    await page.getByTestId('movie-part-prompt').fill('A line that turns into a circle');
+    await expect(page.getByTestId('movie-part-new-clip')).toContainText('about 85 credits');
+    await page.getByTestId('movie-part-save').click();
+    await expect(page.getByTestId('movie-status')).toHaveText('Needs your approval');
+    await expect(page.getByTestId('movie-quote-total')).toHaveText('85 credits');
+    await expect(page.getByTestId('movie-revise')).toHaveCount(0);
+    expect(api.calls.at(-1)).toEqual(expect.objectContaining({
+      method: 'PUT', path: `/${movieId}/items/b`, body: { timelineVersion: 4, prompt: 'A line that turns into a circle' },
+    }));
+
+    await page.getByTestId('movie-part-undo').click();
+    await expect(page.getByTestId('movie-quote')).toHaveCount(0);
+    await expect(page.getByTestId('movie-part-earlier')).toHaveCount(0);
+
+    await page.getByTestId('movie-item-insert-a').click();
+    await expect(page.getByTestId('movie-add-place')).toHaveValue('a');
+    await page.getByTestId('movie-add-tab-describe').click();
+    await page.getByTestId('movie-add-prompt').fill('Ripples on a lake');
+    await page.getByTestId('movie-add-described-animated').click();
+    await expect(page.getByTestId('movie-add-dialog')).toHaveCount(0);
+    expect(api.calls.at(-1).body).toEqual({ timelineVersion: 6, afterItemId: 'a', kind: 'MANIM_CLIP', prompt: 'Ripples on a lake' });
+    await expect(page.getByTestId('movie-timeline').locator('li').nth(1)).toContainText('Added part');
+    await expect(page.getByTestId('movie-item-panel')).toHaveAttribute('aria-label', 'Part: Added part');
+
+    await page.getByTestId('movie-add-page').click();
+    await page.getByTestId('movie-add-place').selectOption('');
+    await page.getByTestId('movie-add-tab-card').click();
+    await page.getByTestId('movie-add-title').fill('Part one');
+    await page.getByTestId('movie-add-title-save').click();
+    await expect(page.getByTestId('movie-timeline').locator('li').first()).toContainText('Part one');
+    expect(api.calls.at(-1).body).toEqual({ timelineVersion: 7, kind: 'TITLE', title: 'Part one' });
+  });
+
+  test('changes the sound, and keeps, brings back and deletes versions', async ({ page }) => {
+    const api = await mockMovies(page);
+    api.formats = { ...formats, musicAvailable: true };
+    await signIn(page, api);
+    finished(api);
+    await page.goto(`/movies/${bookId}/${movieId}?edit=1`);
+
+    await expect(page.getByTestId('movie-version-2')).toContainText('current');
+    await expect(page.getByTestId('movie-version-delete-2')).toHaveCount(0);
+    await expect(page.getByTestId('movie-sound-save')).toHaveCount(0);
+    await page.getByTestId('movie-sound-captions').click();
+    await page.getByTestId('movie-sound-music').fill('Calm piano');
+    await page.getByTestId('movie-sound-save').click();
+    await expect(page.getByTestId('movie-stitch')).toContainText('Join again · 30 credits');
+    expect(api.calls.at(-1)).toEqual(expect.objectContaining({
+      path: `/${movieId}/audio`, body: { timelineVersion: 4, captions: false, music: { prompt: 'Calm piano' } },
+    }));
+
+    // Going back drops changes that were not joined, so it asks first.
+    const before = api.calls.length;
+    await page.getByTestId('movie-version-restore-1').click();
+    expect(api.calls.length).toBe(before);
+    await page.getByTestId('movie-version-confirm').click();
+    await expect(page.getByTestId('movie-version-1')).toContainText('current');
+    await expect(page.getByTestId('movie-player')).toHaveAttribute('src', 'https://files.example/e1.mp4');
+
+    await page.getByTestId('movie-version-watch-2').click();
+    await expect(page.getByTestId('movie-version-player')).toHaveAttribute('src', 'https://files.example/e2.mp4');
+    await page.getByTestId('movie-version-delete-2').click();
+    await page.getByTestId('movie-version-confirm').click();
+    await expect(page.getByTestId('movie-versions')).toHaveCount(0);
+    expect(api.calls.at(-1)).toMatchObject({ method: 'DELETE', path: `/${movieId}/versions/e2` });
+  });
+
   test("shows another person's video without buttons that change it", async ({ page }) => {
     const api = await mockMovies(page);
     await signIn(page, api);
+    api.formats = { ...formats, musicAvailable: true };
     existing(api, { createdBy: 'someone-else', items: [item('t', 'TITLE', 'Shapes')] });
     await page.goto(`/movies/${bookId}/${movieId}`);
     await expect(page.getByTestId('movie-timeline')).toBeVisible();
-    for (const id of ['movie-stitch', 'movie-cancel', 'movie-add-page', 'movie-item-remove-t']) {
+    for (const id of ['movie-sound', 'movie-part-change', 'movie-item-insert-t', 'movie-stitch', 'movie-cancel', 'movie-add-page', 'movie-item-remove-t']) {
       await expect(page.getByTestId(id)).toHaveCount(0);
     }
   });
