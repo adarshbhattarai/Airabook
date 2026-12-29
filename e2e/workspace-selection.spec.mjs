@@ -448,6 +448,12 @@ test('knowledge base reference layout filters saved files and offers uploads', a
   expect(await table.locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await expect(page.getByRole('group', { name: 'File list pagination' })).toHaveCount(0);
   await expect(table.getByRole('row')).toHaveCount(9);
+  // On a phone the table scrolls sideways, but the file names stay readable.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = table.getByRole('button', { name: 'View details for Employee handbook.pdf', exact: true });
+  expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1400 });
   await page.getByRole('button', { name: 'Processing (2)', exact: true }).click();
   await expect(table.getByRole('row')).toHaveCount(3);
   await expect(table).toContainText('Leave policy.pdf');

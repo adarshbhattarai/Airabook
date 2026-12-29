@@ -27,6 +27,7 @@ const statuses = [
 // The actions stay in view when the card is too narrow for the table; only then do they need a dividing line.
 // It is a shadow because a collapsed table border scrolls away from a sticky cell.
 const pinnedClass = 'sticky right-0 [@container_(max-width:779px)]:shadow-[-1px_0_0_hsl(var(--border))]';
+const widePinnedClass = 'sticky right-0 [@container_(max-width:959px)]:shadow-[-1px_0_0_hsl(var(--border))]';
 const mutedCell = `whitespace-nowrap text-muted-foreground ${listCellClass}`;
 
 const noPublication = () => ({});
@@ -34,6 +35,8 @@ const noPublication = () => ({});
 export default function KnowledgeFilesPreview({ accountId, files, collections, indexingFor, publicationFor = noPublication, onDeleteFile,
   tableLabel = 'Knowledge Base documents', hideCollection = false }) {
   const headingId = useId();
+  // The Collection column needs a wider table, so file names keep about 240px.
+  const pinned = hideCollection ? pinnedClass : widePinnedClass;
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
   const [type, setType] = useState('all');
@@ -95,7 +98,7 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
         </div>
       </div>
       <Card className="overflow-hidden [container-type:inline-size]">
-        <Table aria-label={tableLabel} className="min-w-[780px] table-fixed text-left">
+        <Table aria-label={tableLabel} className={`table-fixed text-left ${hideCollection ? 'min-w-[780px]' : 'min-w-[960px]'}`}>
           <colgroup>
             <col />{!hideCollection && <col className="w-[178px]" />}
             <col className="w-[84px]" /><col className="w-[116px]" /><col className="w-[112px]" />
@@ -110,7 +113,7 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
               <TableHead scope="col" className={listHeadClass}>Status</TableHead>
               <TableHead scope="col" className={listHeadClass}>Read</TableHead>
               <TableHead scope="col" className={listHeadClass}>Chatbot</TableHead>
-              <TableHead scope="col" aria-label="Actions" className={`z-20 bg-card ${listHeadClass} ${pinnedClass}`} />
+              <TableHead scope="col" aria-label="Actions" className={`z-20 bg-card ${listHeadClass} ${pinned}`} />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -157,7 +160,7 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
                     {publication.pending && <Loader2 role="status" aria-label="Updating chatbot access" className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />}
                   </div>
                 </TableCell>
-                <TableCell className={`z-10 bg-card transition-colors group-focus-within:bg-accent group-hover:bg-accent ${listCellClass} ${pinnedClass} px-2`} data-testid="knowledge-file-actions">
+                <TableCell className={`z-10 bg-card transition-colors group-focus-within:bg-accent group-hover:bg-accent ${listCellClass} ${pinned} px-2`} data-testid="knowledge-file-actions">
                   <div className="grid grid-cols-[29px_29px] items-center gap-1">
                     <Button type="button" variant="ghost" size="icon" className="h-control-sm w-control-sm text-muted-foreground" title="Preview file"
                       aria-label={`Preview ${file.name}`} onClick={(event) => openPreview(file, event.currentTarget)}>
