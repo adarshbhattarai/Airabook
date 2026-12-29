@@ -5,7 +5,6 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import BookCard from '@/components/books/BookCard';
 import BookLibrary from '@/components/library/BookLibrary';
-import FactStrip from '@/components/app/FactStrip';
 import { EmptyState } from '@/components/app/PageStates';
 import PageTitle, { PageContent } from '@/components/app/PageTitle';
 import AppLoader from '@/components/app/AppLoader';
@@ -36,27 +35,14 @@ const Books = () => {
   }
 
   const isPublic = scope === 'public';
-  const counted = owned.total !== null && shared.total !== null;
 
   return (
     <PageContent>
       <PageTitle
         title={isPublic ? 'Public books' : 'Your books'}
-        description={isPublic ? 'Books people have published.' : 'Manage your library and continue writing where you left off.'}
+        description={isPublic ? 'Books people have published.' : 'Continue writing where you left off.'}
         actions={<Button onClick={() => navigate('/create-book')} className="gap-1.5"><Plus aria-hidden="true" className="h-4 w-4" />Create new book</Button>}
       />
-
-      {!isPublic && <FactStrip
-        className="mb-7"
-        facts={[
-          {
-            label: 'Books',
-            value: counted ? owned.total + shared.total : '–',
-            detail: counted ? `${owned.total} owned · ${shared.total} co-authored` : 'Counting your books',
-          },
-          { label: 'Current plan', value: appUser.billing?.planLabel || 'Free Explorer', detail: 'Book access active' },
-        ]}
-      />}
 
       <BookLibrary
         lists={lists}

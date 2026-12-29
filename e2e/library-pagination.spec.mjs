@@ -107,12 +107,40 @@ test.describe('Library pagination', () => {
       await page.evaluate((value) => localStorage.setItem('airabook-theme', value), theme);
       await page.goto('/books');
       await expect(page.locator('html')).toHaveClass(new RegExp(`theme-${theme}`));
-      const cover = cards(page).first().locator('span[style*="background-color"]').first();
-      const colors = await cover.evaluate((element) => {
-        const title = [...element.querySelectorAll('span')].find((node) => node.textContent === 'Library book 19' && !node.children.length);
-        return { chosen: element.style.color, title: getComputedStyle(title).color };
-      });
+      const cover = cards(page).first().getByTestId('book-cover-title');
+      await expect(cover).toHaveText('Library book 19');
+      const colors = await cover.locator('span').evaluate((element) => ({ chosen: element.style.color, title: getComputedStyle(element).color }));
       expect(colors.title, theme).toBe(colors.chosen);
+    }
+  });
+
+  test('a cover image replaces the drawn cover only once it has loaded', async ({ page }) => {
+    const [slowId, brokenId] = [bookIdAt(18), bookIdAt(17)];
+    const covers = { [slowId]: 'https://covers.test/slow.png', [brokenId]: 'https://covers.test/broken.png' };
+    let send;
+    const held = new Promise((resolve) => { send = resolve; });
+    await page.route('https://covers.test/**', async (route) => {
+      if (route.request().url().includes('broken')) return route.fulfill({ status: 404 });
+      await held;
+      return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="3" height="4"/>' });
+    });
+    for (const [id, coverImageUrl] of Object.entries(covers)) await writeDoc(`books/${id}`, { ...(await readDoc(`books/${id}`)), coverImageUrl });
+    try {
+      await signIn(page);
+      await page.goto('/books');
+      const slow = page.getByTestId(`book-card-${slowId}`);
+      await expect(slow.locator('img')).toHaveCSS('opacity', '0');
+      await expect(slow.getByTestId('book-cover-title')).toHaveText('Library book 19');
+      send();
+      await expect(slow.locator('img')).toHaveCSS('opacity', '1');
+      await expect(slow.getByTestId('book-cover-title')).toHaveCount(0);
+
+      const broken = page.getByTestId(`book-card-${brokenId}`);
+      await expect(broken.locator('img')).toHaveCount(0);
+      await expect(broken.getByTestId('book-cover-title')).toHaveText('Library book 18');
+    } finally {
+      send();
+      for (const [index, id] of [[18, slowId], [17, brokenId]]) await writeDoc(`books/${id}`, bookDoc(`Library book ${index + 1}`, index));
     }
   });
 

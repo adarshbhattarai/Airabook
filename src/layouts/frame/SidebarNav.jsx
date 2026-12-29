@@ -103,7 +103,7 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode, onS
         >
           <Search aria-hidden="true" className={iconClass} />
           {!collapsed && <span className="truncate">Search</span>}
-          {!collapsed && !isMobile && <kbd aria-hidden="true" className="ml-auto shrink-0 font-sans text-tiny font-normal">{shortcutLabel('K')}</kbd>}
+          {!collapsed && !isMobile && <kbd aria-hidden="true" className="ml-auto shrink-0 rounded border border-border px-1.5 font-sans text-tiny font-normal leading-[18px]">{shortcutLabel('K')}</kbd>}
         </button>
       )}
 

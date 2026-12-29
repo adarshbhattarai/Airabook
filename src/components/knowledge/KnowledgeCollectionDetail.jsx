@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialog';
 import KnowledgeCollectionSwitcher from '@/components/knowledge/KnowledgeCollectionSwitcher';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
-import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
+import KnowledgeFilesPreview from '@/components/knowledge/KnowledgeFilesPreview';
 import { formatKnowledgeFileDate } from '@/components/knowledge/knowledgeFileDisplay';
 
 export default function KnowledgeCollectionDetail({ collection, workspaceFiles, hasFileData, fileState, collectionPath, account, collections, heading, deletionAction, indexingFor, publicationFor, onDeleteFile, onUploadFile, onSaveCollection }) {
@@ -43,7 +43,6 @@ export default function KnowledgeCollectionDetail({ collection, workspaceFiles, 
         <div className="flex gap-1"><dt>Created:</dt><dd><time dateTime={collection.createdAt}>{formatKnowledgeFileDate(collection.createdAt)}</time></dd></div>
       </dl>
       {fileState}
-      {hasFileData && <KnowledgeFileSummary files={files} />}
       {!!files.length && <KnowledgeFilesPreview accountId={account.id} files={files} collections={collections}
         indexingFor={indexingFor} publicationFor={publicationFor} onDeleteFile={onDeleteFile} tableLabel="Collection documents" hideCollection />}
       {/* Keep the upload dialog open through the first file's confirmation. */}

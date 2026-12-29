@@ -276,7 +276,7 @@ test('knowledge base file deletion closes the preview and persists after reload'
   await expect(preview).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Product documentation', exact: true })).toBeFocused();
   await expect(document).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'All files (2)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All (2)', exact: true })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('table', { name: 'Collection documents' })).toBeVisible();
@@ -325,7 +325,7 @@ test('knowledge base file deletion distinguishes failure from pending storage cl
   await expect(confirmation).toHaveCount(0);
   await expect(trigger).toHaveCount(0);
   await expect(page.getByText('“API reference.md” is hidden while storage cleanup finishes.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'All files (7)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All (7)', exact: true })).toBeVisible();
 });
 
 test('knowledge base collection deletion confirms file loss and resumes after reload', async ({ page }) => {
@@ -370,7 +370,7 @@ test('knowledge base collection deletion confirms file loss and resumes after re
   await page.clock.fastForward(3500);
   await expect(page).toHaveURL(/knowledge-base\?accountId=team-one$/);
   await expect(card).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'All files (6)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All (6)', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'View details for Employee handbook.pdf', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'View details for Customer FAQ.docx', exact: true })).toHaveCount(0);
 });
@@ -443,18 +443,18 @@ test('knowledge base reference layout filters saved files and offers uploads', a
   await page.setViewportSize({ width: 1440, height: 1400 });
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home/knowledge-base?accountId=team-one' });
   await expect(page.getByRole('button', { name: 'Upload files', exact: true })).toBeEnabled();
-  const summary = page.getByRole('region', { name: 'Document summary' });
-  await expect(summary).toContainText('8');
-  await summary.screenshot({ path: '/tmp/airabook-knowledge-summary.png', animations: 'disabled' });
   const table = page.getByRole('table', { name: 'Knowledge Base documents' });
+  // On a laptop every column fits, and a short list has no pager.
+  expect(await table.locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(page.getByRole('group', { name: 'File list pagination' })).toHaveCount(0);
   await expect(table.getByRole('row')).toHaveCount(9);
   await page.getByRole('button', { name: 'Processing (2)', exact: true }).click();
   await expect(table.getByRole('row')).toHaveCount(3);
   await expect(table).toContainText('Leave policy.pdf');
-  await page.getByRole('button', { name: 'Needs attention (1)', exact: true }).click();
+  await page.getByRole('button', { name: 'Failed (1)', exact: true }).click();
   await expect(table.getByRole('row')).toHaveCount(2);
   await expect(table).toContainText('Code of conduct.pdf');
-  await page.getByRole('button', { name: 'All files (8)', exact: true }).click();
+  await page.getByRole('button', { name: 'All (8)', exact: true }).click();
   await page.getByLabel('Search files', { exact: true }).fill('handbook');
   await expect(table.getByRole('row')).toHaveCount(2);
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -485,7 +485,7 @@ test('knowledge base document table sorts metadata, pages results, and opens a p
   }
   await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
   const table = page.getByRole('table', { name: 'Knowledge Base documents' });
-  await expect(table.locator('thead th')).toHaveText(['File', 'Type', 'Size', 'Uploaded', 'Collection', 'Processing', '']);
+  await expect(table.locator('thead th')).toHaveText(['Name', 'Collection', 'Size', 'Uploaded', 'Status', 'Read', 'Chatbot', '']);
   await expect(page.getByText('Showing 1–12 of 12', { exact: true })).toBeVisible();
 
   const pagination = page.getByRole('group', { name: 'File list pagination' });
@@ -503,9 +503,8 @@ test('knowledge base document table sorts metadata, pages results, and opens a p
   await table.getByRole('button', { name: 'Sort by Size, ascending', exact: true }).click();
   const first = table.getByRole('row').nth(1);
   await expect(first).toContainText('204 KB');
-  await expect(first).toContainText('Markdown');
   await expect(first).toContainText('Product documentation');
-  await expect(first).toContainText('Ready for AI search');
+  await expect(first).toContainText('Ready');
   const preview = first.getByRole('button', { name: 'Preview Table fixture 4.md', exact: true });
   await preview.click();
   const details = page.getByRole('dialog', { name: 'Table fixture 4.md', exact: true });
@@ -531,7 +530,7 @@ test('knowledge base manual indexing lets a member start a saved file and tracks
   await page.getByRole('link', { name: 'Knowledge Base', exact: true }).click();
   const table = page.getByRole('table', { name: 'Knowledge Base documents' });
   const row = table.getByRole('row').filter({ hasText: 'API reference.md' });
-  await expect(row).toContainText('Stored · not processed');
+  await expect(row).toContainText('Not read');
   expect(state.knowledgeFiles.indexRequests).toHaveLength(0);
   await row.getByRole('button', { name: 'Preview API reference.md', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'API reference.md', exact: true });
@@ -547,17 +546,17 @@ test('knowledge base manual indexing lets a member start a saved file and tracks
   } finally { release(); }
   await expect(dialog.getByRole('status').filter({ hasText: 'Processing' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Close preview', exact: true }).click();
-  await expect(row).toContainText('Preparing for AI search');
+  await expect(row).toContainText('Processing');
   const metadataReads = () => state.knowledgeFiles.reads.filter(({ fileId, action }) => fileId === 'api' && !action).length;
   await expect.poll(metadataReads).toBeGreaterThan(0);
   const beforeReload = metadataReads();
   await page.reload();
-  await expect(row).toContainText('Preparing for AI search');
+  await expect(row).toContainText('Processing');
   await expect.poll(metadataReads).toBeGreaterThan(beforeReload);
 
   record.vectorization = { enabled: true, status: 'READY' };
   await page.clock.fastForward(3500);
-  await expect(row).toContainText('Ready for AI search');
+  await expect(row).toContainText('Ready');
   await row.getByRole('button', { name: 'Preview API reference.md', exact: true }).click();
   await expect(dialog.getByRole('status').filter({ hasText: 'Ready' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Index for AI search', exact: true })).toHaveCount(0);
@@ -588,23 +587,23 @@ test('knowledge base row indexing starts and retries from the pinned document ac
   await read.click();
   await expect(read).toBeChecked();
   await expect(read).toBeDisabled();
-  await expect(row).toContainText('Preparing for AI search');
+  await expect(row).toContainText('Processing');
 
   const metadataReads = () => state.knowledgeFiles.reads.filter(({ fileId, action }) => fileId === 'api' && !action).length;
   await expect.poll(metadataReads).toBeGreaterThan(0);
   record.vectorization = { enabled: true, status: 'FAILED', message: 'Indexing failed for this file.' };
   await page.clock.fastForward(3500);
-  await expect(row).toContainText('Indexing failed');
-  const retry = row.getByRole('button', { name: 'Retry indexing API reference.md', exact: true });
+  await expect(row).toContainText('This file couldn’t be read.');
+  const retry = row.getByRole('button', { name: 'Try again: read API reference.md', exact: true });
   await expect(retry).toBeEnabled();
   const beforeRetry = metadataReads();
   await retry.click();
-  await expect(row).toContainText('Preparing for AI search');
+  await expect(row).toContainText('Processing');
   await expect(retry).toHaveCount(0);
   await expect.poll(metadataReads).toBeGreaterThan(beforeRetry);
   record.vectorization = { enabled: true, status: 'READY' };
   await page.clock.fastForward(3500);
-  await expect(row).toContainText('Ready for AI search');
+  await expect(row).toContainText('Ready');
   await expect(read).toBeChecked();
   await expect(read).toBeDisabled();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -616,9 +615,11 @@ test('knowledge base row indexing starts and retries from the pinned document ac
   await page.setViewportSize({ width: 390, height: 844 });
   const scrollArea = table.locator('..');
   await scrollArea.evaluate((element) => { element.scrollLeft = 0; });
-  const before = await read.boundingBox();
+  const preview = row.getByRole('button', { name: 'Preview API reference.md', exact: true });
+  const before = await preview.boundingBox();
   await scrollArea.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
-  expect((await read.boundingBox()).x).toBeCloseTo(before.x, 0);
+  expect((await preview.boundingBox()).x).toBeCloseTo(before.x, 0);
+  await expect(read).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -631,15 +632,15 @@ test('knowledge base indexes a Word document from its Read switch', async ({ pag
   await page.getByRole('link', { name: 'Open Product documentation', exact: true }).click();
   const row = page.getByRole('table', { name: 'Collection documents' }).getByRole('row').filter({ hasText: 'Getting started.docx' });
   const read = row.getByRole('switch', { name: 'Read Getting started.docx', exact: true });
-  await expect(row).toContainText('Stored · not processed');
+  await expect(row).toContainText('Not read');
   await expect(read).toBeEnabled();
   await expect(read).not.toBeChecked();
   await read.click();
   await expect(read).toBeChecked();
-  await expect(row).toContainText('Preparing for AI search');
+  await expect(row).toContainText('Processing');
   record.vectorization = { enabled: true, status: 'READY' };
   await page.clock.fastForward(3500);
-  await expect(row).toContainText('Ready for AI search');
+  await expect(row).toContainText('Ready');
   expect(state.knowledgeFiles.indexRequests).toEqual([{
     accountId: 'team-one', fileId: 'start', auth: 'Bearer fixture-token', action: '/vectorize', body: {},
   }]);
@@ -1055,11 +1056,11 @@ test('knowledge base uploads to the selected collection, retries only failures, 
   expect(state.knowledgeFiles.uploads[0].bytes.toString()).toBe('# Support');
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('article', { name: 'Customer support', exact: true })).toContainText('4 documents');
-  await expect(page.getByRole('button', { name: 'All files (10)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All (10)', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Open Customer support', exact: true }).click();
   const table = page.getByRole('table', { name: 'Collection documents' });
   await expect(table.getByRole('row')).toHaveCount(5);
-  await expect(table.getByRole('row').filter({ hasText: 'Support notes.md' })).toContainText('Stored · not processed');
+  await expect(table.getByRole('row').filter({ hasText: 'Support notes.md' })).toContainText('Not read');
   await page.getByRole('button', { name: 'Upload files', exact: true }).click();
   await expect(dialog.getByLabel('Collection', { exact: true })).toHaveValue('sample-support');
   await expect(dialog.getByLabel('Collection', { exact: true })).toBeDisabled();
@@ -1074,7 +1075,7 @@ test('knowledge base uploads to the selected collection, retries only failures, 
   await expect(preview.getByRole('heading', { name: 'Support', exact: true })).toBeVisible();
   await preview.getByRole('button', { name: 'Close preview', exact: true }).click();
   await page.getByRole('link', { name: 'Back to collections', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'All files (10)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'All (10)', exact: true })).toBeVisible();
   await expect(page.getByText('Unfiled account document.md', { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Open HR & company policies', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Collection documents' })).not.toContainText('Support notes.md');

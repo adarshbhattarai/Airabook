@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { bookCoverArt } from './bookCoverArt.js';
 import { bookCoverColors, bookCoverPalette, editedLabel, newestBooks, pagerState, toLibraryBook } from './libraryBooks.js';
 
 test('a library book prefers the book document over the user document entry', () => {
@@ -50,4 +51,16 @@ test('a book without a cover always gets the same colors, and all colors are use
   const seen = new Set(Array.from({ length: 200 }, (_, index) => bookCoverColors(`book-${index}`).backgroundColor));
   assert.equal(seen.size, 8);
   assert.ok(bookCoverColors().color);
+});
+
+test('a book without a cover gets the drawing made for its color', () => {
+  const drawings = new Map();
+  for (let index = 0; index < 200; index += 1) {
+    const bookId = `book-${index}`;
+    const { backgroundColor } = bookCoverColors(bookId);
+    assert.match(bookCoverArt(bookId), /^url\("data:image\/svg\+xml,[^"\s]+"\)$/);
+    assert.equal(drawings.get(backgroundColor) ?? bookCoverArt(bookId), bookCoverArt(bookId));
+    drawings.set(backgroundColor, bookCoverArt(bookId));
+  }
+  assert.equal(new Set(drawings.values()).size, 8);
 });

@@ -31,8 +31,8 @@ const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, ske
 
   return (
     <section aria-label="Library" data-testid="library">
-      <Tabs variant="pill" value={scope} onValueChange={onScopeChange} className="mb-5">
-        <TabsList ref={topRef} aria-label="Library" className="scroll-mt-24">
+      <Tabs variant="pill" value={scope} onValueChange={onScopeChange} className="mb-6">
+        <TabsList ref={topRef} aria-label="Library" className="scroll-mt-24 border-b border-border pb-3">
           {tabs.map((item) => (
             <TabsTrigger key={item.scope} value={item.scope} count={lists[item.scope]?.total} data-testid={`library-tab-${item.scope}`} aria-controls={panelId}>
               {item.label}

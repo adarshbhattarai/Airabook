@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookText, Globe2, History, Loader2, Send, X } from 'lucide-react';
+import { ArrowUp, BookText, Globe2, History, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AddMenuBooks, AddMenuItems } from '@/components/dashboard/AddMenuItems';
 import CollectionPicker from '@/components/dashboard/CollectionPicker';
@@ -71,7 +71,7 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={handleKeyDown}
         aria-label="Message Aira"
-        placeholder={isChatStarted ? "Reply to Airabook..." : "e.g. A children's book about a brave little toaster who travels to Mars..."}
+        placeholder={isChatStarted ? "Reply to Airabook..." : "Describe your book…"}
         className={cn(
           'w-full resize-none bg-transparent px-4 pb-1.5 pt-3.5 text-[16px] leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none',
           isChatStarted ? 'min-h-[50px] max-h-[120px]' : 'min-h-[104px]',
@@ -122,18 +122,18 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
           )}
         </div>
 
-        {/* While working, the hidden label keeps the button its size. */}
-        <Button type="submit" variant="appPrimary" disabled={!canSend} className="relative shrink-0 max-md:h-10">
-          <span className={cn('inline-flex items-center gap-1.5', isSubmitting && 'invisible')}>
-            Send
-            <Send aria-hidden="true" className="h-3.5 w-3.5" />
-          </span>
-          {isSubmitting && (
-            <span className="absolute inset-0 flex items-center justify-center">
-              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-              <span className="sr-only">Thinking...</span>
-            </span>
-          )}
+        <Button
+          type="submit"
+          variant="appPrimary"
+          size="icon"
+          disabled={!canSend}
+          aria-label={isSubmitting ? 'Thinking...' : 'Send'}
+          title="Send"
+          className="shrink-0 max-md:h-10 max-md:w-10"
+        >
+          {isSubmitting
+            ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            : <ArrowUp aria-hidden="true" className="h-4 w-4" />}
         </Button>
       </div>
     </form>

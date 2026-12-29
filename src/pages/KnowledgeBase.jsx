@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { pillTabClass } from '@/components/ui/tabs';
 import CreateCollectionDialog from '@/components/knowledge/CreateCollectionDialog';
-import KnowledgeFilesPreview, { KnowledgeFileSummary } from '@/components/knowledge/KnowledgeFilesPreview';
+import KnowledgeFilesPreview from '@/components/knowledge/KnowledgeFilesPreview';
 import KnowledgeUploadDialog from '@/components/knowledge/KnowledgeUploadDialog';
 import KnowledgeCollectionDetail from '@/components/knowledge/KnowledgeCollectionDetail';
 import KnowledgeCollectionCard from '@/components/knowledge/KnowledgeCollectionCard';
@@ -184,7 +184,7 @@ function KnowledgeBaseWorkspace({ account }) {
 
       <p role="status" className="sr-only">{announcement}</p>
 
-      {hasCollectionData && <>{fileState}{hasFileData && <KnowledgeFileSummary files={files} />}</>}
+      {hasCollectionData && fileState}
 
       <section aria-labelledby="knowledge-collections-heading">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

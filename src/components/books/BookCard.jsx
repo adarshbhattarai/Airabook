@@ -35,11 +35,11 @@ const BookCard = ({ book, movieSummary, movieSummaryLoading = false }) => {
         <Link
           to={`/book/${bookId}/view`}
           aria-label={`Open ${title}`}
-          className="block rounded-[6px] transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:-translate-y-[3px] group-hover:-translate-y-[3px] motion-reduce:transform-none"
+          className="block rounded-[6px] transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:-translate-y-1 group-hover:-translate-y-1 motion-reduce:transform-none"
         >
           <BookCover book={book}>
-            {/* Movie badge top left, public badge top right */}
-            <span className="absolute inset-x-2.5 top-2.5 flex flex-wrap items-start gap-1.5">
+            {/* At the bottom, because a drawn cover has its title at the top. Movie left, public right. */}
+            <span className="absolute inset-x-2.5 bottom-2.5 z-[1] flex flex-wrap items-end gap-1.5">
               {movie.badge && (
                 <span data-testid={`book-card-movie-badge-${bookId}`} data-movie-state={movie.state} title={movie.detail} className={badgeClass}>
                   {movie.state === 'in-progress'
@@ -72,14 +72,18 @@ const BookCard = ({ book, movieSummary, movieSummaryLoading = false }) => {
           />
         </div>
 
-        {/* Movie: status line and the one action that fits it */}
-        <div className="mt-auto space-y-2 pt-1" data-testid={`book-card-movie-${bookId}`}>
-          <p className="min-h-5 truncate text-small text-muted-foreground" title={movie.detail}>
-            {movieSummaryLoading ? 'Checking movie…' : movie.status}
-          </p>
-          <Button data-testid={`book-card-movie-action-${bookId}`} variant="outline" size="sm" onClick={openMovie} className="w-full gap-1.5">
-            <MovieIcon aria-hidden="true" className="h-3.5 w-3.5" />
-            {movie.actionLabel}
+        {/* The one movie action that fits the book. Its place is kept while the status loads. */}
+        <div className="-ml-2 mt-0.5" data-testid={`book-card-movie-${bookId}`}>
+          <Button
+            data-testid={`book-card-movie-action-${bookId}`}
+            variant="ghost"
+            size="sm"
+            onClick={openMovie}
+            title={[movie.status, movie.detail].filter(Boolean).join('\n')}
+            className={cn('max-w-full gap-1.5 px-2 text-small text-muted-foreground', movieSummaryLoading && 'invisible')}
+          >
+            <MovieIcon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{movie.actionLabel}</span>
           </Button>
         </div>
 

@@ -1,8 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, FileText, Filter, Loader2, Search, Trash2 } from 'lucide-react';
-import FactStrip from '@/components/app/FactStrip';
+import { Eye, FileText, Filter, Loader2, Search, Trash2 } from 'lucide-react';
 import StatusDot from '@/components/app/StatusDot';
-import { AccountFileTablePagination, SortableFileHeader } from '@/components/files/AccountFileTableControls';
+import { AccountFileTablePagination, SMALLEST_PAGE_SIZE, SortableFileHeader } from '@/components/files/AccountFileTableControls';
 import FileReadSwitch from '@/components/files/FileReadSwitch';
 import FileChatbotSwitch from '@/components/files/FileChatbotSwitch';
 import { Card } from '@/components/ui/card';
@@ -19,32 +18,16 @@ import { canIndexKnowledgeFile, formatKnowledgeFileDate, getKnowledgeFileStatus,
 import { formatFileSize, getLocalAccountFilesPage } from '@/services/accountFilesService';
 
 const statuses = [
-  { id: 'all', label: 'All files', metric: 'Files' },
+  { id: 'all', label: 'All' },
+  { id: 'ready', ...knowledgeFileStatuses.ready },
+  { id: 'processing', ...knowledgeFileStatuses.processing },
+  { id: 'attention', ...knowledgeFileStatuses.attention },
   { id: 'uploaded', ...knowledgeFileStatuses.uploaded },
-  { id: 'ready', metric: 'Ready', ...knowledgeFileStatuses.ready },
-  { id: 'processing', metric: 'Processing', ...knowledgeFileStatuses.processing },
-  { id: 'attention', metric: 'Needs attention', ...knowledgeFileStatuses.attention },
 ];
-const processingLabels = {
-  uploaded: 'Stored · not processed',
-  ready: 'Ready for AI search',
-  processing: 'Preparing for AI search',
-  attention: 'Indexing failed',
-};
-const sortableColumns = [['File', 'name'], ['Type', 'documentType'], ['Size', 'sizeBytes'], ['Uploaded', 'createdAt']];
-// The actions stay in view while the table scrolls sideways.
-const actionsStyle = 'sticky right-0 border-l border-border';
-
-export function KnowledgeFileSummary({ files }) {
-  return (
-    <section aria-label="Document summary" className="mb-7">
-      <FactStrip facts={statuses.filter((item) => item.metric).map(({ id, metric }) => ({
-        label: metric,
-        value: files.filter((file) => id === 'all' || getKnowledgeFileStatus(file) === id).length,
-      }))} />
-    </section>
-  );
-}
+// The actions stay in view when the card is too narrow for the table; only then do they need a dividing line.
+// It is a shadow because a collapsed table border scrolls away from a sticky cell.
+const pinnedClass = 'sticky right-0 [@container_(max-width:779px)]:shadow-[-1px_0_0_hsl(var(--border))]';
+const mutedCell = `whitespace-nowrap text-muted-foreground ${listCellClass}`;
 
 const noPublication = () => ({});
 
@@ -97,7 +80,7 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
         <div className="flex w-full gap-2 sm:w-auto">
           <div className="relative min-w-0 flex-1 sm:w-[245px] sm:flex-none">
             <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" aria-label="Search files" placeholder="Search by file name…" value={search}
+            <Input type="search" aria-label="Search files" placeholder="Search files" value={search}
               onChange={(event) => { setSearch(event.target.value); setPage(0); }} className="pl-8" />
           </div>
           <DropdownMenu>
@@ -111,68 +94,74 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
           </DropdownMenu>
         </div>
       </div>
-      <Card className="overflow-hidden">
-        <Table aria-label={tableLabel} className={`table-fixed text-left ${hideCollection ? 'min-w-[820px] sm:min-w-[900px]' : 'min-w-[950px] sm:min-w-[1030px]'}`}>
+      <Card className="overflow-hidden [container-type:inline-size]">
+        <Table aria-label={tableLabel} className="min-w-[780px] table-fixed text-left">
           <colgroup>
-            <col /><col className="w-[92px]" /><col className="w-[84px]" /><col className="w-[118px]" />
-            {!hideCollection && <col className="w-[132px]" />}
-            <col className="w-[186px]" /><col className="w-[170px] sm:w-[262px]" />
+            <col />{!hideCollection && <col className="w-[178px]" />}
+            <col className="w-[84px]" /><col className="w-[116px]" /><col className="w-[112px]" />
+            <col className="w-[72px]" /><col className="w-[78px]" /><col className="w-[78px]" />
           </colgroup>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              {sortableColumns.map(([label, sortKey]) => <SortableFileHeader key={sortKey} label={label}
-                sortKey={sortKey} sortBy={sortBy} direction={direction} onSort={changeSort} className={listHeadClass} />)}
+              <SortableFileHeader label="Name" sortKey="name" sortBy={sortBy} direction={direction} onSort={changeSort} className={listHeadClass} />
               {!hideCollection && <TableHead scope="col" className={listHeadClass}>Collection</TableHead>}
-              <TableHead scope="col" className={listHeadClass}>Processing</TableHead>
-              <TableHead scope="col" aria-label="Actions" className={`z-20 bg-card ${listHeadClass} ${actionsStyle}`} />
+              <SortableFileHeader label="Size" sortKey="sizeBytes" sortBy={sortBy} direction={direction} onSort={changeSort} className={listHeadClass} />
+              <SortableFileHeader label="Uploaded" sortKey="createdAt" sortBy={sortBy} direction={direction} onSort={changeSort} className={listHeadClass} />
+              <TableHead scope="col" className={listHeadClass}>Status</TableHead>
+              <TableHead scope="col" className={listHeadClass}>Read</TableHead>
+              <TableHead scope="col" className={listHeadClass}>Chatbot</TableHead>
+              <TableHead scope="col" aria-label="Actions" className={`z-20 bg-card ${listHeadClass} ${pinnedClass}`} />
             </TableRow>
           </TableHeader>
           <TableBody>
             {pageInfo.items.map((file) => {
               const statusId = getKnowledgeFileStatus(file);
+              const status = knowledgeFileStatuses[statusId];
               const collection = collectionsById.get(file.groupId);
               const indexing = indexingFor(file);
               const supportsReading = canIndexKnowledgeFile(file);
               const readEnabled = supportsReading && (file.vectorization?.enabled === true || statusId !== 'uploaded');
-              const canRetry = statusId === 'attention' && indexing.submit;
+              const failed = statusId === 'attention';
               const publication = publicationFor(file);
-              const requestError = statusId === 'uploaded' || statusId === 'attention' ? indexing.error : publication.error || '';
+              const requestError = statusId === 'uploaded' || failed ? indexing.error : publication.error || '';
               return <TableRow key={file.id} className="group hover:bg-accent focus-within:bg-accent">
-                <th scope="row" className={`align-middle font-medium ${listCellClass}`}>
+                <th scope="row" className={`max-w-0 align-middle font-medium ${listCellClass}`}>
                   <div className="flex min-w-0 items-center gap-2.5">
                     <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <button type="button" aria-label={`View details for ${file.name}`} title={file.name}
                       className="min-w-0 truncate rounded-sm text-left underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={(event) => openPreview(file, event.currentTarget)}>{file.name}</button>
                   </div>
+                  {(requestError || failed) && <p className="ml-[26px] mt-0.5 text-small font-normal text-muted-foreground">
+                    <span role={requestError ? 'alert' : undefined} className="break-words">{requestError || 'This file couldn’t be read.'}</span>{' '}
+                    {failed && indexing.submit && <button type="button" aria-label={`Try again: read ${file.name}`} disabled={indexing.pending}
+                      onClick={indexing.submit} className="whitespace-nowrap rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
+                      Try again
+                    </button>}
+                  </p>}
                 </th>
-                <TableCell className={`whitespace-nowrap text-muted-foreground ${listCellClass}`}>{file.documentType === 'MARKDOWN' ? 'Markdown' : file.documentType || '—'}</TableCell>
-                <TableCell className={`whitespace-nowrap text-muted-foreground ${listCellClass}`}>{formatFileSize(file.sizeBytes) || '—'}</TableCell>
-                <TableCell className={`whitespace-nowrap text-muted-foreground ${listCellClass}`}><time dateTime={file.createdAt || undefined}>{formatKnowledgeFileDate(file.createdAt)}</time></TableCell>
-                {!hideCollection && <TableCell className={`truncate text-muted-foreground ${listCellClass}`} title={collection?.name}>{collection?.name || '—'}</TableCell>}
-                <TableCell className={listCellClass}><StatusDot tone={knowledgeFileStatuses[statusId].tone} className="whitespace-nowrap">{processingLabels[statusId]}</StatusDot></TableCell>
-                <TableCell className={`z-10 bg-card transition-colors group-focus-within:bg-accent group-hover:bg-accent ${listCellClass} ${actionsStyle}`}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_29px_29px] items-center gap-1">
-                    <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                      <div className="flex items-center gap-1">
-                        <FileReadSwitch name={file.name} supported={supportsReading} enabled={readEnabled}
-                          busy={indexing.pending} onRead={indexing.submit} />
-                        {indexing.pending && <Loader2 role="status" aria-label="Starting indexing" className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />}
-                      </div>
-                      {statusId === 'ready' && <div className="flex items-center gap-1">
-                        <FileChatbotSwitch name={file.name} available={!!file.vectorization?.documentId}
-                          enabled={file.vectorization?.published === true} busy={publication.pending}
-                          onChange={publication.submit} />
-                        {publication.pending && <Loader2 role="status" aria-label="Updating chatbot access" className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />}
-                      </div>}
-                      {canRetry && <button type="button" aria-label={`Retry indexing ${file.name}`} disabled={indexing.pending}
-                        onClick={indexing.submit} className="whitespace-nowrap rounded-sm text-left text-small font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50">
-                        Retry indexing
-                      </button>}
-                    </div>
+                {!hideCollection && <TableCell className={`${mutedCell} truncate`} title={collection?.name}>{collection?.name || '—'}</TableCell>}
+                <TableCell className={mutedCell}>{formatFileSize(file.sizeBytes) || '—'}</TableCell>
+                <TableCell className={`${mutedCell} truncate`}><time dateTime={file.createdAt || undefined}>{formatKnowledgeFileDate(file.createdAt)}</time></TableCell>
+                <TableCell className={`whitespace-nowrap ${listCellClass}`}><StatusDot tone={status.tone} title={status.description} className="align-middle">{status.label}</StatusDot></TableCell>
+                <TableCell className={listCellClass}>
+                  <div className="flex items-center gap-1">
+                    <FileReadSwitch hideLabel name={file.name} supported={supportsReading} enabled={readEnabled} busy={indexing.pending} onRead={indexing.submit} />
+                    {indexing.pending && <Loader2 role="status" aria-label="Starting indexing" className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />}
+                  </div>
+                </TableCell>
+                <TableCell className={listCellClass}>
+                  <div className="flex items-center gap-1">
+                    <FileChatbotSwitch hideLabel name={file.name} available={statusId === 'ready' && !!file.vectorization?.documentId}
+                      enabled={file.vectorization?.published === true} busy={publication.pending} onChange={publication.submit} />
+                    {publication.pending && <Loader2 role="status" aria-label="Updating chatbot access" className="h-3 w-3 shrink-0 animate-spin text-muted-foreground" />}
+                  </div>
+                </TableCell>
+                <TableCell className={`z-10 bg-card transition-colors group-focus-within:bg-accent group-hover:bg-accent ${listCellClass} ${pinnedClass} px-2`} data-testid="knowledge-file-actions">
+                  <div className="grid grid-cols-[29px_29px] items-center gap-1">
                     <Button type="button" variant="ghost" size="icon" className="h-control-sm w-control-sm text-muted-foreground" title="Preview file"
                       aria-label={`Preview ${file.name}`} onClick={(event) => openPreview(file, event.currentTarget)}>
-                      <BookOpen aria-hidden="true" className="h-4 w-4" />
+                      <Eye aria-hidden="true" className="h-4 w-4" />
                     </Button>
                     {file.canDelete === true && <Button type="button" variant="ghost" size="icon"
                       className="h-control-sm w-control-sm text-muted-foreground hover:text-destructive"
@@ -181,20 +170,20 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
                       <Trash2 aria-hidden="true" className="h-4 w-4" />
                     </Button>}
                   </div>
-                  {requestError && <p role="alert" className="mt-1 break-words text-tiny text-destructive">{requestError}</p>}
                 </TableCell>
               </TableRow>;
             })}
-            {!pageInfo.items.length && <TableRow><TableCell colSpan={hideCollection ? 6 : 7} className="px-5 py-10 text-center">
+            {!pageInfo.items.length && <TableRow><TableCell colSpan={hideCollection ? 7 : 8} className="px-5 py-10 text-center">
               <p className="text-control font-medium">{hasFilters ? 'No files found' : 'No documents yet'}</p>
               {hasFilters && <Button type="button" variant="outline" size="sm" className="mt-4" onClick={clearFilters}>Clear file filters</Button>}
             </TableCell></TableRow>}
           </TableBody>
         </Table>
-        <AccountFileTablePagination pageInfo={pageInfo} pageSize={pageSize} onPageChange={setPage}
+        {/* A list that fits the smallest page has nothing to page through. */}
+        {(hasFilters || pageInfo.totalItems > SMALLEST_PAGE_SIZE) && <AccountFileTablePagination pageInfo={pageInfo} pageSize={pageSize} onPageChange={setPage}
           onPageSizeChange={(size) => { setPageSize(size); setPage(0); }}>
           {hasFilters && pageInfo.totalItems > 0 && <button type="button" className="rounded-sm text-control font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={clearFilters}>Clear filters</button>}
-        </AccountFileTablePagination>
+        </AccountFileTablePagination>}
       </Card>
       {previewFile && <KnowledgeDocumentPreviewDialog accountId={accountId} file={previewFile}
         collection={collectionsById.get(previewFile.groupId)} indexing={indexingFor(previewFile)} onDeleteFile={onDeleteFile} open
