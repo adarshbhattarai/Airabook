@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Folder } from 'lucide-react';
-import { EmptyState, ErrorState, LoadingState } from '@/components/app/PageStates';
+import { EmptyState, ErrorState } from '@/components/app/PageStates';
 import PageTitle, { PageContent } from '@/components/app/PageTitle';
 import AccountFileDeleteDialog from '@/components/files/AccountFileDeleteDialog';
 import AccountFileFilters from '@/components/files/AccountFileFilters';
-import AccountFilesTable from '@/components/files/AccountFilesTable';
+import AccountFilesTable, { AccountFilesSkeleton } from '@/components/files/AccountFilesTable';
 import FilePreviewDialog from '@/components/files/FilePreviewDialog';
 import FileToBookDialog from '@/components/files/FileToBookDialog';
 import FileUploadControl from '@/components/files/FileUploadControl';
@@ -21,6 +21,7 @@ const MyFiles = () => {
   const { user, appUser } = useAuth();
   const workspace = useWorkspace();
   const accountId = workspace?.account?.id || workspace?.personalAccount?.id || '';
+  const accountPending = !accountId && !!workspace?.accountsPending;
   const { toast } = useToast();
   const [files, setFiles] = useState([]);
   const [filter, setFilter] = useState('all');
@@ -83,7 +84,8 @@ const MyFiles = () => {
     if (!accountId) {
       setFiles([]);
       setPageInfo({ page: 0, size: pageSize, totalItems: 0, totalPages: 0, hasNext: false, hasPrevious: false });
-      setLoading(false);
+      // Until the account is known, keep the placeholder instead of claiming there are no files.
+      setLoading(accountPending);
       return;
     }
     if (invalidSizeRange) {
@@ -122,7 +124,7 @@ const MyFiles = () => {
     } finally {
       if (currentRequestId === requestId.current) setLoading(false);
     }
-  }, [accountId, page, pageSize, sortBy, direction, documentType, filter, minSizeBytes, maxSizeBytes, search, invalidSizeRange]);
+  }, [accountId, accountPending, page, pageSize, sortBy, direction, documentType, filter, minSizeBytes, maxSizeBytes, search, invalidSizeRange]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -199,7 +201,7 @@ const MyFiles = () => {
     {invalidSizeRange && <p role="alert" className="mb-3 text-control text-destructive">Enter a valid size range. The minimum cannot be greater than the maximum.</p>}
 
     <div id="my-files-list">
-      {loading ? <LoadingState label="Loading files…" rows={4} />
+      {loading ? <AccountFilesSkeleton />
         : error ? <ErrorState title="Your files could not be loaded" description={error} onRetry={() => void load()} />
           : totalItems === 0 ? <EmptyState icon={Folder} title={hasActiveFilters ? 'No files match these filters' : 'No files yet'}
             description={hasActiveFilters ? 'Try changing or clearing a filter.' : 'Upload a PDF, Markdown file, or Word document to get started.'} />

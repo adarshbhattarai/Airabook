@@ -111,14 +111,19 @@ test.describe('My files upload', () => {
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(1)).toContainText('Small notes.md');
 
-    await page.getByRole('columnheader', { name: /File/ }).first().getByRole('button').click();
+    await page.getByRole('columnheader', { name: 'Sort by Name' }).getByRole('button').click();
     await expect(rows.nth(1)).toContainText('Big report.pdf');
 
     await page.getByLabel('Search files').fill('small');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toContainText('Small notes.md');
     await page.getByLabel('Search files').fill('');
+    const filterButton = page.getByTestId('file-filter-toggle');
+    await expect(page.getByLabel('File type')).toBeHidden();
+    await filterButton.click();
+    await expect(filterButton).toHaveAttribute('aria-expanded', 'true');
     await page.getByLabel('File type').selectOption('PDF');
+    await expect(filterButton).toHaveText('Filter1');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toContainText('Big report.pdf');
     await page.getByLabel('File type').selectOption('');
@@ -127,8 +132,9 @@ test.describe('My files upload', () => {
     await expect(rows).toHaveCount(2);
     await page.getByLabel('Max size (MB)').fill('0.5');
     await expect(page.getByRole('alert')).toContainText('Enter a valid size range.');
-    await page.getByLabel('Min size (MB)').fill('');
-    await page.getByLabel('Max size (MB)').fill('');
+    await page.getByTestId('file-filter-panel').getByRole('button', { name: 'Clear' }).click();
+    await expect(filterButton).toHaveText('Filter');
+    await expect(page.getByLabel('Min size (MB)')).toHaveValue('');
     await expect(rows).toHaveCount(3);
 
     const tabs = page.getByRole('tablist', { name: 'Filter files' });
@@ -157,7 +163,7 @@ test.describe('My files upload', () => {
     const pdf = page.getByRole('row').filter({ hasText: 'source.pdf' });
     await expect(markdown.getByRole('button', { name: 'Create book from source.md', exact: true })).toBeEnabled();
     const word = page.getByRole('row').filter({ hasText: 'source.docx' });
-    await expect(word.getByText('Stored · not processed')).toBeVisible();
+    await expect(word.getByText('Not read', { exact: true })).toBeVisible();
     await expect(word.getByRole('button', { name: 'Create book from source.docx', exact: true })).toBeDisabled();
     await markdown.getByRole('switch', { name: /^Read / }).click();
     await expect(markdown.getByRole('alert')).toContainText('Please retry');
@@ -168,8 +174,8 @@ test.describe('My files upload', () => {
     await word.getByRole('switch', { name: /^Read / }).click();
     await expect(word.getByRole('switch', { name: /^Read / })).toBeChecked();
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await expect(markdown.getByText('Ready for AI search')).toBeVisible();
-    await expect(word.getByText('Ready for AI search')).toBeVisible();
+    await expect(markdown.getByText('Ready', { exact: true })).toBeVisible();
+    await expect(word.getByText('Ready', { exact: true })).toBeVisible();
     await page.reload();
     await expect(pdf.getByRole('switch', { name: /^Read / })).toBeChecked();
     await expect(pdf.getByRole('switch', { name: /^Read / })).toBeDisabled();
@@ -219,6 +225,47 @@ test.describe('My files upload', () => {
     expect(requests[2]).toEqual({ operation: type === 'PDF' ? 'PDF_TO_BOOK' : 'MARKDOWN_TO_BOOK', destination: { type: 'EXISTING_BOOK', bookId, placement: 'EXISTING_CHAPTER', chapterId }, translation: { enabled: false, sourceLanguage: 'en', targetLanguage: null } });
   });
 
+  test('shows every status in full without sideways scrolling, and explains a failed file', async ({ page }) => {
+    const api = await setupFileApi(page, {});
+    api.files = [['ready', 'READY'], ['busy', 'PROCESSING'], ['failed', 'FAILED'], ['new', 'NOT_STARTED']].map(([id, status]) => ({
+      id, name: `${id}.pdf`, documentType: 'PDF', mimeType: '', sizeBytes: 1024, canDelete: true, createdAt: '2026-11-13T12:00:00Z', vectorization: { status },
+    }));
+    let retried = 0;
+    await page.route('**/files/failed/vectorize', (route) => { retried += 1; return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ status: 'QUEUED' }) }); });
+    await page.setViewportSize({ width: 1211, height: 908 });
+    await signIn(page);
+    await page.goto('/files');
+    const table = page.getByRole('table');
+    const row = (id) => table.getByRole('row').filter({ hasText: `${id}.pdf` });
+    for (const [id, label] of [['ready', 'Ready'], ['busy', 'Processing'], ['failed', 'Failed'], ['new', 'Not read']]) {
+      const status = row(id).getByText(label, { exact: true });
+      await expect(status).toBeVisible();
+      const cell = await status.evaluate((element) => { const td = element.closest('td'); return { needs: td.scrollWidth, has: td.clientWidth }; });
+      expect(cell.needs).toBeLessThanOrEqual(cell.has);
+    }
+    expect(await table.evaluate((element) => element.parentElement.scrollWidth - element.parentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.getByRole('group', { name: 'File list pagination' })).toHaveCount(0);
+
+    await row('failed').getByRole('button', { name: 'Try again: read failed.pdf' }).click();
+    await expect(row('failed').getByText('Processing', { exact: true })).toBeVisible();
+    expect(retried).toBe(1);
+  });
+
+  test('does not claim there are no files before the account is known', async ({ page }) => {
+    const api = await setupFileApi(page, {});
+    api.files = [{ id: 'slow', name: 'Slow account.pdf', documentType: 'PDF', mimeType: '', sizeBytes: 1024 }];
+    await signIn(page);
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    await page.route(/\/api\/v1\/me(?:\?.*)?$/, async (route) => { await held; await route.fallback(); });
+    await page.goto('/files');
+    await expect(page.getByRole('status', { name: 'Loading files…' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('heading', { name: 'No files yet' })).toHaveCount(0);
+    answer();
+    await expect(page.getByRole('row').filter({ hasText: 'Slow account.pdf' })).toBeVisible();
+  });
+
   test('keeps file actions pinned while metadata scrolls underneath on desktop and mobile', async ({ page }) => {
     const api = await setupFileApi(page, {});
     api.files = [{ id: 'sticky-pdf', name: 'Pinned actions.pdf', documentType: 'PDF', mimeType: 'application/pdf', sizeBytes: 1024, canDelete: true }];
@@ -227,7 +274,7 @@ test.describe('My files upload', () => {
     const table = page.getByRole('table');
     const actions = page.getByTestId('file-actions');
     const header = page.getByRole('columnheader', { name: 'File actions', exact: true });
-    for (const width of [1100, 390]) {
+    for (const width of [900, 390]) {
       await page.setViewportSize({ width, height: 900 });
       for (const theme of ['light', 'dark', 'matrix']) {
         await page.evaluate((value) => { document.documentElement.classList.remove('theme-light', 'theme-dark', 'theme-matrix'); document.documentElement.classList.add(`theme-${value}`); }, theme);
@@ -242,6 +289,7 @@ test.describe('My files upload', () => {
         expect(fileAfter.x).toBeLessThan(fileBefore.x - 50);
         expect(Math.abs(heading.x - after.x)).toBeLessThan(2);
         expect(after.x + after.width).toBeLessThanOrEqual(width);
+        expect(await actions.evaluate((element) => getComputedStyle(element).boxShadow)).toContain('-1px 0px 0px');
         expect(await actions.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
       }
       await actions.getByRole('button', { name: 'Create book from Pinned actions.pdf' }).click();
