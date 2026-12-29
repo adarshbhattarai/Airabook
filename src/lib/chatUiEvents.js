@@ -80,6 +80,8 @@ const buildCardId = ({ cardType, payload = {}, fallback = '' }) => {
     || payload.limitType
     || payload.blockedOperation
     || payload.messageId
+    // The same approval arrives with the final event and again with the closing one, so it is known by its action.
+    || (payload.runId && payload.actionId ? `${payload.runId}:${payload.actionId}` : '')
     || fallback;
   return `${cardType || 'CARD'}:${String(candidate || 'default')}`;
 };

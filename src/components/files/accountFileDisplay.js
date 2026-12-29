@@ -24,6 +24,14 @@ export const getProcessingStatus = (file) => {
   return 'Stored · not processed';
 };
 
+/** One word for the Status column; `getProcessingStatus` is the full sentence for its tooltip. */
+export const getProcessingLabel = (file) => {
+  const status = vectorStatus(file);
+  if (status === 'READY' || status === 'COMPLETED') return 'Ready';
+  if (ACTIVE_VECTOR_STATUSES.includes(status)) return 'Processing';
+  return status === 'FAILED' ? 'Failed' : 'Not read';
+};
+
 /** The dot color beside the processing text. */
 export const getProcessingTone = (file) => {
   const status = vectorStatus(file);

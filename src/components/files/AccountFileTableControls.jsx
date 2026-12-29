@@ -4,7 +4,9 @@ import { Button } from '@/components/ui/button';
 import { TableHead } from '@/components/ui/table';
 
 const pageSizes = [10, 25, 50, 100];
+export const SMALLEST_PAGE_SIZE = pageSizes[0];
 
+/** The arrow shows on the sorted column; the others show theirs on hover or keyboard focus. */
 export function SortableFileHeader({ label, sortKey, sortBy, direction, onSort, className }) {
   const active = sortBy === sortKey;
   const Icon = active ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
@@ -14,9 +16,9 @@ export function SortableFileHeader({ label, sortKey, sortBy, direction, onSort, 
       type="button"
       onClick={() => onSort(sortKey)}
       aria-label={active ? `Sort by ${label}, ${ariaSort}` : `Sort by ${label}`}
-      className="inline-flex items-center gap-1.5 rounded-sm text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/sort inline-flex items-center gap-1.5 rounded-sm text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {label}<Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {label}<Icon className={`h-3.5 w-3.5 shrink-0 ${active ? '' : 'opacity-0 transition-opacity group-hover/sort:opacity-100 group-focus-visible/sort:opacity-100'}`} aria-hidden="true" />
     </button>
   </TableHead>;
 }
