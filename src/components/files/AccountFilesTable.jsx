@@ -64,7 +64,7 @@ export default function AccountFilesTable({
               </TableCell>
               <TableCell className={`${mutedCell} truncate`} title={getFileLocation(file)}>{getFileLocation(file)}</TableCell>
               <TableCell className={mutedCell}>{formatFileSize(file.sizeBytes) || '—'}</TableCell>
-              <TableCell className={mutedCell}>{formatDate(file.createdAt)}</TableCell>
+              <TableCell className={`${mutedCell} truncate`}>{formatDate(file.createdAt)}</TableCell>
               <TableCell className={`whitespace-nowrap ${listCellClass}`}>
                 <StatusDot className="align-middle" tone={getProcessingTone(file)} title={getProcessingStatus(file)}>{getProcessingLabel(file)}</StatusDot>
               </TableCell>
