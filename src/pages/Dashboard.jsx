@@ -135,13 +135,13 @@ const Dashboard = () => {
 
           {/* The composer leads the page, then moves below the scrollable conversation. */}
           <div className={cn('w-full shrink-0 px-4', isChatStarted ? 'pb-2.5' : 'pb-14 pt-8 md:pt-[17vh]')}>
-            <div className="mx-auto w-full max-w-[720px]">
+            <div className="isolate mx-auto w-full max-w-[720px]">
               {!isChatStarted && (
-                <div className="mb-5">
-                  <h1 className="text-[29px] font-semibold leading-tight tracking-[-0.024em] text-foreground">
+                <div className="mb-7 text-center">
+                  <h1 className="text-balance text-[32px] font-semibold leading-tight tracking-[-0.024em] text-foreground">
                     What do you want to create?
                   </h1>
-                  <p className="mt-1.5 text-[16px] leading-6 text-muted-foreground">
+                  <p className="mt-1.5 text-balance text-[16px] leading-6 text-muted-foreground">
                     Describe your book idea, and I'll help you bring it to life.
                   </p>
                 </div>

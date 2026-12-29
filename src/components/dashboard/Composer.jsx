@@ -47,7 +47,11 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
   return (
     <form
       onSubmit={onSubmit}
-      className="flex w-full flex-col rounded-dialog border border-input bg-background shadow-sm transition-colors focus-within:border-primary"
+      className={cn(
+        'flex w-full flex-col border border-input bg-background shadow-sm transition-colors',
+        // The glow is for the empty dashboard. In a conversation it would compete with the replies.
+        isChatStarted ? 'rounded-dialog focus-within:border-primary' : 'composer-glow rounded-2xl',
+      )}
     >
       {(selectedBook || conversationId) && (
         <div className="flex flex-wrap gap-1.5 px-3 pt-3">
@@ -129,7 +133,7 @@ const Composer = ({ chat, books, knowledge, uploadAccountId, onSubmit, onSurpris
           disabled={!canSend}
           aria-label={isSubmitting ? 'Thinking...' : 'Send'}
           title="Send"
-          className="shrink-0 max-md:h-10 max-md:w-10"
+          className="shrink-0 rounded-full max-md:h-10 max-md:w-10"
         >
           {isSubmitting
             ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
