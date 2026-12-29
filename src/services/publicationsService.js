@@ -11,7 +11,7 @@ export const PUBLICATIONS_PAGE_SIZE = 9;
 
 const partId = (number) => String(number).padStart(4, '0');
 
-/** One page of the dashboard list, newest first. One extra document tells whether more follow. */
+/** One page of the public list, newest first. One extra document tells whether more follow. */
 export const listPublications = async ({ kind = 'all', cursor = null } = {}) => {
   const snapshot = await getDocs(query(
     collection(firestore, 'publications'),

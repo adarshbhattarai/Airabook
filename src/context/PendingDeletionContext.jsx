@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import UndoMessages from '@/components/undo/UndoMessages';
@@ -6,7 +6,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { LIBRARY_BOOKS_KEY } from '@/lib/queryKeys';
 import { deleteBook } from '@/services/deleteBookService';
-import { getPreferredWorkspaceId } from '@/services/workspaceSelection';
+import { getPreferredWorkspaceId, subscribeToPreferredWorkspace } from '@/services/workspaceSelection';
 
 const nothingPending = { hiddenBookIds: new Set(), requestBookDeletion: () => {} };
 const PendingDeletionContext = createContext(nothingPending);
@@ -23,6 +23,8 @@ export const PendingDeletionProvider = ({ children }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
+  // Switching between two organizations changes only the query of the address, so follow the workspace itself.
+  const workspaceId = useSyncExternalStore(subscribeToPreferredWorkspace, () => getPreferredWorkspaceId(uid));
   // Books waiting for their time to run out. A book stays in `hidden` while and after it is deleted.
   const [waiting, setWaiting] = useState([]);
   const [hidden, setHidden] = useState(() => new Set());
@@ -69,7 +71,6 @@ export const PendingDeletionProvider = ({ children }) => {
 
   // Another workspace, or opening the book itself, keeps the book.
   useEffect(() => {
-    const workspaceId = getPreferredWorkspaceId(uid);
     const openBookId = pathname.match(/^\/book\/([^/]+)/)?.[1];
     const kept = waitingRef.current.filter((book) => (
       book.workspaceId !== workspaceId || pathname.startsWith('/admin') || book.bookId === openBookId
@@ -77,7 +78,7 @@ export const PendingDeletionProvider = ({ children }) => {
     if (!kept.length) return;
     kept.forEach((book) => undo(book.bookId));
     toast({ title: kept.length === 1 ? `“${kept[0].title}” was not deleted` : `${kept.length} books were not deleted` });
-  }, [pathname, toast, uid, undo]);
+  }, [pathname, toast, undo, workspaceId]);
 
   const value = useMemo(() => ({ hiddenBookIds: hidden, requestBookDeletion }), [hidden, requestBookDeletion]);
   return (

@@ -2,6 +2,7 @@ import React from 'react';
 import { BookOpen, Film, Loader2 } from 'lucide-react';
 import PageEditor from '@/components/PageEditor';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useBookFont } from '@/hooks/useBookFont';
 import { activeClipStatus, directClipTitles } from '@/lib/movieClips';
 
 const Placeholder = ({ icon: Icon, spin, title, hint, ...props }) => (
@@ -19,13 +20,14 @@ const clipTitle = (job, directClip) => {
 
 /** The clip of the open page, or the page it is made from. `actions` sits at the end of the tab row. */
 export default function ClipPreview({ workspace, actions }) {
+  useBookFont();
   const { activeEditorTab, setActiveEditorTab, selectedBookId, selectedChapterId, selectedPage, selectedJob, directClip } = workspace;
   return (
     <Tabs variant="pill" value={activeEditorTab} onValueChange={setActiveEditorTab} className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TabsList aria-label="Clip or page">
-          <TabsTrigger className="max-sm:px-2" value="movie" data-testid="movies-editor-movie"><Film aria-hidden="true" className="h-4 w-4" />Clip</TabsTrigger>
-          <TabsTrigger className="max-sm:px-2" value="page" data-testid="movies-editor-page"><BookOpen aria-hidden="true" className="h-4 w-4" />Source page</TabsTrigger>
+          <TabsTrigger value="movie" data-testid="movies-editor-movie"><Film aria-hidden="true" className="h-4 w-4" />Clip</TabsTrigger>
+          <TabsTrigger value="page" data-testid="movies-editor-page"><BookOpen aria-hidden="true" className="h-4 w-4" />Source page</TabsTrigger>
         </TabsList>
         {actions}
       </div>

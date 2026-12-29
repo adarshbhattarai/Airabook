@@ -709,7 +709,7 @@ test.describe('Book editor', () => {
     await expect.poll(async () => sheet.evaluate((element) => [element.offsetWidth, element.offsetHeight])).toEqual([794, 1123]);
     await typeAfterText(page, text(page, 'p1'), ' On paper.');
     const save = saveButton(page, 'p1');
-    await expect.poll(async () => (await save.boundingBox()).height).toBe(46);
+    await expect.poll(async () => (await save.boundingBox()).height).toBe(44);
     expect(await sheet.locator('.editor-action-bar').count()).toBe(0);
     await save.click();
     await expect.poll(() => note('c1', 'p1')).toContain('On paper.');

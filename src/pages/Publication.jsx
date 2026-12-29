@@ -9,14 +9,17 @@ import { LoadError, Status } from '@/components/publish/publicationParts';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
+import { useBookFont } from '@/hooks/useBookFont';
 import { publicationLength } from '@/lib/publications';
 import { getPublication } from '@/services/publicationsService';
 
 /** The public page of a published book or movie. Opens without an account. */
 export default function Publication() {
+  useBookFont();
   const { publicationId } = useParams();
   const { user } = useAuth();
   const { toast } = useToast();
+  const publicList = publicationId.startsWith('movie_') ? { to: '/movies?tab=public', label: 'Public movies' } : { to: '/books?tab=public', label: 'Public books' };
   const { data: publication, isPending, isFetching, isError, refetch } = useQuery({
     queryKey: ['publication', publicationId],
     queryFn: () => getPublication(publicationId),
@@ -33,11 +36,11 @@ export default function Publication() {
 
   const heading = publication && (
     <header>
-      <h1 className="text-balance text-[34px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[42px]">{publication.title}</h1>
+      <h1 className="text-balance text-[32px] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[40px]">{publication.title}</h1>
       <p className="mt-3 text-control text-muted-foreground">
         {publication.kind === 'movie' ? 'Movie' : 'Book'} by {publication.authorName} · {publicationLength(publication.kind, publication.partCount)}
       </p>
-      {publication.description && <p className="mt-4 text-[19px] leading-7">{publication.description}</p>}
+      {publication.description && <p className="mt-4 text-[17px] leading-7">{publication.description}</p>}
     </header>
   );
 
@@ -47,7 +50,7 @@ export default function Publication() {
         <div className="mx-auto flex h-14 max-w-[1000px] items-center justify-between gap-4 px-4 sm:px-8">
           {user ? (
             <Button asChild variant="ghost" className="-ml-3">
-              <Link to="/dashboard"><ArrowLeft aria-hidden="true" className="mr-2 h-4 w-4" />Dashboard</Link>
+              <Link to={publicList.to}><ArrowLeft aria-hidden="true" className="mr-2 h-4 w-4" />{publicList.label}</Link>
             </Button>
           ) : <Link to="/" className="text-section text-foreground">Airabook</Link>}
           <div className="flex items-center gap-2">

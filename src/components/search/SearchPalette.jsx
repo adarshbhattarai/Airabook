@@ -16,7 +16,7 @@ const PaletteItem = ({ item, onPick }) => (
     value={item.id}
     onSelect={() => onPick(item)}
     data-testid={`search-palette-${item.id}`}
-    className="flex min-h-[42px] cursor-pointer items-center gap-3 rounded-[6px] px-2.5 text-body text-foreground data-[selected=true]:bg-selected max-sm:min-h-[46px]"
+    className="flex min-h-[40px] cursor-pointer items-center gap-3 rounded-[6px] px-2.5 text-body text-foreground data-[selected=true]:bg-selected max-sm:min-h-[44px]"
   >
     <span className="flex w-6 shrink-0 justify-center text-muted-foreground">
       {item.book ? <BookCover small book={item.book} className="w-[21px]" /> : <item.icon aria-hidden="true" className="h-icon w-icon" />}
@@ -68,7 +68,7 @@ const SearchPalette = ({ mode, open, onOpenChange }) => {
                   onValueChange={setQuery}
                   placeholder={mode === 'admin' ? 'Go to a page or change the theme' : 'Search or go to a page'}
                   data-testid="search-palette-input"
-                  className="h-[54px] min-w-0 flex-1 border-0 bg-transparent text-[18px] text-foreground !outline-none placeholder:text-muted-foreground"
+                  className="h-[52px] min-w-0 flex-1 border-0 bg-transparent text-[16px] text-foreground !outline-none placeholder:text-muted-foreground"
                 />
                 <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 sm:hidden" aria-label="Close search" onClick={() => onOpenChange(false)}>
                   <X aria-hidden="true" className="h-icon w-icon" />

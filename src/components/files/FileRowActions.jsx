@@ -8,7 +8,7 @@ import { canIndexKnowledgeFile } from '@/components/knowledge/knowledgeFileDispl
 export default function FileRowActions({ file, enabled, busy, failed, error, onRead, onCreateBook, onDelete }) {
   const canCreateBook = ['PDF', 'MARKDOWN'].includes(file.documentType);
   return <div>
-    <div className="grid grid-cols-[minmax(0,1fr)_31px_31px] items-center gap-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_29px_29px] items-center gap-1">
       <div className="flex items-center gap-1">
         <FileReadSwitch name={file.name} supported={canIndexKnowledgeFile(file)} enabled={enabled} busy={busy} onRead={onRead} />
         {busy ? <Loader2 aria-label="Enabling AI reading" className="h-3.5 w-3.5 animate-spin" /> : failed && <button type="button" aria-label={`Retry reading ${file.name}`} title="Retry reading" onClick={onRead} className="rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><RefreshCw className="h-3.5 w-3.5" /></button>}

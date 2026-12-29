@@ -1,5 +1,5 @@
 // End to end on the emulators, with the real functions and security rules: publish a book and its movie
-// from the book header, find them on the dashboard under the chat, open them signed out, update, make
+// from the book header, find them in the public tabs of Books and Movies, open them signed out, update, make
 // private, and delete the book. Spring is not running, so its calls are mocked.
 import { test, expect } from '@playwright/test';
 import { mockPersonalWorkspaceAccess } from './helpers/personal-workspace.mjs';
@@ -48,7 +48,7 @@ const callFunction = async (name, data, token) => {
   return response.json();
 };
 
-test.describe('Publishing to the dashboard', () => {
+test.describe('Publishing books and movies', () => {
   test.describe.configure({ mode: 'serial' });
   test.skip(process.env.PLAYWRIGHT_USE_EMULATOR !== 'true', 'Needs the Firebase emulators with Functions.');
   test.skip(!email || !password, 'Set PLAYWRIGHT_EMAIL and PLAYWRIGHT_PASSWORD to use the seeded emulator account.');
@@ -80,7 +80,7 @@ test.describe('Publishing to the dashboard', () => {
     for (const id of [bookId, strangerBookId]) await deleteDoc(`books/${id}`).catch(() => {});
   });
 
-  test('a published book shows under the chat and opens without an account', async ({ page, browser }) => {
+  test('a published book shows in Public books and opens without an account', async ({ page, browser }) => {
     await signIn(page);
     await openPublish(page);
     await expect(page.getByTestId('publish-kind-movie')).toBeChecked();
@@ -99,11 +99,13 @@ test.describe('Publishing to the dashboard', () => {
     ]);
     expect(JSON.stringify(published)).not.toContain('secret');
 
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('textbox', { name: 'Message Aira' })).toBeInViewport();
+    await page.goto('/books', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('library-tab-public').click();
+    await expect(page).toHaveURL(/\/books\?tab=public$/);
     const card = page.getByTestId(`publication-card-book_${bookId}`);
     await expect(card).toContainText(title);
     await expect(card).toContainText('2 pages');
+    await expect(page.getByTestId(`publication-card-movie_${bookId}`)).toHaveCount(0);
 
     const visitor = await browser.newContext();
     try {
@@ -120,14 +122,15 @@ test.describe('Publishing to the dashboard', () => {
     }
   });
 
-  test('the feed leaves once a chat starts', async ({ page }) => {
+  test('the dashboard has no published list, before or during a chat', async ({ page }) => {
     await page.route('**/api/v1/**', (route) => route.fulfill({ status: 500, body: '' }));
     await signIn(page);
-    await expect(page.getByTestId('published-feed')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Message Aira' })).toBeInViewport();
+    await expect(page.getByText('Made with Airabook')).toHaveCount(0);
     await page.getByRole('textbox', { name: 'Message Aira' }).fill('Write me a story');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('Write me a story')).toBeVisible();
-    await expect(page.getByTestId('published-feed')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="publication-card-"]')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Message Aira' })).toBeInViewport();
   });
 
@@ -144,12 +147,14 @@ test.describe('Publishing to the dashboard', () => {
     expect(clip.url).toContain(`/v0/b/${emulatorBucket}/o/${encodeURIComponent(clipPath)}?alt=media`);
     expect((await fetch(clip.url)).status).toBe(200);
 
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.getByTestId('published-filter-movie').click();
+    await page.goto('/movies', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('library-tab-public').click();
     await expect(page.getByTestId(`publication-card-movie_${bookId}`)).toBeVisible();
     await expect(page.getByTestId(`publication-card-book_${bookId}`)).toHaveCount(0);
     await page.getByTestId(`publication-card-movie_${bookId}`).click();
     await expect(page.getByRole('button', { name: 'Play movie' })).toBeEnabled();
+    await page.getByRole('link', { name: 'Public movies' }).click();
+    await expect(page).toHaveURL(/\/movies\?tab=public$/);
   });
 
   test('edits stay private until an update, which replaces the old copy', async ({ page, browser }) => {

@@ -81,7 +81,7 @@ export default function ChapterSidebar({
           </div>
 
           <div className="flex shrink-0 items-start gap-3 px-4 pb-4 pt-1">
-            {cover && <BookCover small book={{ bookId: book?.id, title: book?.babyName, coverImage: cover }} alt="Cover" className="w-[44px] shrink-0" />}
+            {cover && <BookCover small book={{ bookId: book?.id, title: book?.babyName, coverImage: cover }} alt="Cover" className="w-[42px] shrink-0" />}
             <div className="min-w-0 flex-1">
               <h1 className="line-clamp-2 break-words text-control font-semibold" title={book?.babyName}>{book?.babyName}</h1>
               <p className="mt-0.5 text-tiny text-muted-foreground">{counts}</p>
@@ -156,7 +156,7 @@ export default function ChapterSidebar({
                             }
                           }}
                           onClick={(e) => e.stopPropagation()}
-                          className="h-[27px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small focus:outline-none focus:ring-2 focus:ring-ring"
+                          className="h-[25px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small focus:outline-none focus:ring-2 focus:ring-ring"
                           autoFocus
                         />
                       ) : (
@@ -268,7 +268,7 @@ export default function ChapterSidebar({
                                             }
                                           }}
                                           onClick={(e) => e.stopPropagation()}
-                                          className="h-[27px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                                          className="h-[25px] w-full min-w-0 rounded border border-input bg-background px-1.5 text-small text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                                           placeholder="Page name"
                                           autoFocus
                                         />

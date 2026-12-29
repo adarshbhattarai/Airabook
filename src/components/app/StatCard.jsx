@@ -13,7 +13,7 @@ const StatCard = ({ label, value, helper, icon: Icon, trend, className }) => {
         <p className="text-xs font-semibold text-app-gray-600 uppercase tracking-wide">
           {label}
         </p>
-        <p className="text-[24px] font-semibold text-app-gray-900 leading-tight">
+        <p className="text-[22px] font-semibold text-app-gray-900 leading-tight">
           {value}
         </p>
         {helper && (

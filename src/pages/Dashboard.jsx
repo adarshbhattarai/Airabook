@@ -3,12 +3,10 @@ import { useLocation } from 'react-router-dom';
 import BookIdeas from '@/components/dashboard/BookIdeas';
 import ChatMessage from '@/components/dashboard/ChatMessage';
 import Composer from '@/components/dashboard/Composer';
-import ContinueWriting from '@/components/dashboard/ContinueWriting';
 import DashboardHeaderActions from '@/components/dashboard/DashboardHeaderActions';
 import DashboardTalkView from '@/components/dashboard/DashboardTalkView';
 import Talk3DErrorBoundary from '@/components/dashboard/talk3d/Talk3DErrorBoundary';
 import useWebGLSupport from '@/components/dashboard/talk3d/useWebGLSupport';
-import PublishedFeed from '@/components/publish/PublishedFeed';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import useChatCards from '@/hooks/dashboard/useChatCards';
@@ -116,7 +114,7 @@ const Dashboard = () => {
           <DashboardTalkView initialVisualMode={talkVisualMode} bookId={voiceBookId} />
         )
       ) : (
-        // Before a chat starts, the composer and the published feed scroll together. Afterwards this
+        // Before a chat starts, the composer and the ideas scroll together. Afterwards this
         // wrapper disappears from the layout and only the conversation scrolls.
         <div className={isChatStarted ? 'contents' : 'flex min-h-0 flex-1 flex-col overflow-y-auto'}>
           <div className={isChatStarted ? 'flex-1 overflow-y-auto px-4 py-7' : 'hidden'}>
@@ -140,10 +138,10 @@ const Dashboard = () => {
             <div className="mx-auto w-full max-w-[720px]">
               {!isChatStarted && (
                 <div className="mb-5">
-                  <h1 className="text-[31px] font-semibold leading-tight tracking-[-0.024em] text-foreground">
+                  <h1 className="text-[29px] font-semibold leading-tight tracking-[-0.024em] text-foreground">
                     What do you want to create?
                   </h1>
-                  <p className="mt-1.5 text-[18px] leading-6 text-muted-foreground">
+                  <p className="mt-1.5 text-[16px] leading-6 text-muted-foreground">
                     Describe your book idea, and I'll help you bring it to life.
                   </p>
                 </div>
@@ -157,11 +155,9 @@ const Dashboard = () => {
                 onSurprise={surprise}
                 onNewConversation={handleNewConversation}
               />
-              {!isChatStarted && <ContinueWriting bookCount={books.length} />}
               {!isChatStarted && <BookIdeas onPick={setPrompt} onSurprise={surprise} disabled={composerDisabled} />}
             </div>
           </div>
-          {!isChatStarted && workspace?.mode !== 'enterprise' && <PublishedFeed />}
         </div>
       )}
     </div>

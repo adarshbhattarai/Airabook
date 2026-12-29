@@ -43,6 +43,7 @@ import {
   stripHtml
 } from '@/lib/pageUtils';
 import ManimVideoDialog from '@/components/ManimVideoDialog';
+import { useBookFont } from '@/hooks/useBookFont';
 
 // PageEditor and ChatPanel are imported from separate files
 
@@ -58,6 +59,7 @@ import ManimVideoDialog from '@/components/ManimVideoDialog';
 const ASSISTANT_AUTO_OPEN_WIDTH = { standard: 1360, a4: 1540, scrapbook: 1700 };
 
 const BookDetail = () => {
+  useBookFont();
   const { bookId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();

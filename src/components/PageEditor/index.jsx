@@ -919,6 +919,7 @@ const PageEditor = forwardRef(({
               title="AI Rewrite Suggestion"
               description="Here is the suggested rewrite. You can apply it or discard it."
               text={rewrite.aiPreviewText}
+              bookFont={isFlowingWritingPage}
               actions={[
                 { label: 'Discard', variant: 'outline', onClick: () => rewrite.setAiPreviewOpen(false) },
                 { label: 'Insert at Cursor', variant: 'secondary', onClick: () => rewrite.applyRewrite('insert') },

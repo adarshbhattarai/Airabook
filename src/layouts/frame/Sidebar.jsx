@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import SidebarNav from '@/layouts/frame/SidebarNav';
+import { SIDEBAR_WIDTH, useSidebarWidth } from '@/layouts/frame/useSidebarWidth';
+import { cn } from '@/lib/utils';
 
 const Sidebar = ({ open, onClose, onSearch, mode: suppliedMode }) => {
   const workspace = useWorkspace();
   const mode = suppliedMode || workspace?.mode || 'personal';
   // Initialize from localStorage or default to false (expanded)
-  const [savedCollapsed, setCollapsed] = useState(() => {
+  const [savedCollapsed, setSavedCollapsed] = useState(() => {
     try {
       return localStorage.getItem('sidebarCollapsed') === 'true';
     } catch {
@@ -37,28 +39,53 @@ const Sidebar = ({ open, onClose, onSearch, mode: suppliedMode }) => {
     }
   }, [openInBook]);
 
-  const toggleCollapse = () => {
+  const setCollapsed = (next) => {
     if (bookId) {
-      setOpenInBook(collapsed ? bookId : null);
+      setOpenInBook(next ? null : bookId);
       return;
     }
-    const newState = !collapsed;
-    setCollapsed(newState);
+    setSavedCollapsed(next);
     try {
-      localStorage.setItem('sidebarCollapsed', String(newState));
+      localStorage.setItem('sidebarCollapsed', String(next));
     } catch (e) {
       console.error("Failed to save sidebar state", e);
     }
   };
+  const sidebar = useSidebarWidth({ collapsed, setCollapsed, inBook: !!bookId });
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside
-        className={`hidden md:flex app-sidebar shrink-0 flex-col bg-sidebar border-r border-border transition-[width] duration-200 motion-reduce:transition-none ${collapsed ? 'w-[60px]' : 'w-[244px]'
-          } matrix-surface-soft`}
+        ref={sidebar.panelRef}
+        style={{ width: sidebar.width }}
+        className={cn(
+          'hidden md:flex app-sidebar relative shrink-0 flex-col bg-sidebar border-r border-border matrix-surface-soft',
+          !sidebar.resizing && 'transition-[width] duration-200 motion-reduce:transition-none',
+        )}
       >
-        <SidebarNav collapsed={collapsed} toggleCollapse={toggleCollapse} isMobile={false} mode={mode} onSearch={onSearch} />
+        <SidebarNav collapsed={collapsed} toggleCollapse={() => setCollapsed(!collapsed)} isMobile={false} mode={mode} onSearch={onSearch} />
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          aria-valuenow={sidebar.width}
+          aria-valuemin={SIDEBAR_WIDTH.collapsed}
+          aria-valuemax={SIDEBAR_WIDTH.max}
+          tabIndex={0}
+          title="Drag to resize. Double-click for the normal size."
+          data-testid="sidebar-resize"
+          className="group/edge absolute inset-y-0 -right-[5px] z-30 w-[9px] cursor-col-resize touch-none focus-visible:outline-none"
+          {...sidebar.handleProps}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute inset-y-0 left-[3px] w-0.5 transition-colors group-hover/edge:bg-foreground/30 group-focus-visible/edge:bg-ring',
+              sidebar.resizing && 'bg-foreground/50',
+            )}
+          />
+        </div>
       </aside>
 
       {/* Phone drawer: opens below the header, which stays in view */}

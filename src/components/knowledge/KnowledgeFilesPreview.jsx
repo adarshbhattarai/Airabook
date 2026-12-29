@@ -112,11 +112,11 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
         </div>
       </div>
       <Card className="overflow-hidden">
-        <Table aria-label={tableLabel} className={`table-fixed text-left ${hideCollection ? 'min-w-[890px] sm:min-w-[960px]' : 'min-w-[1020px] sm:min-w-[1110px]'}`}>
+        <Table aria-label={tableLabel} className={`table-fixed text-left ${hideCollection ? 'min-w-[820px] sm:min-w-[900px]' : 'min-w-[950px] sm:min-w-[1030px]'}`}>
           <colgroup>
-            <col /><col className="w-[100px]" /><col className="w-[84px]" /><col className="w-[126px]" />
-            {!hideCollection && <col className="w-[124px]" />}
-            <col className="w-[208px]" /><col className="w-[190px] sm:w-[284px]" />
+            <col /><col className="w-[92px]" /><col className="w-[84px]" /><col className="w-[118px]" />
+            {!hideCollection && <col className="w-[132px]" />}
+            <col className="w-[186px]" /><col className="w-[170px] sm:w-[262px]" />
           </colgroup>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -152,7 +152,7 @@ export default function KnowledgeFilesPreview({ accountId, files, collections, i
                 {!hideCollection && <TableCell className={`truncate text-muted-foreground ${listCellClass}`} title={collection?.name}>{collection?.name || '—'}</TableCell>}
                 <TableCell className={listCellClass}><StatusDot tone={knowledgeFileStatuses[statusId].tone} className="whitespace-nowrap">{processingLabels[statusId]}</StatusDot></TableCell>
                 <TableCell className={`z-10 bg-card transition-colors group-focus-within:bg-accent group-hover:bg-accent ${listCellClass} ${actionsStyle}`}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_31px_31px] items-center gap-1">
+                  <div className="grid grid-cols-[minmax(0,1fr)_29px_29px] items-center gap-1">
                     <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
                       <div className="flex items-center gap-1">
                         <FileReadSwitch name={file.name} supported={supportsReading} enabled={readEnabled}

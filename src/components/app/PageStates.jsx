@@ -6,10 +6,10 @@ import { cn } from '@/lib/utils';
 
 const StateLayout = ({ icon: Icon, title, description, children, className, ...props }) => (
   <div className={cn('flex flex-col items-center px-4 py-12 text-center', className)} {...props}>
-    <span className="mb-4 flex h-[48px] w-[48px] items-center justify-center rounded-card border border-border text-muted-foreground">
+    <span className="mb-4 flex h-[46px] w-[46px] items-center justify-center rounded-card border border-border text-muted-foreground">
       <Icon aria-hidden="true" className="h-5 w-5" />
     </span>
-    <h2 className="text-[19px] font-semibold leading-6 text-foreground">{title}</h2>
+    <h2 className="text-[17px] font-semibold leading-6 text-foreground">{title}</h2>
     {description && <p className="mt-1 max-w-md text-control text-muted-foreground">{description}</p>}
     {children && <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>}
   </div>

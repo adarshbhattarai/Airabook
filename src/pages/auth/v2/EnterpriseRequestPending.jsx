@@ -46,7 +46,7 @@ const EnterpriseRequestPending = () => {
   return (
     <PageContent className="max-w-2xl">
       <div className="text-center">
-        <span className="mx-auto flex h-[48px] w-[48px] items-center justify-center rounded-card border border-border text-muted-foreground"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+        <span className="mx-auto flex h-[46px] w-[46px] items-center justify-center rounded-card border border-border text-muted-foreground"><Icon aria-hidden="true" className="h-5 w-5" /></span>
         <WorkspaceBadge status={requestStatus || "SUBMITTED"} className="mt-4">{state.label}</WorkspaceBadge>
         <h1 className="mt-3 text-title text-foreground">{state.title}</h1>
         <p className="mt-1.5 break-words text-control text-muted-foreground">{request ? <>Your request for <strong className="font-semibold text-foreground">{request.requestedSlug}.airabook.com</strong> is {requestStatus === 'SUBMITTED' ? 'waiting for a System Administrator' : requestStatus === 'UNDER_REVIEW' ? 'being reviewed by a System Administrator' : requestStatus === 'VERIFIED' ? 'verified and awaiting a final decision' : requestStatus === 'APPROVED' ? 'approved' : requestStatus === 'DECLINED' ? 'declined' : 'cancelled'}.</> : 'Your request status is not available yet. Open the workspace hub to refresh it.'}</p>

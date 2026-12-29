@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, dialogCardClass } from '@/components/ui/dialog';
 
 export default function RewriteSuggestionDialog({
@@ -10,6 +11,7 @@ export default function RewriteSuggestionDialog({
   text,
   actions,
   disabled,
+  bookFont = false,
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -21,7 +23,7 @@ export default function RewriteSuggestionDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-card border border-border bg-muted p-4 text-control text-foreground max-h-[60vh] overflow-y-auto whitespace-pre-wrap">
+        <div className={cn('rounded-card border border-border bg-muted p-4 text-control text-foreground max-h-[60vh] overflow-y-auto whitespace-pre-wrap', bookFont && 'font-[family-name:var(--font-book)] text-[15px] leading-[1.65]')}>
           {text}
         </div>
 

@@ -54,7 +54,7 @@ const NotionSuggestionMenu = ({ items, selectedIndex, onItemClick, loadingState 
   return (
     <div
       id="bn-suggestion-menu"
-      className="bn-slash-menu min-w-[320px] max-w-[430px] rounded-2xl border shadow-2xl backdrop-blur"
+      className="bn-slash-menu min-w-[320px] max-w-[360px] rounded-2xl border shadow-2xl backdrop-blur"
     >
       <div className="bn-slash-filter px-3 pt-3 pb-2 border-b text-xs">
         Filter...

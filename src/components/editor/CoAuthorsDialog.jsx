@@ -34,7 +34,7 @@ export default function CoAuthorsDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`${dialogCardClass} max-w-xl`}>
+      <DialogContent className={`${dialogCardClass} max-w-lg`}>
         <DialogHeader className="mb-4">
           <DialogTitle>Manage Co-Authors</DialogTitle>
           <DialogDescription>

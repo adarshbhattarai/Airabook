@@ -5,6 +5,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
+  /* The words of a book, on normal writing pages and in published books. The app around them uses Inter.
+     Loaded by useBookFont. */
+  --font-book: 'Literata', Georgia, serif;
   --background: 0 0% 100%;
   --foreground: 240 5.9% 10%;
   --card: 0 0% 100%;
@@ -398,26 +401,11 @@
   border-color: hsl(var(--border));
 }
 
-:root {
-  /* How much larger the app is than its base sizes in tailwind.config.js. */
-  --size-step: 2px;
-}
-
-/* These keep their base sizes: text on a sheet must not move to another page. */
-.home-page,
-.page-sheet-outer {
-  --size-step: 0px;
-}
-
-.page-sheet-outer {
-  font-size: 15px;
-}
-
 body {
   font-family: 'Inter', sans-serif;
   background: var(--body-background); /* Theme-aware background */
   min-height: 100vh;
-  font-size: calc(15px + var(--size-step));
+  font-size: 15px;
   color: hsl(var(--foreground));
 }
 
@@ -825,7 +813,7 @@ a:focus-visible {
 .movies-code-block {
   margin: 0;
   font-family: "SFMono-Regular", "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  font-size: calc(0.875rem + var(--size-step));
+  font-size: 0.875rem;
   line-height: 1.7;
   color: #0f172a;
   white-space: pre-wrap;
@@ -1266,12 +1254,36 @@ a:focus-visible {
   overflow: visible;
 }
 
-.app-blocknote .bn-default-styles {
-  font-size: calc(16px + var(--size-step));
-}
-
 .page-writing-canvas-flow .app-blocknote .bn-editor {
   padding-inline: var(--writing-content-inset);
+  font-family: var(--font-book);
+  font-size: 18px;
+}
+
+/* The editor sets its line height on each block. */
+.page-writing-canvas-flow .app-blocknote .bn-block-outer {
+  line-height: 1.72;
+}
+
+.page-writing-canvas-flow .app-blocknote [data-content-type='checkListItem'] > input {
+  height: 31px;
+}
+
+/* Headings keep the size they had with 16px text. */
+.page-writing-canvas-flow [data-content-type='heading'] {
+  line-height: 1.35;
+}
+
+.page-writing-canvas-flow [data-content-type='heading']:is(:not([data-level]), [data-level='1']) {
+  --level: 48px;
+}
+
+.page-writing-canvas-flow [data-content-type='heading'][data-level='2'] {
+  --level: 32px;
+}
+
+.page-writing-canvas-flow [data-content-type='heading'][data-level='3'] {
+  --level: 21px;
 }
 
 .page-writing-canvas-warning {
@@ -1307,7 +1319,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 0.5rem 1rem;
-  min-height: calc(41px + var(--size-step));
+  min-height: 41px;
   padding: 0.25rem 1rem;
   border-bottom: 1px solid hsl(var(--border));
   background: hsl(var(--background));
@@ -1320,7 +1332,7 @@ a:focus-visible {
   flex: 1 1 140px;
   min-width: 0;
   color: hsl(var(--muted-foreground));
-  font-size: calc(0.75rem + var(--size-step));
+  font-size: 0.75rem;
 }
 
 .writing-page-actions {
@@ -1333,9 +1345,9 @@ a:focus-visible {
 }
 
 .writing-page-actions .writing-toolbar-btn {
-  height: calc(29px + var(--size-step));
+  height: 29px;
   padding-inline: 0.625rem;
-  font-size: calc(13px + var(--size-step));
+  font-size: 13px;
 }
 
 .writing-page-actions .writing-toolbar-btn.px-0 {
@@ -1348,7 +1360,7 @@ a:focus-visible {
   gap: 0.375rem;
   padding-right: 0.5rem;
   color: hsl(var(--muted-foreground));
-  font-size: calc(12px + var(--size-step));
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -1360,10 +1372,11 @@ a:focus-visible {
 .writing-page-title-input {
   margin: 0;
   color: hsl(var(--foreground));
-  font-size: calc(clamp(1.5rem, 2vw, 2rem) + var(--size-step));
-  font-weight: 600;
+  font-family: var(--font-book);
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  font-weight: 500;
   line-height: 1.3;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
@@ -1400,13 +1413,13 @@ a:focus-visible {
   gap: 0.3rem 1rem;
   margin-top: 0.65rem;
   color: hsl(var(--muted-foreground));
-  font-size: calc(0.75rem + var(--size-step));
+  font-size: 0.75rem;
 }
 
 .writing-length-hint {
   margin-top: 0.75rem;
   color: hsl(var(--muted-foreground));
-  font-size: calc(0.8125rem + var(--size-step));
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
@@ -1416,7 +1429,7 @@ a:focus-visible {
   }
 
   .writing-page-actions .writing-icon-action {
-    width: calc(29px + var(--size-step));
+    width: 29px;
     padding-inline: 0;
   }
 
@@ -1463,7 +1476,7 @@ a:focus-visible {
   background: rgba(255, 255, 255, 0.88);
   color: rgba(71, 85, 105, 0.92);
   box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
-  font-size: calc(11px + var(--size-step));
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 0.45rem 0.8rem;
@@ -2027,8 +2040,8 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(2.25rem + var(--size-step));
-  height: calc(2.25rem + var(--size-step));
+  width: 2.25rem;
+  height: 2.25rem;
   border: 1px solid transparent;
   border-radius: 9999px;
   color: #5b6578;
@@ -2067,8 +2080,8 @@ a:focus-visible {
 }
 
 .dashboard-history-toggle {
-  width: calc(2.25rem + var(--size-step));
-  height: calc(2.25rem + var(--size-step));
+  width: 2.25rem;
+  height: 2.25rem;
   border-radius: 9999px;
   border: 1px solid rgba(24, 24, 27, 0.2);
   background: rgba(255, 255, 255, 0.9);
@@ -2117,7 +2130,7 @@ a:focus-visible {
 }
 
 .dashboard-history-title {
-  font-size: calc(0.78rem + var(--size-step));
+  font-size: 0.78rem;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -2127,7 +2140,7 @@ a:focus-visible {
 
 .dashboard-history-subtitle {
   margin-top: 0.2rem;
-  font-size: calc(0.7rem + var(--size-step));
+  font-size: 0.7rem;
   line-height: 1;
   color: #64748b;
 }
@@ -2164,7 +2177,7 @@ a:focus-visible {
 }
 
 .dashboard-history-item-title {
-  font-size: calc(0.78rem + var(--size-step));
+  font-size: 0.78rem;
   line-height: 1.2;
   font-weight: 600;
   color: #0f172a;
@@ -2172,7 +2185,7 @@ a:focus-visible {
 
 .dashboard-history-item-preview {
   margin-top: 0.28rem;
-  font-size: calc(0.72rem + var(--size-step));
+  font-size: 0.72rem;
   line-height: 1.35;
   color: #475569;
   display: -webkit-box;
@@ -2183,7 +2196,7 @@ a:focus-visible {
 
 .dashboard-history-item-meta {
   margin-top: 0.4rem;
-  font-size: calc(0.66rem + var(--size-step));
+  font-size: 0.66rem;
   color: #64748b;
 }
 
@@ -2192,7 +2205,7 @@ a:focus-visible {
   border-radius: 0.8rem;
   border: 1px dashed rgba(148, 163, 184, 0.34);
   background: rgba(248, 250, 252, 0.75);
-  font-size: calc(0.74rem + var(--size-step));
+  font-size: 0.74rem;
   color: #475569;
   text-align: center;
   display: flex;
@@ -2285,8 +2298,8 @@ a:focus-visible {
 }
 
 .dashboard-talk-3d-keyboard-btn {
-  width: calc(3.8rem + var(--size-step));
-  height: calc(3.8rem + var(--size-step));
+  width: 3.8rem;
+  height: 3.8rem;
   pointer-events: auto;
 }
 
@@ -2323,7 +2336,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(clamp(2.25rem, 4vw, 3.5rem) + var(--size-step));
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
   font-weight: 700;
   color: #f8fafc;
   background: linear-gradient(135deg, #18181b 0%, #0f172a 100%);
@@ -2336,7 +2349,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: calc(clamp(2.25rem, 4vw, 3.5rem) + var(--size-step));
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
   font-weight: 700;
   color: #f8fafc;
   background: linear-gradient(135deg, #18181b 0%, #0f172a 100%);
@@ -2354,8 +2367,8 @@ a:focus-visible {
 }
 
 .dashboard-talk-mic-btn {
-  width: calc(4.25rem + var(--size-step));
-  height: calc(4.25rem + var(--size-step));
+  width: 4.25rem;
+  height: 4.25rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2384,7 +2397,7 @@ a:focus-visible {
 
 .dashboard-talk-status {
   margin: 0;
-  font-size: calc(1.05rem + var(--size-step));
+  font-size: 1.05rem;
   line-height: 1.5;
   font-weight: 700;
   color: #0f172a;
@@ -2392,7 +2405,7 @@ a:focus-visible {
 
 .dashboard-talk-status-sub {
   margin: 0;
-  font-size: calc(0.9rem + var(--size-step));
+  font-size: 0.9rem;
   line-height: 1.5;
   color: #475569;
 }
@@ -2865,12 +2878,12 @@ a:focus-visible {
 /* Responsive typography */
 @media (max-width: 640px) {
   h1 {
-    font-size: calc(2.5rem + var(--size-step));
+    font-size: 2.5rem;
     line-height: 1.2;
   }
   
   h2 {
-    font-size: calc(2rem + var(--size-step));
+    font-size: 2rem;
     line-height: 1.3;
   }
 }
@@ -2941,7 +2954,7 @@ a:focus-visible {
   border: 0;
   border-bottom-left-radius: 0.75rem;
   border-bottom-right-radius: 0.75rem;
-  font-size: calc(1rem + var(--size-step));
+  font-size: 1rem;
   line-height: 1.6;
   min-height: 200px !important;
   overflow: visible;
@@ -2953,7 +2966,7 @@ a:focus-visible {
   min-height: 200px !important;
   padding: 0.75rem 1rem;
   overflow-y: visible;
-  font-size: calc(1rem + var(--size-step));
+  font-size: 1rem;
   line-height: 1.6;
   color: rgb(15 23 42 / 1);
 }
@@ -2973,7 +2986,7 @@ a:focus-visible {
 }
 
 .reflection-rich-view {
-  font-size: calc(1rem + var(--size-step));
+  font-size: 1rem;
   line-height: 1.6;
   color: rgb(15 23 42 / 1);
 }
@@ -3018,26 +3031,26 @@ a:focus-visible {
 
 /* The writing companion opens alongside the manuscript; ideas are requested on demand. */
 .chapter-writing-overview { max-width: 42rem; margin: 0 auto; padding: clamp(3rem, 8vh, 7rem) 2rem; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.book-assistant-launcher { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 45; gap: .6rem; height: calc(37px + var(--size-step)); padding: 0 .9rem; border-radius: 10px; box-shadow: 0 6px 24px hsl(var(--foreground) / .15); }
+.book-assistant-launcher { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 45; gap: .6rem; height: 37px; padding: 0 .9rem; border-radius: 10px; box-shadow: 0 6px 24px hsl(var(--foreground) / .15); }
 .book-assistant-panel { width: var(--assistant-width, 358px); max-width: calc(100vw - 2rem); height: 100%; align-self: stretch; margin: 0; border-left: 1px solid hsl(var(--border)); overflow: hidden; z-index: 40; }
-.book-assistant-header { display: flex; min-height: calc(41px + var(--size-step)); align-items: center; justify-content: space-between; gap: .75rem; padding: .25rem .5rem .25rem 1rem; }
+.book-assistant-header { display: flex; min-height: 41px; align-items: center; justify-content: space-between; gap: .75rem; padding: .25rem .5rem .25rem 1rem; }
 .book-assistant-context-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; padding: 0 1rem .65rem; }
-.book-assistant-context-picker { display: flex; align-items: center; gap: .4rem; max-width: 100%; min-width: 0; padding: .35rem .5rem; border: 1px solid hsl(var(--border)); border-radius: .45rem; font-size: calc(.75rem + var(--size-step)); text-align: left; color: hsl(var(--foreground)); transition: background 150ms; }
+.book-assistant-context-picker { display: flex; align-items: center; gap: .4rem; max-width: 100%; min-width: 0; padding: .35rem .5rem; border: 1px solid hsl(var(--border)); border-radius: .45rem; font-size: .75rem; text-align: left; color: hsl(var(--foreground)); transition: background 150ms; }
 .book-assistant-context-picker:hover { background: hsl(var(--muted) / .6); }
 .book-assistant-context-picker:focus-visible, .book-assistant-prompt:focus-visible, .book-assistant-tabs button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
-.book-assistant-context-mode { font-size: calc(.75rem + var(--size-step)); color: hsl(var(--muted-foreground)); }
+.book-assistant-context-mode { font-size: .75rem; color: hsl(var(--muted-foreground)); }
 .assistant-context-menu { background: hsl(var(--card)); color: hsl(var(--foreground)); border-color: hsl(var(--border)); z-index: 80; }
-.assistant-context-menu [role="menuitem"] { gap: .25rem; padding: .55rem .6rem; font-size: calc(.75rem + var(--size-step)); }
+.assistant-context-menu [role="menuitem"] { gap: .25rem; padding: .55rem .6rem; font-size: .75rem; }
 .book-assistant-tabs { display: flex; align-items: center; gap: 1.15rem; padding: 0 1rem; border-bottom: 1px solid hsl(var(--border)); }
-.book-assistant-tabs button { display: flex; align-items: center; gap: .4rem; padding: .6rem 0; border-bottom: 2px solid transparent; color: hsl(var(--muted-foreground)); font-size: calc(.75rem + var(--size-step)); font-weight: 500; }
+.book-assistant-tabs button { display: flex; align-items: center; gap: .4rem; padding: .6rem 0; border-bottom: 2px solid transparent; color: hsl(var(--muted-foreground)); font-size: .75rem; font-weight: 500; }
 .book-assistant-tabs button[aria-selected="true"] { color: hsl(var(--foreground)); border-bottom-color: hsl(var(--primary)); }
 .book-assistant-content { padding: 1rem; scrollbar-width: thin; scrollbar-color: hsl(var(--border)) transparent; }
 .book-assistant-welcome { padding: 1rem 0; }
-.book-assistant-prompt { padding: .3rem .6rem; border: 1px solid hsl(var(--border)); border-radius: 7px; text-align: left; font-size: calc(.8125rem + var(--size-step)); color: hsl(var(--foreground)); transition: background 150ms ease; }
+.book-assistant-prompt { padding: .3rem .6rem; border: 1px solid hsl(var(--border)); border-radius: 7px; text-align: left; font-size: .8125rem; color: hsl(var(--foreground)); transition: background 150ms ease; }
 .book-assistant-prompt:hover { background: hsl(var(--accent)); }
-.book-assistant-message { min-width: 0; font-size: calc(.875rem + var(--size-step)); line-height: 1.6; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
+.book-assistant-message { min-width: 0; font-size: .875rem; line-height: 1.6; margin-bottom: 1.5rem; overflow-wrap: anywhere; }
 .book-assistant-message-user { display: flex; flex-direction: column; align-items: flex-end; }
-.book-assistant-message-context { color: hsl(var(--muted-foreground)); font-size: calc(.75rem + var(--size-step)); margin-bottom: .3rem; }
+.book-assistant-message-context { color: hsl(var(--muted-foreground)); font-size: .75rem; margin-bottom: .3rem; }
 .book-assistant-user-text { max-width: 88%; padding: .5rem .75rem; background: hsl(var(--muted)); border-radius: 10px; }
 .book-assistant-answer > * + * { margin-top: .75rem; }
 .book-assistant-answer :is(h1, h2, h3, h4) { font-size: 1em; font-weight: 600; line-height: 1.4; }
@@ -3048,7 +3061,7 @@ a:focus-visible {
 .book-assistant-answer ol { list-style: decimal; }
 .book-assistant-answer li + li { margin-top: .35rem; }
 .book-assistant-answer a { text-decoration: underline; text-underline-offset: 2px; color: hsl(var(--primary)); }
-.book-assistant-answer code { font-size: calc(.75rem + var(--size-step)); background: hsl(var(--muted)); border-radius: .2rem; padding: .1rem .25rem; }
+.book-assistant-answer code { font-size: .75rem; background: hsl(var(--muted)); border-radius: .2rem; padding: .1rem .25rem; }
 .book-assistant-answer pre { overflow-x: auto; padding: .75rem; border-radius: .4rem; background: hsl(var(--muted)); }
 /* Dashboard answers are a little larger. A single line break in the text stays one, as before. */
 .chat-answer :is(h1, h2) { font-size: 1.1em; }
@@ -3068,7 +3081,7 @@ a:focus-visible {
 .book-assistant-composer { padding: .5rem .85rem .85rem; }
 .book-assistant-input-wrap { border: 1px solid hsl(var(--input)); background: transparent; border-radius: 10px; }
 .book-assistant-input-wrap:focus-within { border-color: hsl(var(--ring) / .6); box-shadow: 0 0 0 2px hsl(var(--ring) / .06); }
-.book-assistant-input { min-height: 3.5rem; max-height: 10rem; resize: vertical; border: 0; border-radius: .75rem; background: transparent; box-shadow: none; font-size: calc(.8125rem + var(--size-step)); padding: .7rem; }
+.book-assistant-input { min-height: 3.5rem; max-height: 10rem; resize: vertical; border: 0; border-radius: .75rem; background: transparent; box-shadow: none; font-size: .8125rem; padding: .7rem; }
 .book-assistant-input-wrap .book-assistant-input:focus-visible { outline: none; box-shadow: none; }
 .chapter-ideas-list [aria-label="Refresh chapter suggestions"] { border: 0; background: transparent; color: hsl(var(--muted-foreground)); }
 .chapter-ideas-list [data-testid="chapter-suggestion-item"] { border: 0; border-bottom: 1px solid hsl(var(--border) / .7); border-radius: 0; padding: .8rem .25rem; line-height: 1.6; background: transparent; color: hsl(var(--foreground)); }
@@ -3078,14 +3091,14 @@ a:focus-visible {
 @media (max-width: 640px) { .book-assistant-panel { left: 0; width: 100% !important; max-width: none; border-left: 0; box-shadow: none; } .book-assistant-launcher { right: 1rem; bottom: 1rem; } }
 
 /* Pages of a published book. Their HTML carries no classes, so the text styles live here. */
-.publication-page { font-size: calc(1.125rem + var(--size-step)); line-height: 1.7; overflow-wrap: anywhere; }
+.publication-page { font-family: var(--font-book); font-size: 1.125rem; line-height: 1.7; overflow-wrap: anywhere; }
 .publication-page p + p,
 .publication-page :is(ul, ol, blockquote, pre, table, figure, img, video) + p,
 .publication-page :is(ul, ol, blockquote, pre, table, figure, img, video) { margin-top: 1rem; }
 .publication-page :is(h1, h2, h3, h4, h5, h6) { margin: 2rem 0 0.75rem; font-weight: 600; line-height: 1.3; }
 .publication-page > :first-child { margin-top: 0; }
-.publication-page :is(h1, h2) { font-size: calc(1.375rem + var(--size-step)); }
-.publication-page h3 { font-size: calc(1.1875rem + var(--size-step)); }
+.publication-page :is(h1, h2) { font-size: 1.375rem; }
+.publication-page h3 { font-size: 1.1875rem; }
 .publication-page ul { list-style: disc; padding-left: 1.5rem; }
 .publication-page ol { list-style: decimal; padding-left: 1.5rem; }
 .publication-page a { color: hsl(var(--primary)); text-decoration: underline; }
