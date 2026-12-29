@@ -11,16 +11,20 @@ export const bookCoverPalette = (bookId = '') => (
   COVER_PALETTES[Array.from(bookId).reduce((sum, char) => sum + char.charCodeAt(0), 0) % COVER_PALETTES.length]
 );
 
-// Background and text color of the covers on Books.
+// Background and text color of the covers on Books. bookCoverArt.js has one drawing for each, in this order.
 const COVER_COLORS = [
   ['#f6c667', '#173f3b'], ['#1e6fb8', '#ffffff'], ['#bfe0e8', '#1b3a57'], ['#f3b7c2', '#5a1230'],
   ['#173f3b', '#ffffff'], ['#c8371f', '#fff4e2'], ['#2b2150', '#ffffff'], ['#8fc9a3', '#15382a'],
 ];
 
+/** Which of the covers a book without a cover image gets. */
+export const bookCoverIndex = (bookId = '') => (
+  Array.from(bookId).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0) % COVER_COLORS.length
+);
+
 /** Colors for a book without a cover image, picked by its id so they never change. Nothing is saved. */
 export const bookCoverColors = (bookId = '') => {
-  const hash = Array.from(bookId).reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0);
-  const [backgroundColor, color] = COVER_COLORS[hash % COVER_COLORS.length];
+  const [backgroundColor, color] = COVER_COLORS[bookCoverIndex(bookId)];
   return { backgroundColor, color };
 };
 

@@ -6,6 +6,8 @@ import { useBookAccount } from './helpers/book-account.mjs';
 test.describe('Undo after deleting a book', () => {
   test.skip(process.env.PLAYWRIGHT_USE_EMULATOR !== 'true', 'Needs the Firebase emulators.');
   test.setTimeout(60_000);
+  // Tall enough that the messages at the bottom don't cover a book's menu.
+  test.use({ viewport: { width: 1280, height: 1000 } });
   const chapters = [{ id: 'c1', title: 'One', pages: [{ id: 'p1', name: 'First' }] }];
   const account = useBookAccount('delete-undo', [
     { id: 'a', title: 'Harbour notes', day: 3, chapters }, { id: 'b', title: 'How tides work', day: 2, chapters }, { id: 'c', title: 'Naming the stars', day: 1 },

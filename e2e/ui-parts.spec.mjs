@@ -189,3 +189,16 @@ test('page title, empty, error and loading parts', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByTestId('page-content')).toHaveCSS('padding', '24px 16px');
 });
+
+test('text is smooth and icons use the lighter line, except where a part sets its own', async ({ page }) => {
+  await open(page, 'light');
+  await expect(page.locator('body')).toHaveCSS('-webkit-font-smoothing', 'antialiased');
+  await page.getByRole('checkbox').first().click();
+  const strokes = await page.locator('svg[stroke-width]').evaluateAll((icons) => icons.map((icon) => [icon.getAttribute('stroke-width'), getComputedStyle(icon).strokeWidth]));
+  expect(new Set(strokes.map(([own]) => own))).toEqual(new Set(['2', '3']));
+  for (const [own, shown] of strokes) expect(shown).toBe(own === '2' ? '1.75px' : `${own}px`);
+  // The spacing of buttons and fields follows the page.
+  const spacing = await page.locator('body').evaluate((body) => getComputedStyle(body).letterSpacing);
+  expect(spacing).toBe('-0.09px');
+  await expect(page.getByLabel('Name')).toHaveCSS('letter-spacing', spacing);
+});

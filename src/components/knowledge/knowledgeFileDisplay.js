@@ -1,10 +1,10 @@
 export const knowledgeFileTypes = { PDF: 'PDF document', DOCX: 'Word document', MARKDOWN: 'Markdown' };
 
 export const knowledgeFileStatuses = {
-  uploaded: { label: 'Uploaded', tone: 'info', description: 'This document is stored in the collection.' },
+  uploaded: { label: 'Not read', tone: 'neutral', description: 'This document is stored in the collection.' },
   ready: { label: 'Ready', tone: 'success', description: 'This document is ready for AI search.' },
   processing: { label: 'Processing', tone: 'warning', description: 'This document is being prepared for AI search.' },
-  attention: { label: 'Needs attention', tone: 'danger', description: 'Preparing this document for AI search failed.' },
+  attention: { label: 'Failed', tone: 'danger', description: 'Preparing this document for AI search failed.' },
 };
 
 export const canIndexKnowledgeFile = (file) => ['PDF', 'MARKDOWN', 'DOCX'].includes(file.documentType);
