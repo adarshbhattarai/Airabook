@@ -89,6 +89,8 @@ export const WorkspaceProvider = ({ children }) => {
   return <WorkspaceContext.Provider value={{
     account, personalAccount, actorUser: profile?.user, mode, pathFor,
     loading: needsResolution && access.isPending,
+    // True until the first answer about the user's accounts, also outside an enterprise workspace.
+    accountsPending: access.isPending,
     error: needsResolution ? blockingError?.message ?? null : null,
     retry: () => access.refetch(),
     refreshAccess: () => access.refetch({ throwOnError: true }),
