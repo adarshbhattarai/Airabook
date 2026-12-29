@@ -25,6 +25,7 @@ import {
   formatCredits,
   formatDuration,
   isClip,
+  isIdeaMovie,
   isMovieEditable,
   isOutputOutdated,
   itemDuration,
@@ -72,6 +73,7 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
 
   const ids = { bookId, movieId: movie.movieId };
   const { items, status } = movie;
+  const fromIdea = isIdeaMovie(movie);
   const own = movie.createdBy === user?.uid;
   const editable = own && isMovieEditable(movie);
   const bookTitle = appUser?.accessibleBookIds?.find((book) => book?.bookId === bookId)?.title || 'Book';
@@ -87,7 +89,7 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
   const missingLines = items.some((item) => item.kind !== 'TITLE' && !item.narration);
   const editsParts = editable && canEditParts(formats);
   // A video that was finished once is edited part by part, so its plan is not written again.
-  const planned = movie.sourceKind === 'BOOK' && !movie.output && !items.some((item) => item.clipJobId);
+  const planned = movie.sourceKind !== 'CLIPS' && !movie.output && !items.some((item) => item.clipJobId);
 
   /** Every button goes through here: one change at a time, and the server's answer replaces what is shown and is returned. */
   const run = async (name, action) => {
@@ -134,10 +136,10 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <Button asChild variant="ghost" size="sm" className="-ml-2.5 mb-3 gap-1.5 text-muted-foreground">
-            <Link to={`/movies?${new URLSearchParams({ bookId })}`}><ArrowLeft aria-hidden="true" className="h-4 w-4" />Videos from {bookTitle}</Link>
+            <Link to={fromIdea ? '/movies' : `/movies?${new URLSearchParams({ bookId })}`}><ArrowLeft aria-hidden="true" className="h-4 w-4" />{fromIdea ? 'Movie library' : `Videos from ${bookTitle}`}</Link>
           </Button>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <h1 className="break-words text-title text-foreground">{movie.title || bookTitle}</h1>
+            <h1 className="break-words text-title text-foreground">{movie.title || (fromIdea ? 'New video' : bookTitle)}</h1>
             <MovieStatusPill status={movieStatus(status)} data-testid="movie-status" />
           </div>
         </div>
@@ -190,7 +192,7 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
       )}
 
       {status === 'PLANNING' && (
-        <MovieProgress title="Planning your video">Airabook is reading the pages and picking the ones worth showing. You can leave this page.</MovieProgress>
+        <MovieProgress title="Planning your video">{fromIdea ? 'Airabook is writing the script and choosing the scenes.' : 'Airabook is reading the pages and picking the ones worth showing.'} You can leave this page.</MovieProgress>
       )}
       {status === 'RENDERING' && (
         <MovieProgress title={`${readyClips} of ${clips.length} clips done`} value={clips.length ? Math.round((readyClips / clips.length) * 100) : 0}>
@@ -282,7 +284,7 @@ const MovieView = ({ bookId, movie, setMovie, reload }) => {
             )}
             {movie.brief?.summary && (
               <section className={card}>
-                <h2 className="text-control font-medium text-foreground">How Airabook read your book</h2>
+                <h2 className="text-control font-medium text-foreground">How Airabook read your {fromIdea ? 'idea' : 'book'}</h2>
                 <p className="mt-1 text-control text-muted-foreground">{movie.brief.summary}</p>
               </section>
             )}
@@ -312,7 +314,7 @@ export default function MovieDetail() {
           {loading || !error ? <LoadingState label="Loading video…" /> : (
             <ErrorState title="This video could not be opened" description={error.message}>
               <Button variant="outline" onClick={() => reload()}>Try again</Button>
-              <Button variant="appPrimary" asChild><Link to={`/movies?${new URLSearchParams({ bookId })}`}>Back to videos</Link></Button>
+              <Button variant="appPrimary" asChild><Link to="/movies">Back to videos</Link></Button>
             </ErrorState>
           )}
         </div>

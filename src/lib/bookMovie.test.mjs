@@ -37,6 +37,18 @@ test('a finished movie plays, and Edit opens its timeline', () => {
   assert.equal(more.editHref, bookMovieClipsUrl('book-1'));
 });
 
+test('a movie made from an idea never leads to a book', () => {
+  for (const summary of [undefined, { state: 'NONE', movies: [] }, { state: 'IN_PROGRESS', activeClips: 2, movies: [], unfinishedMovie: null }]) {
+    const action = bookMovieAction('movie_1', summary, 'mov_1');
+    assert.equal(action.href, '/movies/movie_1/mov_1');
+    assert.equal(action.actionLabel, 'Open movie');
+    assert.equal(action.editHref, null);
+  }
+  const planned = bookMovieAction('movie_1', { state: 'NONE', movies: [], unfinishedMovie: { movieId: 'mov_1', status: 'AWAITING_APPROVAL' } }, 'mov_1');
+  assert.equal(planned.actionLabel, 'Review plan');
+  assert.equal(bookMovieAction('movie_1', { movies: [{ movieId: 'mov_1', own: true }] }, 'mov_1').state, 'ready');
+});
+
 test('page clips alone are not a movie', () => {
   const action = bookMovieAction('book-1', { state: 'READY', readyPages: 3, totalClips: 3, movies: [] });
   assert.equal(action.state, 'none');

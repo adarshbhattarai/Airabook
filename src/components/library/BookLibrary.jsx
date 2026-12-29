@@ -21,7 +21,8 @@ const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, ske
   const panelId = useId();
   const list = lists[scope];
   const pager = list?.pager;
-  const tabs = [...TABS, { scope: 'public', label: publicKind === 'movie' ? 'Public movies' : 'Public books' }];
+  const movies = publicKind === 'movie';
+  const tabs = [...TABS.map((item) => (movies && item.scope === 'owned' ? { ...item, label: 'My library' } : item)), { scope: 'public', label: movies ? 'Public movies' : 'Public books' }];
   const tab = tabs.find((item) => item.scope === scope);
 
   const turnPage = async (turn) => {
@@ -70,7 +71,7 @@ const BookLibrary = ({ lists, scope, onScopeChange, pageSize, gridClassName, ske
           <p data-testid="library-range" aria-live="polite" className="text-control text-muted-foreground">
             {list.nextFailed
               ? 'The next page could not be loaded. Try again.'
-              : `${pager.first}–${pager.last} of ${list.listedTotal} books`}
+              : `${pager.first}–${pager.last} of ${list.listedTotal}${movies ? '' : ' books'}`}
           </p>
           <div className="flex items-center gap-3">
             <Button

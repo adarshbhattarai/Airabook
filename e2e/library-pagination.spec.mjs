@@ -163,7 +163,7 @@ test.describe('Library pagination', () => {
     await page.goto('/movies');
     await expect(cards(page)).toHaveCount(9);
     await page.getByTestId('library-next').click();
-    await expect(page.getByTestId('library-range')).toHaveText('10–18 of 19 books');
+    await expect(page.getByTestId('library-range')).toHaveText('10–18 of 19');
     await page.getByTestId(`movies-book-card-${bookIdAt(9)}`).click();
     await expect(page.getByTestId('movies-workspace-shell')).toContainText('Library book 10');
   });

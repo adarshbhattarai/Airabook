@@ -10,6 +10,11 @@ test('a library book prefers the book document over the user document entry', ()
   assert.deepEqual(book, { bookId: 'b1', ownerId: 'u1', title: 'New title', coverImage: 'book.png', published: true, updatedAt: 5 });
 });
 
+test('only the hidden book of a movie made from an idea carries its movie', () => {
+  assert.equal(toLibraryBook('b1', { kind: 'MOVIE', movieId: 'm1' }).movieId, 'm1');
+  assert.equal('movieId' in toLibraryBook('b1', { movieId: 'm1' }), false);
+});
+
 test('a library book falls back to the user document entry, then to defaults', () => {
   assert.equal(toLibraryBook('b1', {}, { title: 'Entry', coverImage: 'media.png' }).coverImage, 'media.png');
   assert.deepEqual(toLibraryBook('b1'), {

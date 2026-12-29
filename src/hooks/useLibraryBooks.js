@@ -8,17 +8,17 @@ import { LIBRARY_BOOKS_KEY } from '@/lib/queryKeys';
 
 /**
  * One page at a time of the books a user owns (`owned`) or co-authors (`shared`). Pages already
- * visited come from memory, so going back costs no reads.
+ * visited come from memory, so going back costs no reads. `movies` also lists own movies made from an idea.
  */
-export const useLibraryBooks = ({ scope, pageSize }) => {
+export const useLibraryBooks = ({ scope, pageSize, movies = false }) => {
   const { user, appUser } = useAuth();
   const { hiddenBookIds } = usePendingDeletion();
   const uid = user?.uid;
   const [pageIndex, setPageIndex] = useState(0);
 
   const query = useInfiniteQuery({
-    queryKey: [LIBRARY_BOOKS_KEY, uid, scope, pageSize],
-    queryFn: ({ pageParam }) => fetchLibraryBooksPage({ uid, scope, pageSize, cursor: pageParam }),
+    queryKey: [LIBRARY_BOOKS_KEY, uid, scope, pageSize, movies],
+    queryFn: ({ pageParam }) => fetchLibraryBooksPage({ uid, scope, pageSize, movies, cursor: pageParam }),
     initialPageParam: null,
     getNextPageParam: (lastPage) => lastPage.cursor,
     enabled: !!uid,

@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { canEditParts, formatCredits, itemKind } from '@/lib/movies';
+import { canEditParts, formatCredits, isIdeaMovie, itemKind } from '@/lib/movies';
 import { listBookPages } from '@/services/bookPagesService';
 import { listClipPages } from '@/services/moviesService';
 
@@ -72,6 +72,7 @@ const CardForm = ({ disabled, onAdd }) => {
 /** Every way to add a part, and where it goes. */
 const AddPart = ({ afterItemId, onAdd, ...lists }) => {
   const { items } = lists.movie;
+  const fromBook = !isIdeaMovie(lists.movie);
   const [after, setAfter] = useState(afterItemId ?? items.at(-1)?.itemId ?? '');
   const add = (part) => onAdd(part, after);
   return (
@@ -81,13 +82,13 @@ const AddPart = ({ afterItemId, onAdd, ...lists }) => {
         <option value="">At the start</option>
         {items.map((item, index) => <option key={item.itemId} value={item.itemId}>After {index + 1}. {item.title}</option>)}
       </NativeSelect>
-      <Tabs defaultValue="pages" className="mt-4">
+      <Tabs defaultValue={fromBook ? 'pages' : 'describe'} className="mt-4">
         <TabsList aria-label="What to add">
-          <TabsTrigger value="pages">From a page</TabsTrigger>
+          {fromBook && <TabsTrigger value="pages">From a page</TabsTrigger>}
           <TabsTrigger value="describe" data-testid="movie-add-tab-describe">Describe it</TabsTrigger>
           <TabsTrigger value="card" data-testid="movie-add-tab-card">Text card</TabsTrigger>
         </TabsList>
-        <TabsContent value="pages" className="pt-0"><AddPageLists {...lists} onAdd={add} /></TabsContent>
+        {fromBook && <TabsContent value="pages" className="pt-0"><AddPageLists {...lists} onAdd={add} /></TabsContent>}
         <TabsContent value="describe"><DescribeForm formats={lists.formats} disabled={lists.disabled} onAdd={add} /></TabsContent>
         <TabsContent value="card"><CardForm disabled={lists.disabled} onAdd={add} /></TabsContent>
       </Tabs>

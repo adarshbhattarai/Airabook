@@ -43,9 +43,9 @@ export const PendingDeletionProvider = ({ children }) => {
 
   const show = useCallback((bookId) => setHidden((ids) => new Set([...ids].filter((id) => id !== bookId))), []);
 
-  const requestBookDeletion = useCallback(({ bookId, title }) => {
+  const requestBookDeletion = useCallback(({ bookId, title, movie = false }) => {
     if (waitingRef.current.some((item) => item.bookId === bookId)) return;
-    waitingRef.current = [...waitingRef.current, { bookId, title, workspaceId: getPreferredWorkspaceId(uid) }];
+    waitingRef.current = [...waitingRef.current, { bookId, title, movie, workspaceId: getPreferredWorkspaceId(uid) }];
     setWaiting(waitingRef.current);
     setHidden((ids) => new Set(ids).add(bookId));
   }, [uid]);
@@ -60,24 +60,24 @@ export const PendingDeletionProvider = ({ children }) => {
       const deletion = lastDeletion.current.catch(() => {}).then(() => deleteBook({ bookId, uid }));
       lastDeletion.current = deletion;
       await deletion;
-      toast({ title: 'Book Deleted', description: `"${book.title}" and all its content have been permanently deleted.` });
+      toast({ title: book.movie ? 'Movie deleted' : 'Book Deleted', description: `"${book.title}" and all its content have been permanently deleted.` });
       queryClient.invalidateQueries({ queryKey: [LIBRARY_BOOKS_KEY] });
     } catch (error) {
       console.error('Error deleting book:', error);
       show(bookId);
-      toast({ title: 'Delete Error', description: 'Failed to delete the book. Please try again.', variant: 'destructive' });
+      toast({ title: 'Delete Error', description: `Failed to delete the ${book.movie ? 'movie' : 'book'}. Please try again.`, variant: 'destructive' });
     }
   }, [claim, queryClient, show, toast, uid]);
 
-  // Another workspace, or opening the book itself, keeps the book.
+  // Another workspace, or opening the book or movie itself, keeps it.
   useEffect(() => {
-    const openBookId = pathname.match(/^\/book\/([^/]+)/)?.[1];
+    const openBookId = pathname.match(/^\/(?:book|movies)\/([^/]+)/)?.[1];
     const kept = waitingRef.current.filter((book) => (
       book.workspaceId !== workspaceId || pathname.startsWith('/admin') || book.bookId === openBookId
     ));
     if (!kept.length) return;
     kept.forEach((book) => undo(book.bookId));
-    toast({ title: kept.length === 1 ? `“${kept[0].title}” was not deleted` : `${kept.length} books were not deleted` });
+    toast({ title: kept.length === 1 ? `“${kept[0].title}” was not deleted` : `${kept.length} items were not deleted` });
   }, [pathname, toast, undo, workspaceId]);
 
   const value = useMemo(() => ({ hiddenBookIds: hidden, requestBookDeletion }), [hidden, requestBookDeletion]);
