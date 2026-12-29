@@ -49,6 +49,9 @@ test.describe('Movies workspace smoke', () => {
 
     await page.getByTestId('movies-create-new').click();
     await expect(page.getByTestId('movies-create-dialog')).toBeVisible();
+    // Where a movie can also start from an idea, the books are one tab further.
+    const fromBook = page.getByTestId('movies-create-tab-book');
+    if (await fromBook.count()) await fromBook.click();
     await expect(page.getByRole('button', { name: /open movie workspace/i })).toBeVisible();
   });
 

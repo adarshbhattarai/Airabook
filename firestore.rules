@@ -51,6 +51,8 @@ service cloud.firestore {
       function isValidBookCreate() {
         return request.auth != null &&
           request.resource.data.ownerId == request.auth.uid &&
+          // Set by the server only: a book with a kind does not count towards the plan's books.
+          !('kind' in request.resource.data) &&
           request.resource.data.members is map &&
           request.resource.data.members.keys().hasOnly([request.auth.uid]) &&
           request.resource.data.members[request.auth.uid] == "Owner" &&

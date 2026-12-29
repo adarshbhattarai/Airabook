@@ -11,7 +11,7 @@ const NO_BOOKS = [];
 /** The landing grid: one page of books at a time, each of which plays its movie or offers the next step. */
 export default function MovieLibrary({ ownedEmpty }) {
   const [scope, setScope] = useLibraryTab();
-  const owned = useLibraryBooks({ scope: 'owned', pageSize: LIBRARY_PAGE_SIZE });
+  const owned = useLibraryBooks({ scope: 'owned', pageSize: LIBRARY_PAGE_SIZE, movies: true });
   const shared = useLibraryBooks({ scope: 'shared', pageSize: LIBRARY_PAGE_SIZE });
   const lists = { owned, shared };
   // One call for the movies of the cards on the page being shown.

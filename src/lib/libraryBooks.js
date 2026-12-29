@@ -28,6 +28,9 @@ export const bookCoverColors = (bookId = '') => {
   return { backgroundColor, color };
 };
 
+/** A movie made without a book is stored in a hidden book of its own, which is no book to the user. */
+export const isMovieBook = (data) => data?.kind === 'MOVIE';
+
 /**
  * Turns a `books` document into what a library card shows. `accessEntry` is the book's entry in the
  * user document, which holds the cover picked from the book's media when the book itself has none.
@@ -39,6 +42,8 @@ export const toLibraryBook = (bookId, data = {}, accessEntry = {}) => ({
   coverImage: data.coverImageUrl || data.mediaCoverUrl || accessEntry.coverImage || accessEntry.coverImageUrl || null,
   // Set by the publishing function when a copy of the book or its movie is public.
   published: Boolean(data.published?.book || data.published?.movie),
+  // Set on the hidden book behind a movie that was made from an idea. Only the Movie library lists it.
+  ...(isMovieBook(data) ? { movieId: data.movieId } : {}),
   updatedAt: typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis() : null,
 });
 

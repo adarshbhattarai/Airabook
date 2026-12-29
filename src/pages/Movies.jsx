@@ -18,6 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLibraryTab } from '@/hooks/useLibraryTab';
 import { useMovieFormats } from '@/hooks/useMovies';
 import { normalizeBooks, stripHtml } from '@/lib/movieClips';
+import { movieUrl } from '@/lib/movies';
 
 const Movies = () => {
   const { appUser, appLoading } = useAuth();
@@ -31,7 +32,10 @@ const Movies = () => {
   } = workspace;
   const [tab] = useLibraryTab();
   const [showClips, setShowClips] = useState(false);
-  const videosAvailable = useMovieFormats().data?.available === true;
+  const formats = useMovieFormats().data;
+  const videosAvailable = formats?.available === true;
+  // An older server can only make a movie from a book.
+  const ideasAvailable = videosAvailable && formats.promptAvailable === true;
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createBookId, setCreateBookId] = useState('');
   const [moviePrompt, setMoviePrompt] = useState('');
@@ -66,15 +70,20 @@ const Movies = () => {
         <div data-testid="movies-landing-shell">
           <PageTitle
             title={isPublic ? 'Public movies' : 'Movie library'}
-            description={isPublic ? 'Movies people have published.' : 'Play a finished movie, or turn a book into a new one.'}
-            actions={books.length > 0 && (
+            description={isPublic ? 'Movies people have published.' : `Play a finished movie, or make a new one from ${ideasAvailable ? 'an idea or a book' : 'a book'}.`}
+            actions={(books.length > 0 || ideasAvailable) && (
               <Button variant="appPrimary" onClick={handleOpenCreateModal} data-testid="movies-create-new">
                 <Plus aria-hidden="true" className="mr-1.5 h-4 w-4" />Create new movie
               </Button>
             )}
           />
           <MovieLibrary
-            ownedEmpty={!books.length && (
+            ownedEmpty={!books.length && (ideasAvailable ? (
+              <EmptyState data-testid="movies-first-idea" icon={Clapperboard} title="Make your first movie"
+                description="Describe an idea and Airabook plans the scenes, the voice and the price. Nothing is charged before you approve.">
+                <Button variant="appPrimary" onClick={handleOpenCreateModal}>Describe an idea</Button>
+              </EmptyState>
+            ) : (
               <EmptyState
                 data-testid="movies-empty-state"
                 icon={Clapperboard}
@@ -83,13 +92,14 @@ const Movies = () => {
               >
                 <Button variant="appPrimary" onClick={() => navigate('/create-book')}>Create your first book</Button>
               </EmptyState>
-            )}
+            ))}
           />
         </div>
         <CreateMovieDialog
           open={createModalOpen} onOpenChange={setCreateModalOpen} books={books}
           bookId={createBookId} onBookIdChange={setCreateBookId}
           prompt={moviePrompt} onPromptChange={setMoviePrompt} onCreate={handleCreateMovie}
+          formats={ideasAvailable ? formats : null} onCreated={(movie) => navigate(movieUrl(movie.bookId, movie.movieId))}
         />
       </PageContent>
     );
