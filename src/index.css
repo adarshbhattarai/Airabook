@@ -2039,29 +2039,71 @@ a:focus-visible {
   font-weight: 500;
 }
 
+/* A soft glow around the message box of the empty dashboard. It gets stronger while typing. */
+.composer-glow {
+  --glow: linear-gradient(90deg, #8b9cf9, #c4a1f7 50%, #f5a3c7);
+  --glow-opacity: 0.34;
+  --glow-edge: #a99bf0;
+  position: relative;
+}
+
+.theme-dark .composer-glow {
+  --glow: linear-gradient(90deg, #4f63d8, #7c4fc9 50%, #b04a86);
+  --glow-edge: #7d74c9;
+}
+
+.theme-matrix .composer-glow {
+  --glow: linear-gradient(90deg, #2ecb8d, #3f6f9c 50%, #7d8f9c);
+  --glow-edge: rgba(110, 247, 200, 0.6);
+}
+
+.composer-glow::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  z-index: -1;
+  border-radius: 20px;
+  background: var(--glow);
+  filter: blur(16px);
+  opacity: var(--glow-opacity);
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+.composer-glow:focus-within {
+  --glow-opacity: 0.55;
+  border-color: var(--glow-edge);
+}
+
 /* Dashboard Chat/Talk mode switch */
 .dashboard-mode-switch {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 2px;
   border-radius: 9999px;
-  border: 1px solid rgba(24, 24, 27, 0.2);
-  background: rgba(255, 255, 255, 0.9);
-  padding: 0.25rem;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba(24, 24, 27, 0.14);
+  background: #ffffff;
+  padding: 3px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
 .dashboard-mode-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 32px;
+  height: 32px;
   border: 1px solid transparent;
   border-radius: 9999px;
   color: #5b6578;
   background: transparent;
+}
+
+@media (max-width: 767px) {
+  .dashboard-mode-btn {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 .dashboard-mode-btn:hover {
@@ -2081,7 +2123,7 @@ a:focus-visible {
   color: #ffffff;
   background: #18181b;
   border-color: rgba(24, 24, 27, 0.72);
-  box-shadow: 0 0 0 1px rgba(24, 24, 27, 0.2), 0 8px 18px rgba(24, 24, 27, 0.28);
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.24);
 }
 
 .dashboard-mode-btn-active:hover {
@@ -2439,7 +2481,7 @@ a:focus-visible {
 .theme-matrix .dashboard-mode-switch {
   border-color: rgba(110, 247, 200, 0.34);
   background: rgba(10, 24, 17, 0.88);
-  box-shadow: inset 0 1px 0 rgba(209, 255, 227, 0.08), 0 12px 26px rgba(0, 0, 0, 0.38);
+  box-shadow: inset 0 1px 0 rgba(209, 255, 227, 0.08);
 }
 
 .theme-dark .dashboard-mode-switch {
@@ -2477,7 +2519,7 @@ a:focus-visible {
 .theme-dark .dashboard-mode-btn-disabled,
 .theme-dark .dashboard-mode-btn-disabled:hover {
   color: hsl(var(--muted-foreground));
-  background: rgba(148, 163, 184, 0.12);
+  background: transparent;
   border-color: transparent;
   box-shadow: none;
 }
@@ -2490,10 +2532,15 @@ a:focus-visible {
 }
 
 .theme-dark .dashboard-mode-btn-active {
-  background: hsl(var(--secondary));
-  color: hsl(var(--foreground));
-  border-color: hsl(var(--input));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: transparent;
   box-shadow: none;
+}
+
+.theme-dark .dashboard-mode-btn-active:hover {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
 }
 
 .theme-matrix .dashboard-history-toggle {

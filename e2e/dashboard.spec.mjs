@@ -157,6 +157,29 @@ test.describe('Dashboard chat', () => {
     expect((await chat.requests())[0].metadata.bookId).toBe('book-e2e');
   });
 
+  test('the empty dashboard is centered with a glow, and the view switch is two round labelled buttons', async ({ page }) => {
+    const { chat } = await open(page);
+    const heading = page.getByRole('heading', { name: 'What do you want to create?' });
+    await expect(heading).toHaveCSS('text-align', 'center');
+    const glow = page.locator('form.composer-glow');
+    await expect(glow).toHaveCount(1);
+    expect(await glow.evaluate((form) => Number(getComputedStyle(form, '::before').opacity))).toBeGreaterThan(0);
+
+    const chatView = page.getByRole('tab', { name: 'Chat view' });
+    await expect(chatView).toHaveAttribute('aria-selected', 'true');
+    await expect(chatView).toHaveText('');
+    const box = await chatView.boundingBox();
+    expect(box.width).toBe(box.height);
+    // A finger needs a bigger one, and the row still fits.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(chatView).toHaveCSS('width', '40px');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // The glow leaves once there is a conversation to read.
+    await ask(page, chat, 'Hello', 0);
+    await expect(glow).toHaveCount(0);
+  });
+
   test('a wide table in a reply scrolls inside its own box', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { chat } = await open(page);
