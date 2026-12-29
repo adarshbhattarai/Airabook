@@ -90,3 +90,31 @@ export async function setEmulatorStringField(path, field, value) {
     throw new Error(`Firestore emulator update failed (${response.status}): ${await response.text()}`);
   }
 }
+
+const encodeValue = (value) => {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === 'string') return { stringValue: value };
+  if (typeof value === 'boolean') return { booleanValue: value };
+  if (typeof value === 'number') return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(encodeValue) } };
+  return { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encodeValue(item)])) } };
+};
+
+/**
+ * Sets (or with value undefined, removes) one field as the emulator's admin, for server-authoritative
+ * documents such as books that the rules do not let the signed-in test user write.
+ */
+export async function setEmulatorFieldAsAdmin(path, field, value) {
+  const baseUrl = assertEmulatorOnly();
+  const url = new URL(documentUrl(baseUrl, path));
+  url.searchParams.set('updateMask.fieldPaths', field);
+  url.searchParams.set('currentDocument.exists', 'true');
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
+    body: JSON.stringify({ fields: value === undefined ? {} : { [field]: encodeValue(value) } }),
+  });
+  if (!response.ok) {
+    throw new Error(`Firestore emulator admin update failed (${response.status}): ${await response.text()}`);
+  }
+}

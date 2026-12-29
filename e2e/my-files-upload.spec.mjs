@@ -99,7 +99,46 @@ const chooseFileFromMenu = async (page, buttonName, file, buttonScope = page) =>
 };
 
 test.describe('My files upload', () => {
-  test('vectorizes PDF and Markdown independently from book creation and retries failures', async ({ page }) => {
+  test('filters, sorts and sizes the list, and moves between location tabs with the keyboard', async ({ page }) => {
+    const api = await setupFileApi(page, {});
+    api.files = [
+      { id: 'big', name: 'Big report.pdf', documentType: 'PDF', sizeBytes: 3 * 1024 * 1024, createdAt: '2026-11-13T12:00:00Z' },
+      { id: 'small', name: 'Small notes.md', documentType: 'MARKDOWN', sizeBytes: 1024, createdAt: '2026-11-14T12:00:00Z' },
+    ].map((file) => ({ ...file, mimeType: '', scope: 'library', canDelete: true, references: [] }));
+    await signIn(page);
+    await page.goto('/files');
+    const rows = page.getByRole('table').getByRole('row');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(1)).toContainText('Small notes.md');
+
+    await page.getByRole('columnheader', { name: /File/ }).first().getByRole('button').click();
+    await expect(rows.nth(1)).toContainText('Big report.pdf');
+
+    await page.getByLabel('Search files').fill('small');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText('Small notes.md');
+    await page.getByLabel('Search files').fill('');
+    await page.getByLabel('File type').selectOption('PDF');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText('Big report.pdf');
+    await page.getByLabel('File type').selectOption('');
+
+    await page.getByLabel('Min size (MB)').fill('1');
+    await expect(rows).toHaveCount(2);
+    await page.getByLabel('Max size (MB)').fill('0.5');
+    await expect(page.getByRole('alert')).toContainText('Enter a valid size range.');
+    await page.getByLabel('Min size (MB)').fill('');
+    await page.getByLabel('Max size (MB)').fill('');
+    await expect(rows).toHaveCount(3);
+
+    const tabs = page.getByRole('tablist', { name: 'Filter files' });
+    await tabs.getByRole('tab', { name: 'All' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(tabs.getByRole('tab', { name: 'Conversations' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'No files match these filters' })).toBeVisible();
+  });
+
+  test('vectorizes PDF, Markdown, and Word independently from book creation and retries failures', async ({ page }) => {
     const api = await setupFileApi(page, {});
     api.files = ['PDF', 'MARKDOWN', 'DOCX'].map((type) => ({ id: type, name: `source.${type === 'PDF' ? 'pdf' : type === 'MARKDOWN' ? 'md' : 'docx'}`, documentType: type, mimeType: '', canDelete: true, sizeBytes: 1024 }));
     let attempts = 0;
@@ -117,19 +156,24 @@ test.describe('My files upload', () => {
     const markdown = page.getByRole('row').filter({ hasText: 'source.md' });
     const pdf = page.getByRole('row').filter({ hasText: 'source.pdf' });
     await expect(markdown.getByRole('button', { name: 'Create book from source.md', exact: true })).toBeEnabled();
-    await expect(page.getByRole('row').filter({ hasText: 'source.docx' }).getByRole('switch', { name: /^Read / })).toBeDisabled();
+    const word = page.getByRole('row').filter({ hasText: 'source.docx' });
+    await expect(word.getByText('Stored · not processed')).toBeVisible();
+    await expect(word.getByRole('button', { name: 'Create book from source.docx', exact: true })).toBeDisabled();
     await markdown.getByRole('switch', { name: /^Read / }).click();
     await expect(markdown.getByRole('alert')).toContainText('Please retry');
     await markdown.getByRole('switch', { name: /^Read / }).click();
     await expect(markdown.getByRole('switch', { name: /^Read / })).toBeChecked();
     await expect(markdown.getByRole('switch', { name: /^Read / })).toBeDisabled();
     await pdf.getByRole('switch', { name: /^Read / }).click();
+    await word.getByRole('switch', { name: /^Read / }).click();
+    await expect(word.getByRole('switch', { name: /^Read / })).toBeChecked();
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(markdown.getByText('Ready for AI search')).toBeVisible();
+    await expect(word.getByText('Ready for AI search')).toBeVisible();
     await page.reload();
     await expect(pdf.getByRole('switch', { name: /^Read / })).toBeChecked();
     await expect(pdf.getByRole('switch', { name: /^Read / })).toBeDisabled();
-    expect(attempts).toBe(3);
+    expect(attempts).toBe(4);
   });
 
   for (const type of ['PDF', 'MARKDOWN']) test(`creates ${type} content in a new book, new chapter, or selected chapter`, async ({ page }) => {
@@ -295,7 +339,7 @@ test.describe('My files upload', () => {
     });
     await signIn(page);
 
-    await chooseFileFromMenu(page, 'Add files', {
+    await chooseFileFromMenu(page, 'Add to message', {
       name: 'dashboard-notes.md',
       mimeType: 'text/markdown',
       buffer: Buffer.from('# Research notes'),
@@ -369,8 +413,8 @@ test.describe('My files upload', () => {
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       buffer: Buffer.from('DOCX placeholder'),
     });
-    await expect(page.getByText('Stored · processing unavailable')).toBeVisible();
     await expect.poll(() => api.references.length).toBe(1);
+    await expect(page.getByText(/processing unavailable/)).toHaveCount(0);
     expect(api.references[0]).toMatchObject({ type: 'page', bookId, chapterId, pageId: 'page-001' });
     await page.keyboard.press('Escape');
     await expect(editor.getByText(/page-brief\.docx/)).toBeVisible();
@@ -386,5 +430,82 @@ test.describe('My files upload', () => {
     await expect(page.getByRole('row').filter({ hasText: 'page-brief.docx' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'All' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'page-brief.docx' })).toBeVisible();
+  });
+  test('links a file to the book it became and offers to open it or make another book', async ({ page }) => {
+    const api = await setupFileApi(page, {});
+    api.files = [
+      { id: 'book-source', name: 'bichar bigyan.pdf', documentType: 'PDF', mimeType: 'application/pdf', sizeBytes: 314359, canDelete: true, references: [],
+        books: [
+          { bookId, title: 'Imported title', status: 'COMPLETED', completedPages: 25, totalPages: 25 },
+          { bookId: 'pdf_deleted', title: 'Deleted book', status: 'COMPLETED' },
+        ] },
+      { id: 'importing', name: 'running.pdf', documentType: 'PDF', mimeType: 'application/pdf', sizeBytes: 1024, canDelete: true, references: [],
+        books: [{ bookId: 'pdf_new', title: 'New book', status: 'WRITING', completedPages: 3, totalPages: 25 }] },
+    ];
+    await page.route('**/files/book-source/content', (route) => route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' }));
+    await signIn(page);
+    await page.goto('/files');
+
+    const done = page.getByRole('row').filter({ hasText: 'bichar bigyan.pdf' });
+    const indicator = done.getByTestId('file-book-indicator');
+    await expect(indicator).toHaveCount(1);
+    await indicator.hover();
+    const card = page.getByTestId('file-book-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId('file-book-card-link')).toHaveCount(1);
+    await expect(card).not.toContainText('Deleted book');
+
+    // Keyboard: Tab goes from the circle into the card, then on past the circle.
+    await page.mouse.move(0, 0);
+    await expect(card).toHaveCount(0);
+    await indicator.focus();
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(card.getByTestId('file-book-card-link')).toBeFocused();
+    await page.waitForTimeout(250);
+    await expect(card).toBeVisible();
+    await card.hover();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(250);
+    await expect(card.getByTestId('file-book-card-link')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(indicator).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(card).toHaveCount(0);
+    await expect(indicator).not.toBeFocused();
+
+    // Near the bottom of the window the card opens above the circle and stays on screen.
+    const box = await indicator.boundingBox();
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: viewport.width, height: Math.ceil(box.y + box.height + 24) });
+    await indicator.hover();
+    await expect(card).toBeVisible();
+    const cardBox = await card.boundingBox();
+    expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(box.y);
+    await page.mouse.move(0, 0);
+    await page.setViewportSize(viewport);
+    const running = page.getByRole('row').filter({ hasText: 'running.pdf' });
+    await expect(running.getByTestId('file-book-indicator')).toHaveAttribute('aria-label', /Creating book · 3\/25 pages/);
+    await running.getByTestId('file-book-indicator').hover();
+    await expect(page.getByTestId('file-book-card')).toContainText('Creating book · 3/25 pages');
+    await expect(page.getByTestId('file-book-card-link')).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId('file-book-card')).toHaveCount(0);
+
+    await done.getByRole('button', { name: 'Open PDF bichar bigyan.pdf' }).click();
+    const actions = page.getByTestId('file-preview-actions');
+    await expect(actions.getByTestId('file-preview-open-book')).toHaveCount(1);
+    await actions.getByTestId('file-preview-create-book').click();
+    await expect(page.getByRole('dialog', { name: 'Create or add to a book' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await done.getByRole('button', { name: 'Open PDF bichar bigyan.pdf' }).click();
+    await page.getByTestId('file-preview-open-book').click();
+    await page.waitForURL(`**/book/${bookId}`);
+
+    await page.goto('/files');
+    await page.getByRole('row').filter({ hasText: 'bichar bigyan.pdf' }).getByTestId('file-book-indicator').click();
+    await page.waitForURL(`**/book/${bookId}`);
   });
 });

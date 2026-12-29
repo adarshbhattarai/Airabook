@@ -1,6 +1,6 @@
 // functions/genkitClient.js
 const { genkit } = require('genkit');
-const { googleAI, gemini15Flash, textEmbedding004 } = require('@genkit-ai/googleai');
+const { googleAI } = require('@genkit-ai/googleai');
 
 const ai = genkit({
     plugins: [googleAI()],
@@ -10,5 +10,4 @@ const ai = genkit({
 
 module.exports = {
     ai,
-    textEmbedding004,
 };

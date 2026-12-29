@@ -1,6 +1,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
+const { countRenderFiles } = require("./services/renderStorage");
 
 exports.recalculateStorageUsage = onCall({ region: "us-central1" }, async (request) => {
     const { auth, data } = request;
@@ -42,6 +43,9 @@ exports.recalculateStorageUsage = onCall({ region: "us-central1" }, async (reque
                 totalBytes += size;
             }
         }
+
+        // Clips and movies the server made for this user's books are stored under renders/, not under the user.
+        totalBytes += await countRenderFiles({ db: admin.firestore(), bucket, ownerId: userId });
 
         const totalMB = (totalBytes / (1024 * 1024)).toFixed(2);
         logger.info(`✅ Recalculation complete for ${userId}. Files: ${files.length}, Total: ${totalBytes} bytes (${totalMB} MB)`);

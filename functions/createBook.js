@@ -26,7 +26,7 @@ if (!admin.apps.length) {
 
 // Initialize AI utilities
 try { require("dotenv").config(); } catch (_) { }
-const { callAI } = require("./utils/aiClient");
+const { activeModelName, callAI } = require("./utils/aiClient");
 const {
   buildChapterGenerationPrompt,
   extractChapterTitles,
@@ -556,6 +556,7 @@ async function generateChaptersFromPrompt(title, prompt, userId) {
         feature: 'page_draft',
         source: 'create_book_prompt',
         provider: 'functions_ai',
+        model: activeModelName(),
         rawUnits: {
           inputText: instruction,
           inputTokens: estimateTokensFromText(instruction),

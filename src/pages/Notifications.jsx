@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bell, Check, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { EmptyState, LoadingState } from '@/components/app/PageStates';
+import PageTitle, { PageContent } from '@/components/app/PageTitle';
 import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/native-select';
 import { collabApi, getCallableErrorMessage } from '@/services/collabApi';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -15,6 +18,28 @@ const formatDateTime = (value) => {
     return 'Unknown time';
   }
 };
+
+const Invitation = ({ item, busy, onAction }) => (
+  <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
+    <div className="min-w-0 flex-1 basis-64">
+      <p className="break-words text-body font-medium text-foreground">{item.ownerName || 'Book owner'} invited you to co-author</p>
+      <p className="mt-0.5 break-words text-control text-muted-foreground">
+        Book: <span className="text-foreground">{item.bookTitle || 'Untitled Book'}</span>
+      </p>
+      <p className="mt-0.5 text-small text-muted-foreground">Received {formatDateTime(item.createdAt)}</p>
+    </div>
+    <div className="flex items-center gap-2">
+      <Button variant="outline" size="sm" className="gap-1" disabled={busy} onClick={() => onAction(item.inviteId, 'decline')}>
+        <X className="h-3.5 w-3.5" />
+        Decline
+      </Button>
+      <Button size="sm" className="gap-1" disabled={busy} onClick={() => onAction(item.inviteId, 'accept')}>
+        <Check className="h-3.5 w-3.5" />
+        Accept
+      </Button>
+    </div>
+  </li>
+);
 
 const Notifications = () => {
   const { appUser } = useAuth();
@@ -94,91 +119,40 @@ const Notifications = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-8 space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-3xl font-semibold text-foreground">Notifications</h1>
-          <p className="text-sm text-muted-foreground mt-1">Review collaboration requests and updates.</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
-            className="h-10 rounded-lg border border-border bg-card px-3 text-sm"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-          >
-            <option value="all">All types</option>
-            <option value="coauthor_invite">Co-author invites</option>
-          </select>
-          <select
-            className="h-10 rounded-lg border border-border bg-card px-3 text-sm"
-            value={bookFilter}
-            onChange={(e) => setBookFilter(e.target.value)}
-          >
-            <option value="all">All books</option>
-            {books.map((book) => (
-              <option key={book.id} value={book.id}>{book.title}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+    <PageContent>
+      <PageTitle
+        title="Notifications"
+        description="Review collaboration requests and updates."
+        actions={(
+          <>
+            <NativeSelect aria-label="Type" className="w-40 sm:w-44" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <option value="all">All types</option>
+              <option value="coauthor_invite">Co-author invites</option>
+            </NativeSelect>
+            <NativeSelect aria-label="Book" className="w-40 sm:w-44" value={bookFilter} onChange={(e) => setBookFilter(e.target.value)}>
+              <option value="all">All books</option>
+              {books.map((book) => (
+                <option key={book.id} value={book.id}>{book.title}</option>
+              ))}
+            </NativeSelect>
+          </>
+        )}
+      />
 
       {loading ? (
-        <div className="rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-          Loading notifications...
-        </div>
+        <LoadingState label="Loading notifications..." />
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-12 text-center">
-          <div className="mx-auto mb-3 h-10 w-10 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
-            <Bell className="h-5 w-5" />
-          </div>
-          <p className="text-sm font-medium text-foreground">No notifications</p>
-          <p className="text-xs text-muted-foreground mt-1">You are all caught up.</p>
-        </div>
+        <EmptyState icon={Bell} title="No notifications" description="You are all caught up." />
       ) : (
-        <div className="space-y-3">
+        <ul className="divide-y divide-border border-y border-border">
           {items.map((item) => (
-            <div key={item.id} className="rounded-xl border border-border bg-card p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-foreground">
-                    {item.ownerName || 'Book owner'} invited you to co-author
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Book: <span className="text-foreground">{item.bookTitle || 'Untitled Book'}</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Received {formatDateTime(item.createdAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={actingInviteId === item.inviteId}
-                    onClick={() => handleAction(item.inviteId, 'decline')}
-                    className="gap-1"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    Decline
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={actingInviteId === item.inviteId}
-                    onClick={() => handleAction(item.inviteId, 'accept')}
-                    className="gap-1"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    Accept
-                  </Button>
-                </div>
-              </div>
-            </div>
+            <Invitation key={item.id} item={item} busy={actingInviteId === item.inviteId} onAction={handleAction} />
           ))}
-        </div>
+        </ul>
       )}
 
       {nextCursor && !loading && (
-        <div className="flex justify-center">
+        <div className="mt-6 flex justify-center">
           <Button
             variant="outline"
             onClick={() => loadNotifications({ reset: false, cursorId: nextCursor })}
@@ -188,7 +162,7 @@ const Notifications = () => {
           </Button>
         </div>
       )}
-    </div>
+    </PageContent>
   );
 };
 

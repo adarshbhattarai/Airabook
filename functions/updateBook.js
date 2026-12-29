@@ -2,6 +2,8 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 const admin = require("firebase-admin");
 const FieldValue = require("firebase-admin/firestore").FieldValue;
+const { updatePublishedCover } = require("./services/publicationService");
+const { deleteUnusedCover } = require("./services/albumCover");
 
 // Initialize Admin SDK if not already initialized
 if (!admin.apps.length) {
@@ -9,28 +11,6 @@ if (!admin.apps.length) {
 }
 
 const db = admin.firestore();
-
-/**
- * Helper function to delete a cover image from storage
- */
-async function deleteCoverImage(coverImageUrl) {
-    if (!coverImageUrl) return;
-    try {
-        const bucket = admin.storage().bucket();
-        // Extract storage path from URL
-        const urlMatch = coverImageUrl.match(/\/o\/(.+?)\?/) || coverImageUrl.match(/\.com\/([^?]+)/);
-        if (urlMatch) {
-            const coverPath = decodeURIComponent(urlMatch[1]);
-            const coverFile = bucket.file(coverPath);
-            await coverFile.delete({ ignoreNotFound: true });
-            logger.log(`🗑️ Deleted old cover image: ${coverPath}`);
-        }
-    } catch (err) {
-        logger.warn(`⚠️ Could not delete old cover image:`, err?.message);
-        // Don't fail the update if cover deletion fails
-    }
-}
-
 
 /**
  * Updates book details (title, cover image).
@@ -51,7 +31,10 @@ exports.updateBook = onCall({ region: "us-central1", cors: true }, async (reques
         );
     }
 
-    const { bookId, title, subtitle, coverImageUrl } = data;
+    const { bookId, title, subtitle } = data;
+    // The page sends `newCoverImageUrl`. Earlier pages send `coverImageUrl`, which is null on every save without a new
+    // cover, so that null says nothing about the cover and leaves it alone.
+    const coverImageUrl = data.newCoverImageUrl !== undefined ? data.newCoverImageUrl : (data.coverImageUrl ?? undefined);
 
     if (!bookId) {
         throw new HttpsError("invalid-argument", "Book ID is required.");
@@ -81,12 +64,6 @@ exports.updateBook = onCall({ region: "us-central1", cors: true }, async (reques
             );
         }
 
-        // Delete old cover if we're updating to a new one
-        if (coverImageUrl !== undefined && coverImageUrl !== bookData.coverImageUrl && bookData.coverImageUrl) {
-            logger.log(`🗑️ Deleting old book cover before update`);
-            await deleteCoverImage(bookData.coverImageUrl);
-        }
-
         const updates = {
             updatedAt: FieldValue.serverTimestamp(),
         };
@@ -107,6 +84,14 @@ exports.updateBook = onCall({ region: "us-central1", cors: true }, async (reques
         // 2. Update Book Document
         await bookRef.update(updates);
         logger.log(`✅ Updated book ${bookId}`);
+
+        if (coverImageUrl !== undefined) {
+            try {
+                await updatePublishedCover({ db, bookId, coverUrl: coverImageUrl });
+            } catch (err) {
+                logger.error(`Could not update the published cover of book ${bookId}:`, err);
+            }
+        }
 
         // 3. Update Album Document
         const albumRef = db.collection("albums").doc(bookId);
@@ -184,7 +169,14 @@ exports.updateBook = onCall({ region: "us-central1", cors: true }, async (reques
             }
         }));
 
-        return { success: true };
+        if (coverImageUrl !== undefined && coverImageUrl !== bookData.coverImageUrl && bookData.coverImageUrl) {
+            await deleteUnusedCover({
+                db, bucket: admin.storage().bucket(), albumId: bookId, bookId, ownerId: bookData.ownerId, oldCover: bookData.coverImageUrl, log: logger,
+            });
+        }
+
+        // The cover tells the page that it was saved.
+        return { success: true, ...(coverImageUrl !== undefined && { coverImageUrl }) };
 
     } catch (error) {
         logger.error("Error updating book:", error);

@@ -4,6 +4,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import AppQueryProvider from '@/context/AppQueryProvider';
+import { PendingDeletionProvider } from '@/context/PendingDeletionContext';
+import AuthLayout from '@/layouts/AuthLayout';
 import MarketingLayout from '@/layouts/MarketingLayout';
 import AppShell from '@/layouts/AppShell';
 import AdminShell from '@/layouts/AdminShell';
@@ -17,22 +19,27 @@ import EnterpriseHome from '@/pages/EnterpriseHome';
 import EnterpriseWorkspaceHub from '@/pages/EnterpriseWorkspaceHub';
 import Dashboard from '@/pages/Dashboard';
 import Books from '@/pages/Books';
+import MovieDetail from '@/pages/MovieDetail';
 import Movies from '@/pages/Movies';
 import Notifications from '@/pages/Notifications';
 import AssetRegistry from '@/pages/Media';
 import MyFiles from '@/pages/MyFiles';
+import KnowledgeBase from '@/pages/KnowledgeBase';
+import WebsiteAgent from '@/pages/WebsiteAgent';
 import Notes from '@/pages/Notes';
 import CreateBook from '@/pages/CreateBook';
 import BabyJournalPreview from '@/pages/BabyJournalPreview';
 import Donate from '@/pages/Donate';
 import DonateSuccess from '@/pages/DonateSuccess';
 import BookDetail from '@/pages/BookDetail';
+import Publication from '@/pages/Publication';
 import AlbumDetail from '@/pages/AlbumDetail';
 import NoteDetail from '@/pages/NoteDetail';
 import ErrorPage from '@/pages/ErrorPage';
 import ProfileSettings from '@/pages/ProfileSettings';
 import AdminDashboard from '@/pages/admin/AdminDashboard';
 import EnterpriseApprovals from '@/pages/admin/EnterpriseApprovals';
+import UsageCosts from '@/pages/admin/UsageCosts';
 import AdminRoute from '@/components/AdminRoute';
 import {
   EnterpriseRequestPending,
@@ -75,15 +82,17 @@ function App() {
     <AuthProvider>
       <Router>
       <AppQueryProvider>
+      <PendingDeletionProvider>
         <main>
           <Routes>
             {/* Public / marketing routes */}
             <Route path="/aira" element={<MarketingLayout><AiraHome /></MarketingLayout>} />
-            <Route path="/" element={<MarketingLayout><Home /></MarketingLayout>} />
+            <Route path="/" element={<ThemeProvider><Home /></ThemeProvider>} />
+            <Route path="/p/:publicationId" element={<ThemeProvider><Publication /></ThemeProvider>} />
             {/* Existing auth routes remain unchanged. */}
-            <Route path="/signup" element={<MarketingLayout><Signup /></MarketingLayout>} />
-            <Route path="/login" element={<MarketingLayout><Login /></MarketingLayout>} />
-            <Route path="/forgot-password" element={<MarketingLayout><ForgotPassword /></MarketingLayout>} />
+            <Route path="/signup" element={<AuthLayout><Signup /></AuthLayout>} />
+            <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
+            <Route path="/forgot-password" element={<AuthLayout><ForgotPassword /></AuthLayout>} />
 
             {/* Version 2 auth aliases and account-specific pages. */}
             <Route path="/v2/login" element={<V2AccountSelector />} />
@@ -128,6 +137,14 @@ function App() {
               }
             />
             <Route
+              path="/v2/enterprise-home/knowledge-base"
+              element={<PrivateRoute loginPath="/v2/personal-login"><ThemedAppShell><KnowledgeBase /></ThemedAppShell></PrivateRoute>}
+            />
+            <Route
+              path="/v2/enterprise-home/our-agent"
+              element={<PrivateRoute loginPath="/v2/personal-login"><ThemedAppShell><WebsiteAgent /></ThemedAppShell></PrivateRoute>}
+            />
+            <Route
               path="/v2/workspaces"
               element={
                 <PrivateRoute loginPath="/v2/personal-login">
@@ -165,6 +182,16 @@ function App() {
                 <PrivateRoute>
                   <ThemedAppShell>
                     <Movies />
+                  </ThemedAppShell>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/movies/:bookId/:movieId"
+              element={
+                <PrivateRoute>
+                  <ThemedAppShell>
+                    <MovieDetail />
                   </ThemedAppShell>
                 </PrivateRoute>
               }
@@ -285,11 +312,11 @@ function App() {
             />
             <Route
               path="/billing/success"
-              element={<DonateSuccess />}
+              element={<ThemeProvider><DonateSuccess /></ThemeProvider>}
             />
             <Route
               path="/donate/success"
-              element={<DonateSuccess />}
+              element={<ThemeProvider><DonateSuccess /></ThemeProvider>}
             />
             <Route
               path="/settings"
@@ -312,6 +339,16 @@ function App() {
               }
             />
             <Route
+              path="/admin/usage"
+              element={
+                <AdminRoute>
+                  <ThemedAdminShell>
+                    <UsageCosts />
+                  </ThemedAdminShell>
+                </AdminRoute>
+              }
+            />
+            <Route
               path="/admin/enterprise-approvals"
               element={
                 <AdminRoute>
@@ -326,6 +363,7 @@ function App() {
           </Routes>
         </main>
         <Toaster />
+      </PendingDeletionProvider>
       </AppQueryProvider>
       </Router>
     </AuthProvider>

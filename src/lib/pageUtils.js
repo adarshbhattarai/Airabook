@@ -44,12 +44,24 @@ export const getNewOrderBetween = (prevOrder = '', nextOrder = '') =>
   getMidpointString(prevOrder, nextOrder);
 
 // --- helper to strip HTML for shortNote ---
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+// Decodes character references so previews built from stored HTML read "a" instead of &quot;a&quot;.
+export const decodeHtmlEntities = (text = '') =>
+  text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, entity) => {
+    if (entity[0] === '#') {
+      const code = entity[1] === 'x' || entity[1] === 'X' ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
+  });
+
 export const stripHtml = (html = '') =>
-  html
+  decodeHtmlEntities(html
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<\/(p|div|br|li|h[1-6])>/gi, ' ')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<\/(p|div|br|li|h[1-6]|blockquote)>|<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
 

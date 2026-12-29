@@ -252,7 +252,7 @@ const BookItem = ({ bookId, bookTitle, coverImage, onBookDeleted }) => {
           <DialogHeader>
             <DialogTitle className="text-2xl font-bold text-gray-800">Delete book?</DialogTitle>
             <DialogDescription className="mt-2 text-gray-600">
-              This will permanently delete "{book.name}" and all its chapters, pages, and media references. The media files will remain in your Asset Registry. To permanently delete the files and free up storage space, please remove them from the Asset Registry.
+              This will permanently delete "{book.name}" with all its chapters and pages, its album and media in the Assets Registry, its video clips, and the file in My files it was imported from (unless another book or chat still uses that file).
             </DialogDescription>
           </DialogHeader>
           <div className="mt-6 flex justify-center space-x-4">

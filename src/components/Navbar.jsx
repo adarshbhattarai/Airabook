@@ -1,49 +1,14 @@
-import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Heart, Menu, X, LogOut, UserPlus, LogIn, User as UserIcon } from 'lucide-react';
+import { Menu, X, LogOut, UserPlus, LogIn, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/use-toast';
-import { useAuth } from '@/context/AuthContext';
+import { usePublicHeader } from '@/hooks/usePublicHeader';
 
 const Navbar = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const { user, appUser, logout } = useAuth();
-
-  const handleBilling = () => {
-    navigate('/billing');
-    setIsOpen(false);
-  };
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/');
-    toast({
-      title: "👋 You\'ve been logged out.",
-      description: "See you again soon!",
-    });
-  };
-
-  const homePath = user ? '/dashboard' : '/';
-
-  const navItems = [
-    { name: 'Home', path: homePath, public: true },
-    { name: 'Dashboard', path: '/dashboard', public: false },
-    // { name: 'Notes', path: '/notes', public: false },
-  ];
-
-  const hiddenPaths = ['/', '/login', '/signup', '/v2/login', '/v2/personal-login', '/v2/personal-signup'];
-  const isHiddenPage = hiddenPaths.includes(location.pathname);
-
-  const visibleNavItems = navItems.filter(item => {
-    if (isHiddenPage && item.name === 'Home') return false;
-    return item.public || user;
-  });
-
-  const userName = appUser?.displayName || user?.displayName || 'User';
-  const avatarUrl = user?.photoURL;
+  const {
+    isOpen, setIsOpen, location, user, userName, avatarUrl, homePath, visibleNavItems, showPlans, handleBilling, handleLogout,
+  } = usePublicHeader();
 
   return (
     <nav className="bg-white/80 backdrop-blur-md shadow-lg sticky top-0 z-50 border-b border-violet-100">
@@ -54,10 +19,7 @@ const Navbar = () => {
               whileHover={{ scale: 1.05 }}
               className="flex items-center space-x-2"
             >
-              <Heart className="h-8 w-8 text-violet-500 fill-current" />
-              <span className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-indigo-500 bg-clip-text text-transparent">
-                Airäbook
-              </span>
+              <img src="/brand/airabook-logo.svg" alt="Airabook" className="h-7 w-auto" />
             </motion.div>
           </div>
 
@@ -75,7 +37,7 @@ const Navbar = () => {
                 {item.name}
               </Link>
             ))}
-            {!isHiddenPage && (
+            {showPlans && (
               <Button
                 onClick={handleBilling}
                 className="bg-gradient-to-r from-yellow-400 to-orange-400 hover:from-yellow-500 hover:to-orange-500 text-white px-4 py-2 rounded-full shadow-lg hover:shadow-xl transition-all duration-200"
@@ -113,7 +75,7 @@ const Navbar = () => {
 
           {/* Mobile menu button */}
           <div className="md:hidden flex items-center gap-2">
-            {!isHiddenPage && (
+            {showPlans && (
               <Button
                 onClick={handleBilling}
                 size="sm"

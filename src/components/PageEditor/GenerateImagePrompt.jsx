@@ -1,6 +1,6 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, dialogCardClass } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
 const GenerateImagePrompt = ({
@@ -16,13 +16,10 @@ const GenerateImagePrompt = ({
 }) => {
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
-      <DialogContent
-        overlayClassName="bg-black/45 backdrop-blur-[2px]"
-        className="matrix-surface matrix-neon-outline mx-auto w-full max-w-3xl rounded-3xl border-2 border-border bg-card/95 p-7 text-foreground shadow-[0_32px_100px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:p-8"
-      >
-        <DialogHeader className="space-y-1">
-          <DialogTitle className="text-2xl">Generate image</DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">
+      <DialogContent className={`${dialogCardClass} max-w-xl`}>
+        <DialogHeader className="mb-4">
+          <DialogTitle>Generate image</DialogTitle>
+          <DialogDescription>
             Describe the image you want to generate.
           </DialogDescription>
         </DialogHeader>
@@ -33,7 +30,6 @@ const GenerateImagePrompt = ({
             value={prompt}
             onChange={(event) => onPromptChange(event.target.value)}
             placeholder="Describe the image you want to generate"
-            className="h-14 text-base"
             disabled={isSubmitting}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
@@ -50,7 +46,7 @@ const GenerateImagePrompt = ({
           <label className="flex items-start gap-2 text-sm text-muted-foreground">
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 rounded border-input bg-background text-app-iris focus:ring-app-iris"
+              className="mt-0.5 h-4 w-4 rounded border-input bg-background accent-foreground"
               checked={useContext}
               disabled={isSubmitting}
               onChange={(event) => onUseContextChange(event.target.checked)}

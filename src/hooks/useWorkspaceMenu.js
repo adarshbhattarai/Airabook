@@ -1,57 +1,51 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { workspaceAccessKey } from '@/services/enterpriseQueries';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { prefetchAdministration, workspaceAccessKey, workspaceAccessOptions } from '@/services/enterpriseQueries';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import { getCurrentEnterpriseUser } from '@/services/enterpriseOnboardingService';
 import { getActiveWorkspaces, getPreferredWorkspaceId, getWorkspacePath, hasSystemAdminDestination, savePreferredWorkspaceId } from '@/services/workspaceSelection';
 
+/**
+ * Workspace destinations come from the shared TanStack Query cache, so opening the menu
+ * and switching are instant. Access is revalidated in the background after a switch;
+ * WorkspaceContext / AdminRoute redirect if the refreshed profile no longer allows it,
+ * and the backend still authorizes every request.
+ */
 export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount } = {}) => {
   const client = useQueryClient();
   const workspace = useWorkspace();
   const mode = suppliedMode || workspace?.mode || 'personal';
   const account = suppliedAccount || workspace?.account;
   const { user } = useAuth();
+  const uid = user?.uid;
   const location = useLocation();
   const navigate = useNavigate();
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const access = useQuery({ ...workspaceAccessOptions(uid), enabled: !!uid });
+  const profile = access.data ?? null;
   const [busy, setBusy] = useState(null);
-  const [error, setError] = useState('');
-  const requestVersion = useRef(0);
+  const [selectionError, setSelectionError] = useState('');
 
-  useEffect(() => {
-    requestVersion.current += 1;
-    setProfile(null);
-    setBusy(null);
-    setLoading(false);
-    setError('');
-    return () => { requestVersion.current += 1; };
-  }, [user?.uid]);
-
-  const load = async () => {
-    const version = ++requestVersion.current;
-    setLoading(true);
-    setError('');
-    try {
-      const me = await getCurrentEnterpriseUser();
-      if (version !== requestVersion.current) return null;
-      client.setQueryData(workspaceAccessKey(user?.uid), me);
-      setProfile(me);
-      return me;
-    } catch (loadError) {
-      if (version === requestVersion.current) {
-        setProfile(null);
-        setError(loadError.message || 'Unable to load workspace access. Please try again.');
-      }
-      return null;
-    } finally { if (version === requestVersion.current) setLoading(false); }
-  };
+  useEffect(() => { setBusy(null); setSelectionError(''); }, [uid]);
 
   const accounts = getActiveWorkspaces(profile);
+
+  // Called when the menu opens: cached destinations render immediately. Only refetch when
+  // stale, and warm the administration data of every workspace the user can switch to.
+  const load = () => {
+    if (!uid) return;
+    setSelectionError('');
+    if (access.error && !access.data) {
+      void access.refetch();
+      return;
+    }
+    void client.prefetchQuery(workspaceAccessOptions(uid));
+    accounts.filter((item) => item.type === 'ENTERPRISE' && item.role)
+      .forEach((item) => prefetchAdministration(client, uid, { id: item.id, role: item.role }));
+  };
+
   const enterpriseId = new URLSearchParams(location.search).get('accountId')
-    || account?.id || location.state?.account?.id || getPreferredWorkspaceId(user?.uid);
+    || account?.id || location.state?.account?.id || getPreferredWorkspaceId(uid);
   const current = mode === 'enterprise'
     ? accounts.find((item) => item.type === 'ENTERPRISE' && String(item.id) === String(enterpriseId))
     : mode === 'personal' ? accounts.find((item) => item.type === 'PERSONAL') : null;
@@ -60,12 +54,12 @@ export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount 
     ? 'Personal account' : current?.name || account?.name || 'Enterprise workspace';
 
   const select = async (id, onSelected) => {
-    if (busy) return;
+    if (busy || !uid) return;
     setBusy(id);
-    const version = requestVersion.current + 1;
+    setSelectionError('');
     try {
-      const me = await load();
-      if (!me || version !== requestVersion.current) return;
+      // Use cached access when we have it; only hit the network on a cold cache.
+      const me = client.getQueryData(workspaceAccessKey(uid)) ?? await client.fetchQuery(workspaceAccessOptions(uid));
       if (id === 'system-admin') {
         if (!hasSystemAdminDestination(me)) throw new Error('Your System Admin access is no longer available.');
         onSelected?.();
@@ -73,13 +67,16 @@ export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount 
       } else {
         const authorized = getActiveWorkspaces(me).find((item) => String(item.id) === String(id));
         if (!authorized) throw new Error('This workspace is no longer available. Please choose another.');
-        savePreferredWorkspaceId(user?.uid, authorized.id);
+        savePreferredWorkspaceId(uid, authorized.id);
+        if (authorized.type === 'ENTERPRISE') prefetchAdministration(client, uid, authorized);
         onSelected?.();
         if (String(selectedId) !== String(authorized.id)) navigate(getWorkspacePath(authorized), { state: { account: authorized } });
       }
-    } catch (selectionError) {
-      if (version === requestVersion.current) setError(selectionError.message || 'Unable to switch workspace.');
-    } finally { if (version === requestVersion.current) setBusy(null); }
+      // Membership or roles may have changed since the cache was filled.
+      void client.invalidateQueries({ queryKey: workspaceAccessKey(uid) });
+    } catch (error) {
+      setSelectionError(error.message || 'Unable to switch workspace.');
+    } finally { setBusy(null); }
   };
 
   const destinations = [
@@ -87,5 +84,8 @@ export const useWorkspaceMenu = ({ mode: suppliedMode, account: suppliedAccount 
     ...accounts.filter((item) => item.type === 'PERSONAL').map((item) => ({ id: item.id, label: 'Personal account', type: 'PERSONAL' })),
     ...(hasSystemAdminDestination(profile) ? [{ id: 'system-admin', label: 'Admin dashboard', type: 'ADMIN' }] : []),
   ];
+  const loading = !!uid && access.isPending;
+  const error = selectionError || (access.error && !access.data
+    ? access.error.message || 'Unable to load workspace access. Please try again.' : '');
   return { load, select, loading, busy, error, destinations, selectedId, currentLabel };
 };

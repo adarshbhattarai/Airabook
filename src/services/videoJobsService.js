@@ -4,7 +4,7 @@ import { SERVICE_ENDPOINTS, buildServiceUrl } from '@/config/serviceEndpoints';
 const ABSOLUTE_URL_PATTERN = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//;
 const BARE_HOST_PATTERN = /^(localhost|127\.0\.0\.1|\[::1\]|(?:\d{1,3}\.){3}\d{1,3}|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})(:\d+)?(?:\/.*)?$/i;
 
-const unwrapResponse = (payload) => {
+export const unwrapResponse = (payload) => {
   if (payload && typeof payload === 'object' && 'data' in payload) {
     return payload.data;
   }
@@ -50,7 +50,7 @@ const withQuery = (url, params = {}) => {
   }
 };
 
-const springUrl = (pathTemplate, pathParams = {}, queryParams = {}) => {
+export const springUrl = (pathTemplate, pathParams = {}, queryParams = {}) => {
   let resolvedPath = pathTemplate;
   Object.entries(pathParams).forEach(([key, value]) => {
     resolvedPath = replacePathParam(resolvedPath, key, value);
@@ -125,7 +125,7 @@ const normalizeTransportError = (error, fallbackMessage) => {
   return error;
 };
 
-const request = async (url, { method = 'GET', body } = {}) => {
+export const request = async (url, { method = 'GET', body, signal, headers = {} } = {}) => {
   const token = await apiService.getAuthToken();
   let response;
   try {
@@ -133,11 +133,14 @@ const request = async (url, { method = 'GET', body } = {}) => {
       method,
       headers: {
         'Content-Type': 'application/json',
+        ...headers,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body == null ? undefined : JSON.stringify(body),
+      signal,
     });
   } catch (error) {
+    if (signal?.aborted) throw error;
     throw normalizeTransportError(error);
   }
 
@@ -148,13 +151,85 @@ const request = async (url, { method = 'GET', body } = {}) => {
   return response;
 };
 
+const pageClipAttempts = new Map();
+
 export const createPageClip = async (payload) => {
+  const fingerprint = JSON.stringify(payload);
+  const now = Date.now();
+  for (const [request, attempt] of pageClipAttempts) {
+    if (attempt.expiresAt <= now) pageClipAttempts.delete(request);
+  }
+  const attempt = pageClipAttempts.get(fingerprint)
+    ?? { key: crypto.randomUUID(), expiresAt: now + 20 * 60 * 1000 };
+  pageClipAttempts.set(fingerprint, attempt);
+
   const response = await request(
     springUrl(SERVICE_ENDPOINTS.spring.paths.videoPageClipsCreate),
-    { method: 'POST', body: payload }
+    { method: 'POST', body: payload, headers: { 'Idempotency-Key': attempt.key } },
   );
-  const json = await response.json();
-  return normalizeJobPayload(json);
+  const job = normalizeJobPayload(await response.json());
+  if (job?.jobId) pageClipAttempts.delete(fingerprint);
+  return job;
+};
+
+export const MANIM_VIDEO_MODEL = {
+  id: 'manim',
+  label: 'Manim',
+  kind: 'video',
+  presets: ['summarize', 'animated_shapes'],
+  supportsRenderQuality: true,
+};
+
+export const VEO_VIDEO_MODEL = {
+  id: 'veo',
+  label: 'Google Veo',
+  kind: 'video',
+  presets: ['summarize'],
+  supportsRenderQuality: false,
+};
+
+export const listVideoModels = async ({ signal } = {}) => {
+  const response = await request(
+    springUrl(SERVICE_ENDPOINTS.spring.paths.videoModels, {}, { details: true }),
+    { signal },
+  );
+  const models = unwrapResponse(await response.json());
+  if (!Array.isArray(models)) throw new Error('The video service did not return a model list.');
+
+  return models.map((model) => {
+    if (model === MANIM_VIDEO_MODEL.id) return MANIM_VIDEO_MODEL;
+    if (model === VEO_VIDEO_MODEL.id) return VEO_VIDEO_MODEL;
+    if (typeof model === 'string') {
+      return { id: model, label: model, kind: 'video', presets: ['summarize'] };
+    }
+    return model;
+  }).filter((model) => model?.id && model.label && ['video', 'planning'].includes(model.kind));
+};
+
+/**
+ * Lists the saved page images Veo can start from and the one the planner suggests.
+ * `suggestedImageId` is null when no image fits the clip.
+ */
+export const suggestReferenceImages = async ({ bookId, chapterId, pageId, instruction, planningModel, signal }) => {
+  const response = await request(
+    springUrl(SERVICE_ENDPOINTS.spring.paths.videoReferenceImages),
+    {
+      method: 'POST',
+      body: {
+        bookId,
+        chapterId,
+        pageId,
+        ...(instruction && { instruction }),
+        ...(planningModel && { planningModel }),
+      },
+      signal,
+    },
+  );
+  const result = unwrapResponse(await response.json());
+  return {
+    images: Array.isArray(result?.images) ? result.images.filter((image) => image?.id) : [],
+    suggestedImageId: typeof result?.suggestedImageId === 'string' ? result.suggestedImageId : null,
+  };
 };
 
 export const revisePageClip = async ({ bookId, jobId, instruction }) => {
@@ -196,27 +271,82 @@ export const updatePageClipCode = async ({ bookId, jobId, manimCode }) => {
   return normalizeJobPayload(json);
 };
 
-export const getPageClip = async ({ bookId, jobId }) => {
+export const getPageClip = async ({ bookId, jobId, signal }) => {
   const response = await request(
     springUrl(
       SERVICE_ENDPOINTS.spring.paths.videoPageClipsById,
       { jobId },
       { bookId }
-    )
+    ),
+    { signal },
   );
   const json = await response.json();
   return normalizeJobPayload(json);
 };
 
-export const listPageClipsForBook = async (bookId) => {
+export const listPageClipsForBook = async (bookId, { signal } = {}) => {
   const response = await request(
     springUrl(
       SERVICE_ENDPOINTS.spring.paths.videoPageClipsByBook,
       { bookId }
-    )
+    ),
+    { signal }
   );
   const json = await response.json();
   return unwrapResponse(json)?.jobs || [];
+};
+
+/**
+ * Movie status of several books in one call, for the Books library cards and the book header.
+ * Returns a map of bookId to summary; books the user cannot read are left out by the server.
+ */
+export const listBookVideoSummaries = async (bookIds, { signal } = {}) => {
+  const ids = [...new Set((bookIds || []).filter(Boolean))];
+  if (!ids.length) return {};
+  const params = new URLSearchParams();
+  ids.forEach((id) => params.append('bookIds', id));
+  const response = await request(
+    `${springUrl(SERVICE_ENDPOINTS.spring.paths.videoBookSummaries)}?${params.toString()}`,
+    { signal },
+  );
+  const json = await response.json();
+  const books = unwrapResponse(json)?.books || [];
+  return Object.fromEntries(books.filter((book) => book?.bookId).map((book) => [book.bookId, book]));
+};
+
+/** Reads a Spring event stream until it closes. An `error` event ends it with an exception. */
+export const readEventStream = async (response, onEvent) => {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    let separatorIndex = buffer.indexOf('\n\n');
+
+    while (separatorIndex !== -1) {
+      const rawEvent = buffer.slice(0, separatorIndex).replace(/\r/g, '').trim();
+      buffer = buffer.slice(separatorIndex + 2);
+      separatorIndex = buffer.indexOf('\n\n');
+
+      if (!rawEvent) continue;
+      const parsed = parseSseEvent(rawEvent);
+      if (!parsed) continue;
+
+      const payload = parsed.data || {};
+      const eventName = payload?.type || parsed.event || 'message';
+      onEvent(eventName, payload);
+
+      if (eventName === 'error') {
+        const error = new Error(payload?.message || 'Video stream failed.');
+        error.response = payload;
+        throw error;
+      }
+    }
+  }
 };
 
 export const streamPageClip = async ({ bookId, jobId, onEvent, signal }) => {
@@ -257,42 +387,10 @@ export const streamPageClip = async ({ bookId, jobId, onEvent, signal }) => {
     return job;
   }
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-  let buffer = '';
   let latestJob = null;
-
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    let separatorIndex = buffer.indexOf('\n\n');
-
-    while (separatorIndex !== -1) {
-      const rawEvent = buffer.slice(0, separatorIndex).replace(/\r/g, '').trim();
-      buffer = buffer.slice(separatorIndex + 2);
-      separatorIndex = buffer.indexOf('\n\n');
-
-      if (!rawEvent) continue;
-      const parsed = parseSseEvent(rawEvent);
-      if (!parsed) continue;
-
-      const payload = parsed.data || {};
-      const eventName = payload?.type || parsed.event || 'message';
-      const job = payload?.job || null;
-      if (job) {
-        latestJob = job;
-      }
-      onEvent?.(eventName, payload);
-
-      if (eventName === 'error') {
-        const error = new Error(payload?.message || 'Video stream failed.');
-        error.response = payload;
-        throw error;
-      }
-    }
-  }
-
+  await readEventStream(response, (eventName, payload) => {
+    if (payload.job) latestJob = payload.job;
+    onEvent?.(eventName, payload);
+  });
   return latestJob;
 };

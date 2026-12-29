@@ -115,9 +115,9 @@ test.describe('Manim clip generation — full stack', () => {
     await login(page);
   });
 
-  // ── 1. createDraft: dialog → /movies navigation ────────────────────────────
+  // ── 1. createDraft: dialog closes → toast → /movies ─────────────────────────
 
-  test('Generate Clip dialog submits and navigates to /movies with a job ID', async ({ page }) => {
+  test('Generate Clip dialog closes, then the draft-ready toast opens /movies with a job ID', async ({ page }) => {
     // Navigate to seeded book
     await page.goto(`/book/${SEED_BOOK_ID}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.chapter-sidebar-row, [data-testid="add-page-btn"]', { timeout: 10000 });
@@ -143,9 +143,12 @@ test.describe('Manim clip generation — full stack', () => {
     // Confirm — this calls POST api/v1/videos/page-clips on Spring
     await page.getByTestId('manim-video-confirm').click();
 
-    // Spring processes the draft workflow (LLM calls) and returns a jobId.
-    // The app then navigates to /movies?...&jobId=<uuid>
-    await page.waitForURL(/\/movies.*jobId=/, { timeout: 60000 });
+    // The dialog closes at once. Spring drafts the clip in the background (LLM calls), and a toast
+    // links to the draft in /movies?...&jobId=<uuid> when it is ready.
+    await expect(page.getByTestId('manim-video-dialog')).toBeHidden();
+    await expect(page.getByText('Your clip draft is ready to review', { exact: true })).toBeVisible({ timeout: 90000 });
+    await page.getByRole('button', { name: 'Review' }).click();
+    await page.waitForURL(/\/movies.*jobId=/, { timeout: 10000 });
 
     const url = new URL(page.url());
     const jobId = url.searchParams.get('jobId');
@@ -179,8 +182,11 @@ test.describe('Manim clip generation — full stack', () => {
     await page.getByTestId('manim-quality-low').click();
     await page.getByTestId('manim-video-confirm').click();
 
-    // ── Step 2: wait for /movies and extract jobId ─────────────────────────────
-    await page.waitForURL(/\/movies.*jobId=/, { timeout: 60000 });
+    // ── Step 2: follow the "draft ready" toast to /movies and extract jobId ────
+    await expect(page.getByTestId('manim-video-dialog')).toBeHidden();
+    await expect(page.getByText('Your clip draft is ready to review', { exact: true })).toBeVisible({ timeout: 90000 });
+    await page.getByRole('button', { name: 'Review' }).click();
+    await page.waitForURL(/\/movies.*jobId=/, { timeout: 10000 });
     const url   = new URL(page.url());
     const jobId = url.searchParams.get('jobId');
     expect(jobId).toBeTruthy();

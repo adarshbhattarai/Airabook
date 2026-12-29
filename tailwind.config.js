@@ -1,3 +1,36 @@
+const palette = require('tailwindcss/colors');
+
+// App colors are plain CSS variables, so opacity classes such as bg-app-iris/10 need color-mix.
+const appColor = (name) => `color-mix(in srgb, var(--app-${name}) calc(<alpha-value> * 100%), transparent)`;
+const token = (name) => `hsl(var(--${name}) / <alpha-value>)`;
+const appGrays = Object.fromEntries(
+	[50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((shade) => [shade, appColor(`gray-${shade}`)]),
+);
+
+// Dark mode replaces the fixed palette shades that pages use for text, tinted surfaces and
+// borders. The --dark-* variables exist only in .theme-dark, so the other themes use the fallback.
+const NEUTRALS = ['gray', 'slate'];
+const HUES = [
+	'red', 'rose', 'amber', 'yellow', 'orange', 'emerald', 'green', 'teal',
+	'blue', 'sky', 'indigo', 'cyan', 'violet', 'purple', 'fuchsia',
+];
+const channels = (hex) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)).join(' ');
+const darkAware = (kind, shadesFor) =>
+	Object.fromEntries(
+		[...NEUTRALS, ...HUES].map((hue) => [
+			hue,
+			Object.fromEntries(
+				shadesFor(hue).map((shade) => [
+					shade,
+					`rgb(var(--dark-${kind}-${hue}-${shade}, ${channels(palette[hue][shade])}) / <alpha-value>)`,
+				]),
+			),
+		]),
+	);
+const darkText = darkAware('text', () => [500, 600, 700, 800, 900, 950]);
+const darkSurfaces = darkAware('bg', (hue) => (NEUTRALS.includes(hue) ? [50, 100, 200, 300] : [50, 100, 200]));
+const darkBorders = darkAware('border', () => [100, 200, 300]);
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
 	darkMode: ['class'],
@@ -52,20 +85,20 @@ module.exports = {
     				},
             app: {
               iris: {
-                DEFAULT: 'var(--app-iris)',
-                hover: 'var(--app-iris-hover)',
+                DEFAULT: appColor('iris'),
+                hover: appColor('iris-hover'),
               },
-              violet: 'var(--app-violet)',
-              mint: 'var(--app-mint)',
-              gray: {
-                50: 'var(--app-gray-50)',
-                100: 'var(--app-gray-100)',
-                300: 'var(--app-gray-300)',
-                600: 'var(--app-gray-600)',
-                900: 'var(--app-gray-900)',
-              },
-              navy: 'var(--app-navy)',
+              violet: appColor('violet'),
+              mint: appColor('mint'),
+              gray: appGrays,
+              navy: appColor('navy'),
             },
+            success: token('success'),
+            warning: token('warning'),
+            selected: token('selected'),
+            sidebar: token('sidebar'),
+            'primary-hover': token('primary-hover'),
+            brand: 'var(--brand)',
     			chart: {
     				'1': 'hsl(var(--chart-1))',
     				'2': 'hsl(var(--chart-2))',
@@ -74,6 +107,32 @@ module.exports = {
     				'5': 'hsl(var(--chart-5))'
     			}
     		},
+        // Named sizes for the shared parts. The default text-sm/text-base scale stays unchanged.
+        fontSize: {
+          micro: '10px',
+          mini: '11px',
+          tiny: ['12px', '16px'],
+          small: ['13px', '18px'],
+          control: ['14px', '20px'],
+          body: ['15px', '24px'],
+          section: ['16px', { lineHeight: '24px', fontWeight: '600' }],
+          title: ['23px', { lineHeight: '30px', fontWeight: '600', letterSpacing: '-0.018em' }],
+          heading: '26px',
+        },
+        spacing: {
+          icon: '17px',
+          'icon-lg': '18px',
+          logo: '26px',
+          'control-sm': '29px',
+          row: '31px',
+          control: '33px',
+          bar: '49px',
+        },
+        textColor: darkText,
+        backgroundColor: darkSurfaces,
+        gradientColorStops: darkSurfaces,
+        borderColor: darkBorders,
+        divideColor: darkBorders,
     		borderRadius: {
     			lg: 'var(--radius)',
     			md: 'calc(var(--radius) - 2px)',
@@ -81,11 +140,15 @@ module.exports = {
             xl: '1rem',
             '2xl': '1.5rem',
             pill: '999px',
+            control: '7px',
+            menu: '9px',
+            card: '10px',
+            dialog: '12px',
      			},
         boxShadow: {
-          appCard: '0 18px 45px rgba(15,23,42,0.06)',
-          appFloating: '0 20px 60px rgba(99,91,255,0.25)',
-          appSoft: '0 10px 40px rgba(15,23,42,0.04)',
+          appCard: 'var(--shadow-menu)',
+          appFloating: 'var(--shadow-floating)',
+          appSoft: 'var(--shadow-card)',
         },
     		keyframes: {
     			'accordion-down': {
@@ -103,11 +166,16 @@ module.exports = {
     				to: {
     					height: 0
     				}
+    			},
+    			shimmer: {
+    				from: { transform: 'translateX(-100%)' },
+    				to: { transform: 'translateX(100%)' }
     			}
     		},
     		animation: {
     			'accordion-down': 'accordion-down 0.2s ease-out',
-    			'accordion-up': 'accordion-up 0.2s ease-out'
+    			'accordion-up': 'accordion-up 0.2s ease-out',
+    			shimmer: 'shimmer 1.6s ease-in-out infinite'
     		}
     	}
     },

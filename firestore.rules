@@ -94,6 +94,13 @@ service cloud.firestore {
       // Read access: owner, co-authors, or public books
       allow read: if isAdminRequest() || (request.auth != null && hasAccess());
 
+      // Library queries. hasAccess() looks the book up by ID, which a query cannot do, so a query must
+      // filter on the caller's own ownership or co-author role.
+      allow list: if request.auth != null && (
+        resource.data.ownerId == request.auth.uid ||
+        resource.data.members[request.auth.uid] == "Co-author"
+      );
+
       // Book creation is server-authoritative. The narrow self-create path exists
       // only for safe local/testing flows and prevents forged owner/member data.
       allow create: if isAdminRequest() || isValidBookCreate();
@@ -121,6 +128,20 @@ service cloud.firestore {
           allow update: if isAdminRequest() || (request.auth != null && (isOwner() || isCoAuthor()));
           allow delete: if isAdminRequest() || (request.auth != null && (isOwner() || isCoAuthor()));
         }
+      }
+    }
+
+    // Published books and movies: a public copy written only by Cloud Functions. Anyone with the link
+    // can open one; browsing the dashboard list needs an account and reads one small page at a time.
+    match /publications/{publicationId} {
+      allow get: if true;
+      allow list: if request.auth != null && request.query.limit <= 24;
+      allow write: if false;
+
+      match /versions/{versionId}/parts/{partId} {
+        allow get: if true;
+        allow list: if request.query.limit <= 500;
+        allow write: if false;
       }
     }
 

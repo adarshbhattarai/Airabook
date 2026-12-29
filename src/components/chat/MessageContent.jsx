@@ -1,11 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import { AnswerLink, AnswerTable, answerPlugins } from '@/components/chat/answerMarkdown';
+import WorkingLine, { WorkingAnnouncement, WorkingWord } from '@/components/chat/WorkingLine';
 import { cn } from '@/lib/utils';
 
+// A picture is never loaded by itself: it shows as a link.
+const answerParts = {
+  a: AnswerLink,
+  table: AnswerTable,
+  img: ({ src, alt }) => <AnswerLink href={src}>{alt || src}</AnswerLink>,
+};
+
+/** The text of a chat message. `formatted` draws an answer's headings, lists, links and code. */
 const MessageContent = ({
   content = '',
   streamingContent = '',
   isStreaming = false,
+  formatted = false,
   contentClassName = '',
   streamingClassName = '',
 }) => {
@@ -26,35 +38,41 @@ const MessageContent = ({
   }, [hasStreamingContent, isStreaming]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {hasStreamingContent ? (
-        <div className="rounded-xl border border-app-iris/15 bg-white/60">
+        <div>
           <button
             type="button"
-            className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.16em] text-app-iris"
+            aria-expanded={isThinkingOpen}
+            data-testid="chat-thinking-toggle"
+            className="-mx-1 flex min-h-6 items-center gap-1.5 rounded-control px-1 text-left text-control leading-6 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:-my-2 max-md:py-2"
             onClick={() => setIsThinkingOpen((current) => !current)}
           >
-            <span className="inline-flex items-center gap-2">
-              {isStreaming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              <span>Thinking</span>
-            </span>
-            {isThinkingOpen ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
+            <ChevronRight aria-hidden="true" className={cn('h-3.5 w-3.5 shrink-0 transition-transform motion-reduce:transition-none', isThinkingOpen && 'rotate-90')} />
+            {isStreaming ? <><span className="sr-only">Thinking</span><WorkingWord /></> : <span>Thinking</span>}
           </button>
+          {isStreaming && <WorkingAnnouncement />}
           {isThinkingOpen ? (
-            <div className="border-t border-app-iris/10 px-3 py-3">
-              <div className={cn(
-                'whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-xs leading-5 text-app-gray-600',
+            <div
+              data-testid="chat-thinking-text"
+              className={cn(
+                'mb-1 mt-1.5 whitespace-pre-wrap break-words border-l border-border pl-3 text-small leading-6 text-muted-foreground [overflow-wrap:anywhere]',
                 streamingClassName,
               )}
-              >
-                {streamingContent}
-              </div>
+            >
+              {streamingContent}
             </div>
           ) : null}
         </div>
       ) : null}
 
-      {hasContent ? (
+      {hasContent && formatted ? (
+        <div className={cn('book-assistant-answer chat-answer break-words [overflow-wrap:anywhere]', contentClassName)}>
+          <ReactMarkdown remarkPlugins={answerPlugins} components={answerParts}>{content}</ReactMarkdown>
+        </div>
+      ) : null}
+
+      {hasContent && !formatted ? (
         <div className={cn(
           'whitespace-pre-wrap break-words [overflow-wrap:anywhere]',
           contentClassName,
@@ -64,9 +82,7 @@ const MessageContent = ({
         </div>
       ) : null}
 
-      {!hasContent && isStreaming && !hasStreamingContent ? (
-        <div className="text-xs text-app-gray-500">Waiting for first tokens...</div>
-      ) : null}
+      {!hasContent && isStreaming && !hasStreamingContent ? <WorkingLine /> : null}
     </div>
   );
 };

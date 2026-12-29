@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Heart, Star, Baby } from 'lucide-react';
 import { Helmet } from 'react-helmet';
 import { Link } from 'react-router-dom';
+import AiraWords from '@/components/aira/AiraWords';
 import { useAuth } from '@/context/AuthContext';
 
 const AiraHome = () => {
@@ -105,6 +106,8 @@ const AiraHome = () => {
                     </div>
                 </div>
             </section>
+
+            <AiraWords />
 
             {/* Donation Plans */}
             <section className="py-20 px-4 bg-[#ecf0f1]">

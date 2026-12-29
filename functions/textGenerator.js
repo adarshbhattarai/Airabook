@@ -8,7 +8,7 @@ try {
 } catch (_) {}
 
 // AI utilities
-const { callAI } = require("./utils/aiClient");
+const { activeModelName, callAI } = require("./utils/aiClient");
 const { buildRewritePrompt } = require("./utils/prompts");
 const LOCATION = "us-central1";
 
@@ -101,6 +101,7 @@ exports.rewriteNote = onCall({ region: LOCATION, cors: true }, async (request) =
       feature: 'rewrite',
       source: 'rewrite_note',
       provider: 'functions_ai',
+      model: activeModelName(),
       rawUnits: {
         inputText: builtPrompt,
         inputTokens: estimateTokensFromText(builtPrompt),

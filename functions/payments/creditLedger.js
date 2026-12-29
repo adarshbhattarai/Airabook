@@ -321,6 +321,7 @@ const consumeCredits = async (db, userId, usage = {}, options = {}) => {
       feature: usage.feature || 'generic',
       source: usage.source || 'unknown',
       provider: usage.provider || 'unknown',
+      model: usage.model || null,
       rawUnits: usage.rawUnits || {},
       estimatedCostUsd: preview.estimatedCostUsd,
       creditsCharged: preview.creditsCharged,

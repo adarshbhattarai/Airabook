@@ -74,6 +74,7 @@ exports.generateImage = onCall({ region: LOCATION, cors: true }, async (request)
     feature: 'image_generation',
     source: 'generate_image_prompt',
     provider: 'gemini_2_5_flash_image',
+    model: 'gemini-2.5-flash-image',
     rawUnits: {
       inputText: [prompt, contextText].filter(Boolean).join('\n\n'),
       inputTokens: estimateTokensFromText([prompt, contextText].filter(Boolean).join('\n\n')),

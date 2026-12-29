@@ -284,6 +284,13 @@ test('chapter navigation keeps the selected chapter and its pages in sync', asyn
     await expect(page.locator('[data-page-id]').first()).toHaveAttribute('data-page-id', betaIds[0]);
     await expect(page.locator('[data-page-id]').last()).toHaveAttribute('data-page-id', betaIds[1]);
     await expect(page.locator('[data-page-id]').last().locator('.bn-editor')).toContainText(pageContents[1][1]);
+
+    // A newer Firestore snapshot can arrive after the editor has rendered cached content.
+    const lastEntry = page.locator(`[data-page-id="${betaIds[1]}"]`);
+    const updatedText = `${pageContents[1][1]} Saved from another session.`;
+    await setEmulatorStringField(`books/${bookId}/chapters/${chapterIds[1]}/pages/${betaIds[1]}`, 'note', `<p>${updatedText}</p>`);
+    await expect(lastEntry.locator('.bn-editor')).toHaveText(updatedText);
+    await expect(lastEntry.getByTestId('writing-save-status')).toContainText('Saved');
   } catch (error) {
     await page.screenshot({ path: test.info().outputPath('journal-failure.png') });
     throw error;

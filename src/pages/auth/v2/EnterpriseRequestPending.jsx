@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { PageContent } from '@/components/app/PageTitle';
 import { Card } from '@/components/ui/card';
 import { WorkspaceBadge, WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -43,33 +44,33 @@ const EnterpriseRequestPending = () => {
   if (loading) return <div className="flex min-h-[60vh] items-center justify-center text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Refreshing request status…</div>;
 
   return (
-    <div className="px-4 py-10 sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-xl text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Icon className="h-8 w-8" /></div>
-        <WorkspaceBadge status={requestStatus || "SUBMITTED"} className="mt-6">{state.label}</WorkspaceBadge>
-        <h2 className="mt-3 text-3xl font-semibold tracking-[-0.035em] text-foreground">{state.title}</h2>
-        <p className="mt-3 text-base leading-6 text-muted-foreground">{request ? <>Your request for <strong className="font-semibold text-foreground">{request.requestedSlug}.airabook.com</strong> is {requestStatus === 'SUBMITTED' ? 'waiting for a System Administrator' : requestStatus === 'UNDER_REVIEW' ? 'being reviewed by a System Administrator' : requestStatus === 'VERIFIED' ? 'verified and awaiting a final decision' : requestStatus === 'APPROVED' ? 'approved' : requestStatus === 'DECLINED' ? 'declined' : 'cancelled'}.</> : 'Your request status is not available yet. Open the workspace hub to refresh it.'}</p>
+    <PageContent className="max-w-2xl">
+      <div className="text-center">
+        <span className="mx-auto flex h-[46px] w-[46px] items-center justify-center rounded-card border border-border text-muted-foreground"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+        <WorkspaceBadge status={requestStatus || "SUBMITTED"} className="mt-4">{state.label}</WorkspaceBadge>
+        <h1 className="mt-3 text-title text-foreground">{state.title}</h1>
+        <p className="mt-1.5 break-words text-control text-muted-foreground">{request ? <>Your request for <strong className="font-semibold text-foreground">{request.requestedSlug}.airabook.com</strong> is {requestStatus === 'SUBMITTED' ? 'waiting for a System Administrator' : requestStatus === 'UNDER_REVIEW' ? 'being reviewed by a System Administrator' : requestStatus === 'VERIFIED' ? 'verified and awaiting a final decision' : requestStatus === 'APPROVED' ? 'approved' : requestStatus === 'DECLINED' ? 'declined' : 'cancelled'}.</> : 'Your request status is not available yet. Open the workspace hub to refresh it.'}</p>
       </div>
 
-      {error && <WorkspaceNotice role="alert" tone="danger" className="mx-auto mt-6 max-w-xl">{error}</WorkspaceNotice>}
-      <Card className="mx-auto mt-8 max-w-xl p-5 sm:p-6"><div className="space-y-5">
+      {error && <WorkspaceNotice role="alert" tone="danger" className="mt-6">{error}</WorkspaceNotice>}
+      <Card className="mt-6 p-5"><div className="space-y-5">
         <RequestStatusStep icon={Check} title="Request submitted" description="Your organization details were received." complete />
         <RequestStatusStep icon={requestStatus === 'DECLINED' || requestStatus === 'CANCELLED' ? XCircle : isApproved ? Check : Clock3} title="System Admin review" description={request?.decisionReason || (isApproved ? 'The request was approved.' : requestStatus === 'DECLINED' ? 'The request was declined.' : requestStatus === 'CANCELLED' ? 'The request was cancelled.' : requestStatus === 'VERIFIED' ? 'Verification is complete; a final decision is pending.' : 'A System Administrator is reviewing your organization.')} complete={isApproved} active={['SUBMITTED', 'UNDER_REVIEW', 'VERIFIED'].includes(requestStatus)} declined={requestStatus === 'DECLINED' || requestStatus === 'CANCELLED'} />
         <RequestStatusStep icon={Building2} title="Enterprise Workspace activated" description={isApproved ? 'You can open it from your workspace hub.' : 'Available after approval.'} complete={isApproved} />
       </div></Card>
 
-      <div className="mx-auto mt-6 max-w-xl rounded-xl border border-border bg-primary/10 px-4 py-3 text-center text-sm leading-5 text-muted-foreground"><ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-primary" />One Personal Account is used for both personal and Enterprise access.</div>
-      <div className="mt-7 flex flex-wrap justify-center gap-3"><Button type="button" onClick={() => navigate('/v2/workspaces')} variant="appPrimary">Open workspace hub <ArrowRight className="ml-2 h-4 w-4" /></Button><Button asChild variant="outline"><Link to="/dashboard">Dashboard</Link></Button></div>
-    </div>
+      <div className="mt-4 text-center text-small text-muted-foreground">One Personal Account is used for both personal and Enterprise access.</div>
+      <div className="mt-6 flex flex-wrap justify-center gap-3"><Button type="button" onClick={() => navigate('/v2/workspaces')}>Open workspace hub <ArrowRight className="ml-2 h-4 w-4" /></Button><Button asChild variant="outline"><Link to="/dashboard">Dashboard</Link></Button></div>
+    </PageContent>
   );
 };
 
 const RequestStatusStep = ({ icon: Icon, title, description, complete = false, active = false, declined = false }) => (
-  <div className="flex items-start gap-4">
-    <span data-tone={declined ? 'danger' : complete ? 'success' : active ? 'warning' : 'neutral'} className="workspace-tone workspace-badge flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"><Icon className="h-4 w-4" /></span>
+  <div className="flex items-start gap-3">
+    <span data-tone={declined ? 'danger' : complete ? 'success' : active ? 'warning' : 'neutral'} className="workspace-tone workspace-badge flex h-9 w-9 shrink-0 items-center justify-center rounded-card border"><Icon className="h-4 w-4" /></span>
     <div className="min-w-0 text-left">
-      <p className="text-base font-semibold text-foreground">{title}{active && <WorkspaceBadge tone="warning" className="ml-2">Current</WorkspaceBadge>}</p>
-      <p className="mt-1 text-sm leading-5 text-muted-foreground">{description}</p>
+      <p className="text-body font-semibold text-foreground">{title}{active && <WorkspaceBadge tone="warning" className="ml-2">Current</WorkspaceBadge>}</p>
+      <p className="mt-0.5 text-control text-muted-foreground">{description}</p>
     </div>
   </div>
 );

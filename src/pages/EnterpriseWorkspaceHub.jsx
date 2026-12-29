@@ -1,9 +1,11 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import PageTitle, { PageContent } from '@/components/app/PageTitle';
 import { Card } from '@/components/ui/card';
+import { SkeletonCardList } from '@/components/ui/skeleton';
 import { WorkspaceBadge, WorkspaceNotice } from '@/components/workspace/WorkspaceUI';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Building2, Check, Clock3, Inbox, Loader2, ShieldCheck, User, X } from 'lucide-react';
+import { ArrowRight, Building2, Check, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
@@ -79,23 +81,16 @@ const EnterpriseWorkspaceHub = () => {
   };
 
   return (
-    <div className="min-h-full bg-background px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <Link to="/dashboard" className="mb-6 inline-flex text-base font-medium text-primary hover:underline">← Dashboard</Link>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Workspace access</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-foreground">Your Airabook workspaces</h1>
-            <p className="mt-2 max-w-2xl text-base leading-6 text-muted-foreground">Use one Personal Account to request, open, and join your approved Enterprise workspaces.</p>
-          </div>
-          <Button asChild variant="appPrimary">
-            <Link to="/v2/enterprise-signup"><Building2 className="mr-2 h-4 w-4" />Request workspace</Link>
-          </Button>
-        </div>
-
-        <div className="mt-8 space-y-6">
+    <PageContent>
+      <Link to="/dashboard" className="mb-4 inline-flex rounded-[4px] text-control text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">← Dashboard</Link>
+      <PageTitle
+        title="Your Airabook workspaces"
+        description="Use one Personal Account to request, open, and join your approved Enterprise workspaces."
+        actions={<Button asChild><Link to="/v2/enterprise-signup"><Building2 className="mr-2 h-4 w-4" />Request workspace</Link></Button>}
+      />
+      <div className="space-y-8">
           <section>
-            <SectionHeading icon={Building2} title="Active workspaces" detail="Your Personal workspace and approved Enterprise workspaces" />
+            <SectionHeading title="Active workspaces" detail="Your Personal workspace and approved Enterprise workspaces" />
             <QueryContent query={accessQuery}>
             {activeAccounts.length === 0 ? (
               <EmptyState text="No approved Enterprise workspaces yet." />
@@ -108,7 +103,7 @@ const EnterpriseWorkspaceHub = () => {
           </section>
 
           <section>
-            <SectionHeading icon={Clock3} title="Your registration requests" detail="System Admin approval status" />
+            <SectionHeading title="Your registration requests" detail="System Admin approval status" />
             <QueryContent query={requestsQuery}>
             {requests.length === 0 ? <EmptyState text="You have not submitted an Enterprise registration request." /> : (
               <div className="grid gap-4 md:grid-cols-2">
@@ -119,7 +114,7 @@ const EnterpriseWorkspaceHub = () => {
           </section>
 
           <section>
-            <SectionHeading icon={Inbox} title="Invitations for you" detail="Accept to join a workspace" />
+            <SectionHeading title="Invitations for you" detail="Accept to join a workspace" />
             <QueryContent query={invitationsQuery}>
             {invitations.length === 0 ? <EmptyState text="No pending workspace invitations." /> : (
               <div className="grid gap-4 md:grid-cols-2">
@@ -137,14 +132,13 @@ const EnterpriseWorkspaceHub = () => {
           </section>
 
           {!accessQuery.error && currentUser?.user?.systemRole === 'SYSTEM_ADMIN' && (
-            <section aria-label="System administration" className="rounded-xl border border-border bg-primary/10 p-5 sm:flex sm:items-center sm:justify-between">
-              <div><p className="text-base font-semibold text-primary">System administration</p><p className="mt-1 text-sm text-primary">Review Enterprise onboarding requests separately from workspace membership.</p></div>
-              <Button onClick={() => navigate('/admin/enterprise-approvals')} variant="appPrimary" className="mt-4 sm:mt-0"><ShieldCheck className="mr-2 h-4 w-4" />Open admin dashboard</Button>
+            <section aria-label="System administration" className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-card p-5">
+              <div><p className="text-body font-semibold text-foreground">System administration</p><p className="mt-0.5 text-control text-muted-foreground">Review Enterprise onboarding requests separately from workspace membership.</p></div>
+              <Button onClick={() => navigate('/admin/enterprise-approvals')} variant="outline"><ShieldCheck className="mr-2 h-4 w-4" />Open admin dashboard</Button>
             </section>
           )}
-        </div>
       </div>
-    </div>
+    </PageContent>
   );
 };
 
@@ -157,30 +151,52 @@ const QueryContent = ({ query, children }) => {
       {query.error.message || 'Unable to load workspace information.'}
       <Button variant="outline" className="ml-3" disabled={query.isFetching} onClick={() => query.refetch()}>Retry</Button>
     </WorkspaceNotice>}
-    {query.isPending && <div className="flex items-center justify-center py-8 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Loading workspace access…</div>}
+    {query.isPending && <SkeletonCardList label="Loading workspace access…" />}
     {!denied && query.data !== undefined && children}
   </>;
 };
 
-const SectionHeading = ({ icon: Icon, title, detail }) => (
-  <div className="mb-3 flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span><div><h2 className="text-base font-semibold text-foreground">{title}</h2><p className="text-sm text-muted-foreground">{detail}</p></div></div>
+const SectionHeading = ({ title, detail }) => (
+  <div className="mb-3"><h2 className="text-section text-foreground">{title}</h2><p className="text-small text-muted-foreground">{detail}</p></div>
 );
 
-const EmptyState = ({ text }) => <Card className="border-dashed px-5 py-7 text-center text-sm text-muted-foreground shadow-none">{text}</Card>;
+const EmptyState = ({ text }) => <Card className="border-dashed px-5 py-7 text-center text-control text-muted-foreground shadow-none">{text}</Card>;
+
+const CardTitle = ({ title, detail }) => (
+  <div className="min-w-0 flex-1">
+    <p className="break-words text-body font-semibold text-foreground">{title}</p>
+    <p className="break-words text-small text-muted-foreground">{detail}</p>
+  </div>
+);
 
 const WorkspaceCard = ({ account, onOpen }) => (
-  <Card as="article" className="flex flex-wrap items-center justify-between gap-4 p-5">
-    <div className="min-w-0 flex-1"><p className="truncate text-base font-semibold text-foreground">{account.name}</p><p className="mt-1 text-sm text-muted-foreground">{account.type === 'ENTERPRISE' ? `${account.slug}.airabook.com · ` : 'Personal workspace · '}{account.role}</p><WorkspaceBadge status={account.accountStatus} className="mt-3">{statusLabel(account.accountStatus)}</WorkspaceBadge></div>
-    <Button onClick={onOpen} variant="appPrimary" className="shrink-0">Open <ArrowRight className="ml-2 h-4 w-4" /></Button>
+  <Card as="article" className="flex items-center justify-between gap-4 p-4">
+    <div className="min-w-0 flex-1">
+      <CardTitle title={account.name} detail={`${account.type === 'ENTERPRISE' ? `${account.slug}.airabook.com` : 'Personal workspace'} · ${account.role}`} />
+      <WorkspaceBadge status={account.accountStatus} className="mt-2.5">{statusLabel(account.accountStatus)}</WorkspaceBadge>
+    </div>
+    <Button onClick={onOpen} variant="outline" className="shrink-0">Open <ArrowRight className="ml-2 h-4 w-4" /></Button>
   </Card>
 );
 
-const RequestCard = ({ request }) => {
-  return <Card as="article" className="p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-foreground">{request.proposedAccountName}</p><p className="mt-1 text-sm text-muted-foreground">{request.requestedSlug}.airabook.com</p></div><WorkspaceBadge status={request.status}>{statusLabel(request.status)}</WorkspaceBadge></div>{request.decisionReason && <p className="mt-4 text-sm leading-5 text-muted-foreground">{request.decisionReason}</p>}</Card>;
-};
+const RequestCard = ({ request }) => (
+  <Card as="article" className="p-4">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <CardTitle title={request.proposedAccountName} detail={`${request.requestedSlug}.airabook.com`} />
+      <WorkspaceBadge status={request.status}>{statusLabel(request.status)}</WorkspaceBadge>
+    </div>
+    {request.decisionReason && <p className="mt-3 text-control text-muted-foreground">{request.decisionReason}</p>}
+  </Card>
+);
 
 const InvitationCard = ({ invitation, isResponding, onRespond }) => (
-  <Card as="article" className="p-5"><div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><User className="h-5 w-5" /></span><div className="min-w-0"><p className="font-semibold text-foreground">{invitation.accountName}</p><p className="mt-1 text-sm text-muted-foreground">Invited by {invitation.invitedByDisplayName || 'a workspace administrator'} · {invitation.role}</p></div></div><div className="mt-5 flex gap-2"><Button disabled={isResponding} onClick={() => onRespond(invitation, 'accept')} variant="appPrimary"><Check className="mr-2 h-4 w-4" />Accept</Button><Button disabled={isResponding} onClick={() => onRespond(invitation, 'decline')} variant="outline"><X className="mr-2 h-4 w-4" />Decline</Button></div></Card>
+  <Card as="article" className="p-4">
+    <CardTitle title={invitation.accountName} detail={`Invited by ${invitation.invitedByDisplayName || 'a workspace administrator'} · ${invitation.role}`} />
+    <div className="mt-4 flex gap-2">
+      <Button disabled={isResponding} onClick={() => onRespond(invitation, 'accept')}><Check className="mr-2 h-4 w-4" />Accept</Button>
+      <Button disabled={isResponding} onClick={() => onRespond(invitation, 'decline')} variant="outline"><X className="mr-2 h-4 w-4" />Decline</Button>
+    </div>
+  </Card>
 );
 
 export default EnterpriseWorkspaceHub;

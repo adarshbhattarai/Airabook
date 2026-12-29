@@ -3,7 +3,7 @@ const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
 const FieldValue = require('firebase-admin/firestore').FieldValue;
 
-const { generateEmbeddings } = require('./utils/embeddingsClient');
+const { EMBEDDING_MODEL, generateEmbeddings } = require('./utils/embeddingsClient');
 const { refreshChapterSummary } = require('./utils/chapterUtils');
 
 const db = admin.firestore();
@@ -36,8 +36,10 @@ exports.syncPageDerivedData = onDocumentWritten(
     const pageRef = db.collection('books').doc(bookId).collection('chapters').doc(chapterId).collection('pages').doc(pageId);
 
     const contentChanged = !beforeData || pageContentChanged(beforeData, afterData);
-    const needsEmbeddingSync = afterData.embeddingStatus === 'pending';
     const plainText = String(afterData.plainText || '').trim();
+    // Spring writes pages (imports, the assistant) without setting a status, so changed text counts too.
+    const needsEmbeddingSync = afterData.embeddingStatus === 'pending'
+      || plainText !== String(beforeData?.plainText || '').trim();
     const disableAiForEmulatorTests = process.env.FUNCTIONS_EMULATOR === 'true'
       && process.env.AIRABOOK_DISABLE_AI_FOR_EMULATOR_TESTS === 'true';
 
@@ -71,7 +73,7 @@ exports.syncPageDerivedData = onDocumentWritten(
 
             await pageRef.update({
               embeddings: embeddings.length ? FieldValue.vector(embeddings) : null,
-              embeddingModel: embeddings.length ? 'text-embedding-004' : null,
+              embeddingModel: embeddings.length ? EMBEDDING_MODEL : null,
               embeddingStatus: 'ready',
               embeddingError: FieldValue.delete(),
               embeddingUpdatedAt: FieldValue.serverTimestamp(),

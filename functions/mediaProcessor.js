@@ -3,6 +3,7 @@ const admin = require("firebase-admin");
 const FieldValue = require("firebase-admin/firestore").FieldValue;
 const { addStorageUsage } = require("./utils/limits");
 const { deleteMediaInternal } = require("./utils/deleteMediaInternal");
+const { onRenderRemoved, onRenderSaved } = require("./services/renderStorage");
 
 const isEmulator = process.env.FUNCTIONS_EMULATOR === "true" || process.env.FIRESTORE_EMULATOR_HOST;
 
@@ -367,6 +368,23 @@ async function updateUserAccessibleAlbums(userId, albumId, albumName, coverImage
   });
   console.log(`✅ Updated user ${userId} accessibleAlbums`);
 }
+
+/** Clips, narration and finished movies count towards the book owner's storage, but are not album media. */
+exports.onRenderFileSaved = onObjectFinalized(
+  { region: "us-central1", bucket: STORAGE_BUCKET },
+  ({ data }) => onRenderSaved({
+    db,
+    bucket: admin.storage().bucket(data.bucket),
+    path: data.name,
+    bytes: parseInt(data.size || "0", 10) || 0,
+    generation: data.generation,
+  }),
+);
+
+exports.onRenderFileDeleted = onObjectDeleted(
+  { region: "us-central1", bucket: STORAGE_BUCKET },
+  ({ data }) => onRenderRemoved({ db, path: data.name, generation: data.generation }),
+);
 
 /**
  * Storage trigger function that runs when a file is uploaded

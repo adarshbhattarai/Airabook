@@ -26,6 +26,9 @@ export const WorkspaceProvider = ({ children }) => {
   const needsResolution = candidateId !== null || enterpriseRoute;
   const access = useQuery({ ...workspaceAccessOptions(user?.uid), enabled: !!user?.uid });
   const profile = access.data;
+  // A failed background refetch keeps showing cached access; only block on a cold
+  // cache or when the backend says the session is no longer authorized.
+  const blockingError = access.error && (!profile || [401, 403].includes(access.error.status)) ? access.error : null;
   const active = getActiveWorkspaces(profile);
   const personalAccount = active.find((item) => item.type === 'PERSONAL') || null;
   const enterprise = active.filter((item) => item.type === 'ENTERPRISE');
@@ -53,8 +56,14 @@ export const WorkspaceProvider = ({ children }) => {
     const denied = [401, 403].includes(access.error?.status);
     client.removeQueries({ predicate: (query) => {
       const [type, uid, id, role] = query.queryKey;
-      return type === 'enterprise-administration' && uid === user?.uid
-        && (denied || authorized.get(id) !== role);
+      if (uid !== user?.uid) return false;
+      if (type === 'enterprise-administration') return denied || authorized.get(id) !== role;
+      if (type === 'enterprise-website-agent') return denied || !['OWNER', 'ADMIN'].includes(authorized.get(id));
+      return [
+        'enterprise-knowledge-collections', 'enterprise-knowledge-files',
+        'enterprise-knowledge-group-deletion', 'enterprise-knowledge-file-indexing',
+      ].includes(type)
+        && (denied || !authorized.has(id));
     } });
   }, [profile, access.error, client, user?.uid]);
 
@@ -80,7 +89,7 @@ export const WorkspaceProvider = ({ children }) => {
   return <WorkspaceContext.Provider value={{
     account, personalAccount, actorUser: profile?.user, mode, pathFor,
     loading: needsResolution && access.isPending,
-    error: needsResolution ? access.error?.message : null,
+    error: needsResolution ? blockingError?.message ?? null : null,
     retry: () => access.refetch(),
     refreshAccess: () => access.refetch({ throwOnError: true }),
   }}>{children}</WorkspaceContext.Provider>;

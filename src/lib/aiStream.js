@@ -184,10 +184,23 @@ const buildRequestPayload = ({
   pageId,
   scope,
   conversationId,
+  researchQuery,
   uiContext,
+  workspaceAccountId,
+  workspaceGroupId,
 }) => {
   const source = typeof scope === 'string' && scope.trim() ? scope.trim() : 'dashboard';
   const trimmedConversationId = typeof conversationId === 'string' ? conversationId.trim() : '';
+  if (typeof researchQuery === 'string') {
+    const query = researchQuery.trim();
+    return {
+      contextType: 'ASSISTANT',
+      inputMode: 'TEXT',
+      message: query,
+      research: { query },
+      ...(trimmedConversationId && { conversationId: trimmedConversationId }),
+    };
+  }
   const metadata = { source };
   if (typeof bookId === 'string' && bookId.trim()) {
     metadata.bookId = bookId.trim();
@@ -218,6 +231,13 @@ const buildRequestPayload = ({
   }
   if (uiContext && typeof uiContext === 'object' && !Array.isArray(uiContext)) {
     payload.uiContext = uiContext;
+  }
+  // Lets Aira search the enterprise knowledge base. The backend rejects a collection without a workspace.
+  const trimmedWorkspaceId = workspaceAccountId == null ? '' : String(workspaceAccountId).trim();
+  if (trimmedWorkspaceId) {
+    payload.workspaceAccountId = trimmedWorkspaceId;
+    const trimmedGroupId = workspaceGroupId == null ? '' : String(workspaceGroupId).trim();
+    if (trimmedGroupId) payload.workspaceGroupId = trimmedGroupId;
   }
 
   return payload;
@@ -292,7 +312,10 @@ export const streamAirabookAI = async ({
   pageId,
   scope,
   conversationId,
+  researchQuery,
   uiContext,
+  workspaceAccountId,
+  workspaceGroupId,
   onChunk,
   onOutline,
   onPageStart,
@@ -310,7 +333,10 @@ export const streamAirabookAI = async ({
   }
 
   const idToken = await user.getIdToken();
-  const payload = buildRequestPayload({ messages, isSurprise, action, bookId, chapterId, pageId, scope, conversationId, uiContext });
+  const payload = buildRequestPayload({
+    messages, isSurprise, action, bookId, chapterId, pageId, scope, conversationId, researchQuery, uiContext,
+    workspaceAccountId, workspaceGroupId,
+  });
   const response = await fetch(getStreamUrl(), {
     method: 'POST',
     headers: {

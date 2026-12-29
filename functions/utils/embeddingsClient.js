@@ -1,23 +1,12 @@
 // functions/utils/embeddingsClient.js
 // Gemini embeddings client for generating text embeddings
 
-const { GoogleGenerativeAI } = require('@google/generative-ai');
-const { ai, textEmbedding004 } = require('../genkitClient');
+const { googleAI } = require('@genkit-ai/googleai');
+const { ai } = require('../genkitClient');
 
-// Get API key from environment
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-
-let genAI = null;
-if (GEMINI_API_KEY) {
-    try {
-        genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-        console.log('✅ Gemini AI initialized for embeddings');
-    } catch (e) {
-        console.warn('⚠️ Gemini AI initialization failed:', e?.message);
-    }
-} else {
-    console.warn('⚠️ GEMINI_API_KEY not found in environment variables');
-}
+// Spring's page search (VectorSearchService) must use the same model and dimensions.
+const EMBEDDING_MODEL = 'gemini-embedding-001';
+const EMBEDDING_DIMENSIONS = 768;
 
 /**
  * Extract plain text from HTML content
@@ -83,61 +72,16 @@ async function generateEmbeddings(input, options = {}) {
     const taskType = options.taskType || "RETRIEVAL_DOCUMENT";
 
     const result = await ai.embed({
-        embedder: textEmbedding004,
+        embedder: googleAI.embedder(EMBEDDING_MODEL),
         content: text,
-        options: { taskType },
+        options: { taskType, outputDimensionality: EMBEDDING_DIMENSIONS },
     });
 
     return result[0].embedding; // number[]
 }
-/**
- * Generate embeddings using Gemini embedding model
- * @param {string} text - Text to generate embeddings for
- * @param {Object} options - Options like taskType
- * @returns {Promise<Array<number>>} Embedding vector
- * @deprecated
- */
-async function generateGeminiEmbeddings(text, options = {}) {
-    if (!genAI) {
-        throw new Error('Gemini AI not initialized. Please set GEMINI_API_KEY environment variable.');
-    }
-
-    if (!text || typeof text !== 'string' || !text.trim()) {
-        throw new Error('Text is required for embeddings generation.');
-    }
-
-    try {
-        // Use text-embedding-004 model
-        const model = genAI.getGenerativeModel({
-            model: 'text-embedding-004'
-        });
-
-        // taskType optimizes embeddings for specific use case
-        // RETRIEVAL_DOCUMENT = for documents to be stored/searched
-        // RETRIEVAL_QUERY = for search queries
-        const taskType = options.taskType || 'RETRIEVAL_DOCUMENT';
-
-        const result = await model.embedContent({
-            content: {
-                parts: [{ text }],  // Just the text content
-                role: 'user'        // AI role, NOT Firebase userId
-            },
-            taskType  // Optimizes embeddings for retrieval
-        });
-
-        const embeddings = result.embedding.values;
-
-        console.log(`✅ Generated Gemini embeddings: ${embeddings.length} dimensions`);
-        return embeddings;
-
-    } catch (error) {
-        console.error('❌ Error generating Gemini embeddings:', error);
-        throw new Error(`Failed to generate embeddings: ${error.message}`);
-    }
-}
 
 module.exports = {
+    EMBEDDING_MODEL,
     extractTextFromHtml,
-    generateGeminiEmbeddings,
     generateEmbeddings,
 };

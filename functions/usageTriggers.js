@@ -1,6 +1,8 @@
 const { onDocumentDeleted } = require("firebase-functions/v2/firestore");
 const admin = require("firebase-admin");
+const FieldValue = require("firebase-admin/firestore").FieldValue;
 const { assertAndIncrementCounter } = require("./utils/limits");
+const { cleanupDeletedBook } = require("./services/bookDeletionCleanup");
 
 // Ensure Admin SDK is initialized (index.js should handle this, but keep safe)
 if (!admin.apps.length) {
@@ -10,33 +12,17 @@ const db = admin.firestore();
 const storage = admin.storage();
 
 /**
- * Extract storage path from a Firebase Storage download URL.
- * Returns null if the URL is not a valid Firebase Storage URL.
- */
-function extractStoragePathFromUrl(url) {
-  if (!url || typeof url !== 'string') return null;
-  
-  try {
-    // Handle URLs like: https://firebasestorage.googleapis.com/v0/b/BUCKET/o/PATH?token=...
-    // or emulator URLs: http://127.0.0.1:9199/v0/b/BUCKET/o/PATH?token=...
-    const match = url.match(/\/o\/([^?]+)/);
-    if (match && match[1]) {
-      return decodeURIComponent(match[1]);
-    }
-  } catch (err) {
-    console.warn("Failed to extract storage path from URL:", url, err);
-  }
-  return null;
-}
-
-/**
- * Decrement book counter when a book is deleted.
- * Works for deletions from UI or backend.
+ * When a book is deleted (from the UI or the backend): decrement the book counter, remove access,
+ * then remove everything linked to the book (album/assets, page media, cover, video clips, leftover
+ * subcollections) and queue the Spring cleanup of its My files source, pgvector index, file
+ * references and import receipts.
  */
 exports.onBookDeleted = onDocumentDeleted(
   {
     region: "us-central1",
     document: "books/{bookId}",
+    timeoutSeconds: 540,
+    memory: "512MiB",
   },
   async (event) => {
     const prev = event.data?.data() || event.data?.previous?.data() || {};
@@ -56,7 +42,7 @@ exports.onBookDeleted = onDocumentDeleted(
       console.error("❌ Failed to decrement book counter on delete:", err);
     }
 
-    // Remove book access for owner + members, but keep albums/assets intact
+    // Remove book access for owner + members
     await Promise.all(
       Array.from(userIds).map(async (uid) => {
         const userRef = db.collection("users").doc(uid);
@@ -78,25 +64,14 @@ exports.onBookDeleted = onDocumentDeleted(
       })
     );
 
-    // Delete cover image from storage if it exists
-    const coverImageUrl = prev.coverImageUrl;
-    if (coverImageUrl) {
-      const storagePath = extractStoragePathFromUrl(coverImageUrl);
-      if (storagePath) {
-        try {
-          const bucket = storage.bucket();
-          await bucket.file(storagePath).delete();
-          console.log(`🗑️ Deleted cover image from storage: ${storagePath}`);
-        } catch (err) {
-          // File might not exist or already deleted - log but don't fail
-          if (err.code === 404) {
-            console.log(`ℹ️ Cover image already deleted or not found: ${storagePath}`);
-          } else {
-            console.error(`⚠️ Failed to delete cover image from storage:`, err);
-          }
-        }
-      }
-    }
+    const cleanup = await cleanupDeletedBook({
+      db,
+      bucket: storage.bucket(),
+      FieldValue,
+      bookId: event.params.bookId,
+      bookData: prev,
+    });
+    console.log(`🧹 Book ${event.params.bookId} cleanup:`, JSON.stringify(cleanup));
 
     return null;
   }

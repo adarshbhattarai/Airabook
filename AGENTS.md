@@ -5,12 +5,12 @@ Use this file as the starting map for the Airabook frontend repository.
 Open the smallest relevant file first, then inspect code.
 
 ## Read First
-- `/Users/adeshbhattarai/code/Airabook/ARCHITECTURE.md`: frontend architecture, Firebase layout, and cross-repo boundaries.
+- `/Users/adeshbhattarai/code/AiraAI/Agent/docs/frontend/ARCHITECTURE.md (private backend repo)`: frontend architecture, Firebase layout, and cross-repo boundaries.
 - `/Users/adeshbhattarai/code/Airabook/README.md`: environment setup, local dev, and deployment flow.
-- `/Users/adeshbhattarai/code/Airabook/SELF_UPDATE_WORKFLOW.md`: how to refresh frontend context and memory after meaningful changes.
-- `/Users/adeshbhattarai/code/Airabook/MEDIA_STORAGE_AGENT.md`: current Firebase Storage upload/delete/quota workflow, path conventions, and trigger ownership.
-- `/Users/adeshbhattarai/code/Airabook/CREDIT_BILLING_AGENT.md`: current subscription tiers, credit wallet, Stripe flows, usage charging, and pricing/business logic.
-- `/Users/adeshbhattarai/code/Airabook/AI_CREDIT_STORAGE_POLICY.md`: intended policy for AI credit charging, storage byte tracking, image-generation cost, and lazy monthly credit grants.
+- `/Users/adeshbhattarai/code/AiraAI/Agent/docs/frontend/SELF_UPDATE_WORKFLOW.md (private backend repo)`: how to refresh frontend context and memory after meaningful changes.
+- `/Users/adeshbhattarai/code/AiraAI/Agent/docs/frontend/MEDIA_STORAGE_AGENT.md (private backend repo)`: current Firebase Storage upload/delete/quota workflow, path conventions, and trigger ownership.
+- `/Users/adeshbhattarai/code/AiraAI/Agent/docs/frontend/CREDIT_BILLING_AGENT.md (private backend repo)`: current subscription tiers, credit wallet, Stripe flows, usage charging, and pricing/business logic.
+- `/Users/adeshbhattarai/code/AiraAI/Agent/docs/frontend/AI_CREDIT_STORAGE_POLICY.md (private backend repo)`: intended policy for AI credit charging, storage byte tracking, image-generation cost, and lazy monthly credit grants.
 - `/Users/adeshbhattarai/code/AiraAI/Agent/AGENTS.md`: backend agent map for the Spring Boot + Spring AI repo.
 
 ## Repository Identity

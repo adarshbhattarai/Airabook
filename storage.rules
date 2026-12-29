@@ -36,13 +36,17 @@ service firebase.storage {
       );
     }
 
+    function isVideoStagingRoot(userId) {
+      return userId == 'page-video';
+    }
+
     // Book page media and linked album media under the owner's root.
     // This allows:
     // - owner writing to their own path
     // - co-author with canManageMedia writing into the main author's path
     match /{userId}/{bookId}/{chapterId}/{pageId}/media/{mediaType}/{fileName=**} {
-      allow read: if true;
-      allow create, update: if isAdmin() || (
+      allow read: if !isVideoStagingRoot(userId);
+      allow create, update: if !isVideoStagingRoot(userId) && (isAdmin() || (
         isSignedIn() && (
           request.auth.uid == userId ||
           (
@@ -51,14 +55,14 @@ service firebase.storage {
             canManageBookMedia(bookId)
           )
         )
-      );
-      allow delete: if isAdmin();
+      ));
+      allow delete: if !isVideoStagingRoot(userId) && isAdmin();
     }
 
     // Book-linked album cover path under the owner's root.
     match /{userId}/albums/{albumId}/{fileName=**} {
-      allow read: if true;
-      allow create, update: if isAdmin() || (
+      allow read: if !isVideoStagingRoot(userId);
+      allow create, update: if !isVideoStagingRoot(userId) && (isAdmin() || (
         isSignedIn() && (
           request.auth.uid == userId ||
           (
@@ -67,20 +71,20 @@ service firebase.storage {
             canManageBookMedia(albumId)
           )
         )
-      );
-      allow delete: if isAdmin();
+      ));
+      allow delete: if !isVideoStagingRoot(userId) && isAdmin();
     }
 
     // Default simplified policy:
     // any signed-in user can write only inside their own {userId}/** root.
     match /{userId}/{allPaths=**} {
-      // Account files are backend-owned and must not inherit the public media read grant.
-      allow read: if userId != 'account-files';
-      allow create, update: if userId != 'account-files' && (isAdmin() || (
+      // Server-owned staging and account files cannot inherit the public media grant.
+      allow read: if userId != 'account-files' && !isVideoStagingRoot(userId);
+      allow create, update: if userId != 'account-files' && !isVideoStagingRoot(userId) && (isAdmin() || (
         isSignedIn() &&
         request.auth.uid == userId
       ));
-      allow delete: if userId != 'account-files' && isAdmin();
+      allow delete: if userId != 'account-files' && !isVideoStagingRoot(userId) && isAdmin();
     }
   }
 }
