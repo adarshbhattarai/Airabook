@@ -72,6 +72,49 @@ test.describe('Undo after deleting a book', () => {
     await expect(card(page, 'a')).toBeVisible();
   });
 
+  for (const by of ['mouse', 'keyboard']) {
+    test(`undoing one book by ${by} lets the time of the others run on`, async ({ page }) => {
+      for (const id of ['a', 'b', 'c']) await remove(page, id);
+      const undo = async (id) => {
+        const button = page.getByTestId(`undo-${account.idOf(id)}`);
+        if (by === 'mouse') {
+          await button.click();
+          await page.mouse.move(2, 2);
+        } else {
+          await button.focus();
+          await page.keyboard.press('Enter');
+        }
+        await expect(card(page, id)).toBeVisible();
+      };
+      await undo('b');
+      // The keyboard goes on from the messages, not from the top of the page.
+      await page.keyboard.press('Tab');
+      await expect(page.getByTestId(`undo-${account.idOf('a')}`)).toBeFocused();
+      await undo('c');
+      await expect(page.getByTestId('undo-messages')).toBeFocused();
+      await expect(message(page, 'a')).toBeVisible();
+
+      await message(page, 'a').hover();
+      await page.waitForTimeout(8000);
+      await expect(message(page, 'a')).toBeVisible();
+      await page.mouse.move(2, 2);
+      await expect(message(page, 'a')).toHaveCount(0, { timeout: 8000 });
+      await expect.poll(() => stored('a')).toBeFalsy();
+      expect(await stored('b')).toBeTruthy();
+      expect(await stored('c')).toBeTruthy();
+    });
+  }
+
+  test('with two books waiting, undoing one deletes the other after its time', async ({ page }) => {
+    await remove(page, 'a');
+    await remove(page, 'b');
+    await page.getByTestId(`undo-${account.idOf('b')}`).click();
+    await page.mouse.move(2, 2);
+    await expect(message(page, 'a')).toHaveCount(0, { timeout: 9000 });
+    await expect.poll(() => stored('a')).toBeFalsy();
+    await expect(card(page, 'b')).toBeVisible();
+  });
+
   test('a reload, or opening the book, keeps it', async ({ page }) => {
     await remove(page, 'a');
     await page.reload();
