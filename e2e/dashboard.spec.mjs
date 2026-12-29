@@ -334,6 +334,23 @@ test.describe('Dashboard chat', () => {
     expect(answers[2]).toMatchObject({ action: 'human_in_loop_response', interactionId: 'i1', runId: 'r1', conversationId: 'cards-1', selectedIndex: 1 });
   });
 
+  test('an approval sent twice shows one card, and its own heading replaces the internal names', async ({ page }) => {
+    const { chat } = await open(page);
+    const ui = {
+      cardType: 'APPROVAL_REQUIRED',
+      payload: { runId: 'movie.b1.m1', actionId: 'make:q1', bookId: 'b1', operation: 'MAKE_VIDEO', heading: 'Make this video?', message: 'Makes the clips and joins them. Uses no credits.' },
+      actions: [{ id: 'approve', label: 'Approve', endpoint: 'api/v1/e2e-answer' }],
+    };
+    await ask(page, chat, 'Make the video', 0);
+    await chat.send(0, 'final', { ui });
+    await chat.reply(0, { text: 'The plan is ready.', ui });
+    await expect(page.getByText('The plan is ready.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Make this video?', { exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(1);
+    await expect(page.getByText('Makes the clips and joins them. Uses no credits.', { exact: true })).toBeVisible();
+    await expect(page.getByText(/MAKE_VIDEO|Operation/)).toHaveCount(0);
+  });
+
   test('research keeps the attached file, a normal message takes it along', async ({ page }) => {
     const { chat } = await open(page);
     const links = [];

@@ -360,6 +360,8 @@ const StreamUiCards = ({
           tone: 'text-muted-foreground',
           subtitle: '',
         };
+        // An approval with its own heading is written for the user, so its internal names stay out of the card.
+        const heading = cardType === 'APPROVAL_REQUIRED' ? asString(payload.heading || '') : '';
         const meta = completedApprovalAction
           ? {
             ...baseMeta,
@@ -367,7 +369,9 @@ const StreamUiCards = ({
             icon: CheckCircle2,
             tone: 'text-success',
           }
-          : baseMeta;
+          : heading
+            ? { ...baseMeta, title: heading, icon: CheckCircle2, tone: 'text-muted-foreground' }
+            : baseMeta;
         const Icon = meta.icon;
 
         return (
@@ -389,7 +393,7 @@ const StreamUiCards = ({
                 {payload.subtitle || (payload.timeoutSec ? `Timeout: ${payload.timeoutSec}s` : '')}
               </div>
             ) : null}
-            {cardType === 'APPROVAL_REQUIRED' && !completedApprovalAction ? <ApprovalDetails payload={payload} /> : null}
+            {cardType === 'APPROVAL_REQUIRED' && !completedApprovalAction && !heading ? <ApprovalDetails payload={payload} /> : null}
             {cardType === 'BOOK_CREATE_RESULT' ? <BookCreateDetails payload={payload} /> : null}
             {cardType === 'BOOK_LIST' ? <BookListDetails payload={payload} /> : null}
             {cardType === 'PAGE_CONTENT_RESULT' ? <PageContentDetails payload={payload} /> : null}
