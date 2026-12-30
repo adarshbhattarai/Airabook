@@ -36,7 +36,8 @@ const WorkspaceChooser = () => {
       if (getWorkspaceLandingPath(me) === '/dashboard') {
         const personal = getActiveWorkspaces(me)[0];
         savePreferredWorkspaceId(user?.uid, personal.id);
-        navigate(getSelectedWorkspaceDestination(personal, from), { replace: true });
+        const destination = getSelectedWorkspaceDestination(personal, from);
+        navigate(destination, { replace: true, state: destination.state });
       } else setProfile(me);
     }).catch((loadError) => {
       if (current) setError(loadError.message || 'Unable to load your workspaces. Please try again.');
@@ -62,7 +63,8 @@ const WorkspaceChooser = () => {
       const authorized = getActiveWorkspaces(me).find((item) => String(item.id) === String(account.id));
       if (!authorized) throw new Error('This workspace is no longer available. Please choose another.');
       savePreferredWorkspaceId(user?.uid, authorized.id);
-      navigate(getSelectedWorkspaceDestination(authorized, from), { replace: true, state: { account: authorized } });
+      const destination = getSelectedWorkspaceDestination(authorized, from);
+      navigate(destination, { replace: true, state: { ...destination.state, account: authorized } });
     } catch (selectionError) {
       setError(selectionError.message || 'Unable to open this workspace. Please try again.');
     } finally { setSelecting(null); }

@@ -57,3 +57,12 @@ test('choosing Personal removes Enterprise context from a shared return link', (
     pathname: '/books', search: '?accountId=team-one&sort=recent', hash: '#saved',
   }), { pathname: '/books', search: '?sort=recent', hash: '#saved' });
 });
+
+test('only a message written before signing in is carried to the chosen dashboard', () => {
+  const from = { pathname: '/dashboard', state: { prompt: 'A garden book', account: { id: 'other' } } };
+  assert.deepEqual(getSelectedWorkspaceDestination(personal, from).state, { prompt: 'A garden book' });
+  assert.deepEqual(getSelectedWorkspaceDestination(enterprise, from), {
+    pathname: '/v2/enterprise-home', search: '?accountId=team%20%2F%202', state: { prompt: 'A garden book' },
+  });
+  for (const prompt of ['', '  ', 7, undefined]) assert.equal('state' in getSafeReturnLocation({ ...from, state: { prompt } }), false);
+});
