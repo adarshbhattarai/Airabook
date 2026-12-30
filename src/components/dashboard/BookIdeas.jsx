@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowRight, BookOpen, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-const ideas = [
+export const BOOK_IDEAS = [
   'A mystery novel set in 1920s Paris',
   'A sci-fi guide to galaxy hitchhiking',
   'A cookbook for college students',
@@ -19,7 +19,7 @@ const BookIdeas = ({ onPick, onSurprise, disabled }) => (
       </Button>
     </div>
     <ul className="divide-y divide-border border-y border-border">
-      {ideas.map((idea) => (
+      {BOOK_IDEAS.map((idea) => (
         <li key={idea}>
           <button
             type="button"

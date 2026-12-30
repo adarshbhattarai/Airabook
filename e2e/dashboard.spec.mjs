@@ -410,6 +410,40 @@ test.describe('Dashboard chat', () => {
     expect(await chat.requests()).toEqual([]);
   });
 
+  for (const team of [false, true]) {
+    test(`a visitor's message on the home page is sent once after signing in${team ? ' and choosing a team' : ''}`, async ({ page }) => {
+      const { chat } = await open(page, { enterprise: team });
+      await page.goto('/');
+      await page.getByTestId('home-header').getByRole('button', { name: 'Logout' }).click();
+      await expect(page.getByRole('link', { name: 'Log in', exact: true })).toBeVisible();
+      await message(page).fill('A book about my garden');
+      await sendButton(page).click();
+      await page.waitForURL('**/v2/login');
+      await page.locator('input[name="email"]').fill(login.email);
+      await page.locator('input[name="password"]').fill(login.password);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      if (team) await page.getByRole('button', { name: new RegExp(TEAM) }).click();
+      await chat.waitFor(1);
+      await expect(page).toHaveURL(team ? /\/v2\/enterprise-home\?accountId=team-e2e/ : /\/dashboard$/);
+      const [request] = await chat.requests();
+      expect(request.message).toBe('A book about my garden');
+      if (team) expect(request.workspaceAccountId).toBe(TEAM);
+      await chat.reply(0, { text: 'What grows there?' });
+      await expect(page.getByText('What grows there?', { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(message(page)).toBeVisible();
+      expect(await chat.requests()).toEqual([]);
+    });
+  }
+
+  test('the home page microphone opens the Talk view on a plan that has it', async ({ page }) => {
+    await open(page);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Talk view' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole('tab', { name: 'Talk view' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('an enterprise workspace chooses a knowledge collection, a personal one does not', async ({ page }) => {
     const { chat } = await open(page, { path: `/v2/enterprise-home?accountId=${TEAM}`, enterprise: true });
     await page.route(/\/knowledge-groups(\?.*)?$/, (route) => route.fulfill(json({ items: [{ id: 'hr', name: 'HR policies', createdAt: '2026-11-14T09:00:00Z' }], page: { number: 1, size: 100, totalItems: 1, totalPages: 1 } })));

@@ -32,10 +32,21 @@ test.describe('Home page', () => {
     for (const link of await page.locator('a[href^="#"]').all()) await expect(page.locator(await link.getAttribute('href'))).toHaveCount(1);
   });
 
-  test('a visitor who starts a book is asked to sign in', async ({ page }) => {
+  test('the chat box looks like the dashboard, and a visitor who sends is asked to sign in', async ({ page }) => {
     await page.goto('/');
-    await page.getByLabel('Your book idea').fill('A book about my garden');
-    await page.getByTestId('home-start').click();
+    const box = page.getByTestId('home-chat');
+    expect(await box.evaluate((form) => Number(getComputedStyle(form, '::before').opacity))).toBeGreaterThan(0);
+    await expect(box.getByRole('tab', { name: 'Chat view' })).toHaveAttribute('aria-selected', 'true');
+    await expect(box.getByRole('tab', { name: /Creator\+ plans/ })).toBeDisabled();
+    const send = page.getByTestId('home-start');
+    await expect(send).toBeDisabled();
+    await page.getByRole('button', { name: 'A cookbook for college students' }).click();
+    await expect(page.getByLabel('Message Aira')).toHaveValue('A cookbook for college students');
+    await send.click();
+    await expect(page).toHaveURL(/\/v2\/login$/);
+    await page.goto('/');
+    await page.getByLabel('Message Aira').fill('A book about my garden');
+    await page.getByLabel('Message Aira').press('Enter');
     await expect(page).toHaveURL(/\/v2\/login$/);
     await page.goto('/');
     await page.getByTestId('home-surprise').click();
@@ -128,7 +139,7 @@ test.describe('Home page', () => {
       await expect(header.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard');
       await expect(header.getByRole('link', { name: 'Log in' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Start writing free' })).toHaveAttribute('href', '/dashboard');
-      await page.getByLabel('Your book idea').fill('A book about my garden');
+      await page.getByLabel('Message Aira').fill('A book about my garden');
       await page.getByTestId('home-start').click();
       await expect(page).toHaveURL(/\/dashboard$/);
       await expect(page.getByText('A book about my garden').first()).toBeVisible();

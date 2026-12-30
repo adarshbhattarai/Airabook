@@ -8,8 +8,8 @@ const DASHBOARD_MODES = [
 ];
 
 /** Two round buttons in a pill. They show icons only, so each has its name as a label and a tooltip. The look is in index.css. */
-const DashboardModeSwitch = ({ mode = 'chat', onModeChange, lockedModes = {} }) => (
-  <div className="dashboard-mode-switch" role="tablist" aria-label="Dashboard view mode">
+const DashboardModeSwitch = ({ mode = 'chat', onModeChange, lockedModes = {}, label: groupLabel = 'Dashboard view mode' }) => (
+  <div className="dashboard-mode-switch" role="tablist" aria-label={groupLabel}>
     {DASHBOARD_MODES.map(({ id, icon: Icon, label }) => {
       const isActive = mode === id;
       const lockedReason = lockedModes?.[id] || '';

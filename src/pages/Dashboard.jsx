@@ -24,7 +24,7 @@ const Dashboard = () => {
   const workspace = useWorkspace();
   const location = useLocation();
   const { appUser, user } = useAuth();
-  const [dashboardMode, setDashboardMode] = useState('chat');
+  const [dashboardMode, setDashboardMode] = useState(location.state?.mode === 'talk' ? 'talk' : 'chat');
   const [talkVisualMode] = useState('face');
   const { checked: webGLChecked, supported: webGLSupported } = useWebGLSupport();
   const messagesEndRef = useRef(null);
