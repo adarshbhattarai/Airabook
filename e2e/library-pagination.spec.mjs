@@ -81,24 +81,44 @@ test.describe('Library pagination', () => {
     await signIn(page);
     await page.goto('/books');
 
-    await expect(cards(page)).toHaveCount(8);
+    await expect(cards(page)).toHaveCount(9);
     await expect(cards(page).first()).toContainText('Library book 19');
-    await expect(page.getByTestId('library-range')).toHaveText('1–8 of 19 books');
+    await expect(page.getByTestId('library-range')).toHaveText('1–9 of 19 books');
     await expect(page.getByTestId('library-previous')).toBeDisabled();
     const overflow = await page.getByTestId('library-grid').evaluate((grid) => grid.scrollWidth - grid.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 
     await page.getByTestId('library-next').click();
-    await expect(page.getByTestId('library-range')).toHaveText('9–16 of 19 books');
-    await expect(cards(page).first()).toContainText('Library book 11');
+    await expect(page.getByTestId('library-range')).toHaveText('10–18 of 19 books');
+    await expect(cards(page).first()).toContainText('Library book 10');
 
     await page.getByTestId('library-next').click();
-    await expect(cards(page)).toHaveCount(3);
+    await expect(cards(page)).toHaveCount(1);
     await expect(cards(page).last()).toContainText('Library book 1');
     await expect(page.getByTestId('library-next')).toBeDisabled();
 
     await page.getByTestId('library-previous').click();
-    await expect(page.getByTestId('library-range')).toHaveText('9–16 of 19 books');
+    await expect(page.getByTestId('library-range')).toHaveText('10–18 of 19 books');
+  });
+
+  test('books stand three to a row with room around the whole cover', async ({ page }) => {
+    await signIn(page);
+    for (const [width, columns] of [[1440, 3], [900, 2], [390, 1]]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/books');
+      const panels = cards(page).getByTestId('book-cover-panel');
+      await expect(panels).toHaveCount(9);
+      const boxes = await panels.evaluateAll((all) => all.map((panel) => {
+        const outer = panel.getBoundingClientRect();
+        const cover = panel.querySelector('.book-cover').getBoundingClientRect();
+        return { top: outer.top, shape: cover.width / cover.height, room: Math.min(cover.top - outer.top, outer.bottom - cover.bottom, cover.left - outer.left) };
+      }));
+      expect(boxes.filter(({ top }) => Math.abs(top - boxes[0].top) < 1), `${width}px`).toHaveLength(columns);
+      for (const { shape, room } of boxes) {
+        expect(shape).toBeCloseTo(0.75, 1);
+        expect(room).toBeGreaterThan(8);
+      }
+    }
   });
 
   test('a book without a cover image keeps a readable colored cover in every theme', async ({ page }) => {
@@ -179,7 +199,7 @@ test.describe('Library pagination', () => {
     try {
       await signIn(page);
       await page.goto('/books?from=mail');
-      await expect(cards(page)).toHaveCount(8);
+      await expect(cards(page)).toHaveCount(9);
       await expect(publicCards).toHaveCount(0);
 
       await page.getByTestId('library-tab-public').click();
@@ -204,7 +224,7 @@ test.describe('Library pagination', () => {
       await page.getByTestId('library-tab-public').click();
       await expect(publicCards.first()).toBeVisible();
       await page.goBack();
-      await expect(page.getByTestId('library-range')).toHaveText('1–8 of 19 books');
+      await expect(page.getByTestId('library-range')).toHaveText('1–9 of 19 books');
 
       await page.goto('/movies?tab=public');
       await expect(page.getByRole('heading', { name: 'Public movies' })).toBeVisible();
@@ -247,9 +267,9 @@ test.describe('Library pagination', () => {
     await writeDoc(`books/${undatedId}`, undated);
     await signIn(page);
     await page.goto('/books');
-    await expect(page.getByTestId('library-range')).toHaveText('1–8 of 20 books');
+    await expect(page.getByTestId('library-range')).toHaveText('1–9 of 20 books');
     await page.getByTestId('library-next').click();
-    await expect(page.getByTestId('library-range')).toHaveText('9–16 of 20 books');
+    await expect(page.getByTestId('library-range')).toHaveText('10–18 of 20 books');
     await page.getByTestId('library-next').click();
     await expect(page.getByTestId(`book-card-${undatedId}`)).toBeVisible();
     await deleteDoc(`books/${undatedId}`);
@@ -279,20 +299,19 @@ test.describe('Library pagination', () => {
   });
 
   test('deleting the only book on the last page steps back to the previous page', async ({ page }) => {
-    // Leave 17 books, so the third page holds one.
-    await Promise.all([deleteDoc(`books/${bookIdAt(18)}`), deleteDoc(`books/${bookIdAt(17)}`)]);
+    // Of the 19 books, the third page holds one.
     await signIn(page);
     await page.goto('/books');
     await page.getByTestId('library-next').click();
-    await expect(page.getByTestId('library-range')).toHaveText('9–16 of 17 books');
+    await expect(page.getByTestId('library-range')).toHaveText('10–18 of 19 books');
     await page.getByTestId('library-next').click();
     await expect(cards(page)).toHaveCount(1);
 
     await page.getByTestId(`book-card-menu-${bookIdAt(0)}`).click();
     await page.getByTestId('book-card-delete').click();
     await page.getByTestId('book-delete-confirm').click();
-    await expect(page.getByTestId('library-range')).toHaveText('9–16 of 16 books');
-    await expect(cards(page)).toHaveCount(8);
+    await expect(page.getByTestId('library-range')).toHaveText('10–18 of 18 books');
+    await expect(cards(page)).toHaveCount(9);
   });
 
   test('the rules refuse a query for books the user has no part in', async () => {

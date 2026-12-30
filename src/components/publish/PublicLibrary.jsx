@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { BookOpen, Film, Play } from 'lucide-react';
 import { EmptyState, ErrorState } from '@/components/app/PageStates';
-import BookCover from '@/components/books/BookCover';
+import BookCoverPanel from '@/components/books/BookCoverPanel';
 import PublicationCover from '@/components/publish/PublicationCover';
 import { Button } from '@/components/ui/button';
 import { publicationLength, publicationPath } from '@/lib/publications';
@@ -32,7 +32,7 @@ function PublicationCard({ item }) {
     <Link
       to={publicationPath(item.id)}
       data-testid={`publication-card-${item.id}`}
-      className="group block min-w-0 rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+      className="group block min-w-0 rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
     >
       {movie ? (
         <div className="relative">
@@ -40,9 +40,7 @@ function PublicationCard({ item }) {
           {badge}
         </div>
       ) : (
-        <div className="transition-transform duration-200 group-hover:-translate-y-[3px] motion-reduce:transform-none">
-          <BookCover book={{ bookId: item.bookId, title: item.title, coverImage: item.coverUrl }}>{badge}</BookCover>
-        </div>
+        <BookCoverPanel book={{ bookId: item.bookId, title: item.title, coverImage: item.coverUrl }}>{badge}</BookCoverPanel>
       )}
       <h3 className={cn('truncate text-body font-medium text-foreground', movie ? 'mt-2.5' : 'mt-3')} title={item.title}>{item.title}</h3>
       <p className="min-h-5 truncate text-small text-muted-foreground">{item.authorName} · {publicationLength(item.kind, item.partCount)}</p>
