@@ -6,6 +6,11 @@ on:
       - main
   workflow_dispatch:
 
+# One at a time, so an older merge can never finish last and replace a newer one.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
 jobs:
   deploy-dev:
     name: Deploy Dev Environment
