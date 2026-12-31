@@ -265,7 +265,6 @@ test.describe('Dashboard chat', () => {
     });
     await page.route('**/api/v1/conversations/*', (route) => {
       const id = route.request().url().split('/').pop();
-      if (id === 'talk-2') return route.fulfill(json({ message: 'Down' }, 500));
       return route.fulfill(json({ conversationId: id, title: 'Talk 7', messages: [{ role: 'user', content: 'Old question' }, { role: 'assistant', content: 'Old answer' }] }));
     });
     await historyButton(page).click();
@@ -287,17 +286,51 @@ test.describe('Dashboard chat', () => {
     expect((await chat.requests())[0].conversationId).toBe('talk-7');
     await chat.reply(0, { text: 'Going on.', conversationId: 'talk-7' });
     await expect(page.getByText('Going on.', { exact: true })).toBeVisible();
+    // The message box says nothing about the chat it continues.
+    await expect(page.locator('form').filter({ has: message(page) })).not.toContainText('Talk 7');
 
-    await historyButton(page).click();
-    await items.filter({ hasText: 'Talk 2' }).click();
-    await expect(page.getByText('Old answer', { exact: true })).toHaveCount(0);
-    await expect(message(page)).toBeEnabled();
-    await historyButton(page).click();
-    await expect(historyPanel(page)).toContainText('Down');
-    await page.mouse.click(5, 500);
-    await expect(historyPanel(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Start new conversation' }).click();
-    await expect(page.getByRole('button', { name: 'Start new conversation' })).toHaveCount(0);
+    // Leaving the chat: the next message starts a new one.
+    const newConversation = page.getByRole('button', { name: 'New conversation', exact: true });
+    await newConversation.click();
+    await expect(newConversation).toBeDisabled();
+    await ask(page, chat, 'Start over', 1);
+    expect((await chat.requests())[1].conversationId || '').toBe('');
+  });
+
+  test('a conversation that cannot be opened says so, and the next message does not go into it', async ({ page }) => {
+    const { chat } = await open(page, { history: (number) => pagedHistory(number) });
+    let down = true;
+    await page.route('**/api/v1/conversations/*', (route) => {
+      const id = route.request().url().split('/').pop();
+      if (down && id === 'talk-2') return route.fulfill(json({ message: 'Down' }, 500));
+      return route.fulfill(json({ conversationId: id, title: id, messages: [{ role: 'user', content: 'Old question' }, { role: 'assistant', content: `Answer of ${id}` }] }));
+    });
+    const failure = page.getByRole('alert').filter({ hasText: 'Couldn’t open “Talk 2”' });
+    const pick = async (title) => {
+      await historyButton(page).click();
+      await historyPanel(page).getByRole('button', { name: new RegExp(`^${title}\\b`) }).click();
+    };
+    // From inside another chat: that one is left, and the failed one is not the current one.
+    await pick('Talk 3');
+    await expect(page.getByText('Answer of talk-3', { exact: true })).toBeVisible();
+    await pick('Talk 2');
+    await expect(failure).toBeVisible();
+    await expect(page.getByText('Answer of talk-3', { exact: true })).toHaveCount(0);
+    await ask(page, chat, 'A new idea', 0);
+    expect((await chat.requests())[0].conversationId || '').toBe('');
+    await expect(failure).toHaveCount(0);
+    await chat.reply(0, { text: 'New answer.', conversationId: 'fresh-1' });
+    await expect(page.getByText('New answer.', { exact: true })).toBeVisible();
+
+    await pick('Talk 2');
+    await failure.getByRole('button', { name: 'Try again' }).click();
+    await expect(failure).toBeVisible();
+    down = false;
+    await failure.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('Answer of talk-2', { exact: true })).toBeVisible();
+    await expect(failure).toHaveCount(0);
+    await ask(page, chat, 'Go on', 1);
+    expect((await chat.requests())[1].conversationId).toBe('talk-2');
   });
 
   test('the next step buttons under a reply run once, or go away', async ({ page }) => {

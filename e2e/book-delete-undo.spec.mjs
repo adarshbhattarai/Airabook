@@ -155,7 +155,9 @@ test.describe('Undo after deleting a book', () => {
       await page.getByRole('menu').last().getByText(name).click();
     };
     await page.goto('/books?accountId=team-one');
-    await expect(sidebar.getByText('Team one')).toBeVisible();
+    await page.getByRole('button', { name: 'Open profile menu' }).click();
+    await expect(page.getByRole('menuitem', { name: /Switch workspace/ })).toContainText('Team one');
+    await page.keyboard.press('Escape');
     await remove(page, 'a');
     await sidebar.getByRole('link', { name: 'Dashboard', exact: true }).click();
     await expect(page).toHaveURL(/enterprise-home\?accountId=team-one$/);

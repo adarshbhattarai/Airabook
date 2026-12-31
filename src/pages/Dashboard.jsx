@@ -7,6 +7,7 @@ import DashboardHeaderActions from '@/components/dashboard/DashboardHeaderAction
 import DashboardTalkView from '@/components/dashboard/DashboardTalkView';
 import Talk3DErrorBoundary from '@/components/dashboard/talk3d/Talk3DErrorBoundary';
 import useWebGLSupport from '@/components/dashboard/talk3d/useWebGLSupport';
+import { ErrorState } from '@/components/app/PageStates';
 import { useAuth } from '@/context/AuthContext';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import useChatCards from '@/hooks/dashboard/useChatCards';
@@ -34,7 +35,7 @@ const Dashboard = () => {
   const chat = useDashboardChat();
   const { prompt, setPrompt, researchMode, messages, isChatStarted, selectedBook, composerDisabled } = chat;
   const history = useConversationHistory(chat);
-  const { handleNewConversation, syncHistoryFromCache } = history;
+  const { syncHistoryFromCache, failedConversation, handleSelectConversation } = history;
   const { attachCardsToAssistant, submitPrompt, submitResearch, handleAction } = useChatSending(chat, {
     knowledgeRequest: knowledge.knowledgeRequest, uploadAccountId, syncHistoryFromCache,
   });
@@ -136,7 +137,16 @@ const Dashboard = () => {
           {/* The composer leads the page, then moves below the scrollable conversation. */}
           <div className={cn('w-full shrink-0 px-4', isChatStarted ? 'pb-2.5' : 'pb-14 pt-8 md:pt-[17vh]')}>
             <div className="isolate mx-auto w-full max-w-[720px]">
-              {!isChatStarted && (
+              {!isChatStarted && failedConversation && (
+                <ErrorState
+                  className="pb-7 pt-0"
+                  title={`Couldn’t open “${failedConversation.title || 'Untitled conversation'}”`}
+                  description="Check your connection and try again. A message you send now starts a new conversation."
+                  onRetry={() => handleSelectConversation(failedConversation)}
+                  retryTestId="conversation-retry"
+                />
+              )}
+              {!isChatStarted && !failedConversation && (
                 <div className="mb-7 text-center">
                   <h1 className="text-balance text-[32px] font-semibold leading-tight tracking-[-0.024em] text-foreground">
                     What do you want to create?
@@ -153,7 +163,6 @@ const Dashboard = () => {
                 uploadAccountId={uploadAccountId}
                 onSubmit={handleSubmit}
                 onSurprise={surprise}
-                onNewConversation={handleNewConversation}
               />
               {!isChatStarted && <BookIdeas onPick={setPrompt} onSurprise={surprise} disabled={composerDisabled} />}
             </div>

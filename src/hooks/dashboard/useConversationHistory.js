@@ -20,6 +20,8 @@ const useConversationHistory = (chat) => {
   const [historyHasMore, setHistoryHasMore] = useState(true);
   const [historyNextPage, setHistoryNextPage] = useState(1);
   const [historyError, setHistoryError] = useState('');
+  // The conversation that could not be opened. It is not the current one, so the next message starts a new one.
+  const [failedConversation, setFailedConversation] = useState(null);
   const historyPanelRef = useRef(null);
 
   const syncHistoryFromCache = () => {
@@ -74,6 +76,7 @@ const useConversationHistory = (chat) => {
 
   const handleNewConversation = () => {
     if (submissionPending.current || historySelectionLoadingId) return;
+    setFailedConversation(null);
     setConversationId('');
     setActiveConversationMeta(null);
     setMessages([]);
@@ -92,6 +95,7 @@ const useConversationHistory = (chat) => {
     }
     const fallbackMessages = normalizeHistoryConversationMessages(entry);
     setHistorySelectionLoadingId(selectedId);
+    setFailedConversation(null);
     setHistoryError('');
     setConversationId(selectedId);
     setActiveConversationMeta(entry);
@@ -133,9 +137,9 @@ const useConversationHistory = (chat) => {
         setMessages(fallbackMessages);
         setIsChatStarted(true);
       } else {
-        setMessages([]);
-        setIsChatStarted(false);
-        setHistoryError(error?.message || 'Failed to load this conversation.');
+        setConversationId('');
+        setActiveConversationMeta(null);
+        setFailedConversation(entry);
       }
     } finally {
       setHistorySelectionLoadingId('');
@@ -175,7 +179,7 @@ const useConversationHistory = (chat) => {
   }, [isHistoryOpen]);
 
   return {
-    isHistoryOpen, historyItems, historyLoading, historyLoadingMore, historyError, historyPanelRef,
+    isHistoryOpen, historyItems, historyLoading, historyLoadingMore, historyError, historyPanelRef, failedConversation,
     syncHistoryFromCache, loadHistoryPage, toggleHistoryMenu, handleNewConversation, handleSelectConversation, handleHistoryScroll,
   };
 };

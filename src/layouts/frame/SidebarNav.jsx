@@ -18,7 +18,7 @@ const itemClass = ({ active, collapsed, isMobile }) => cn(
 const iconClass = 'h-icon w-icon shrink-0';
 
 const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode, onSearch }) => {
-  const { isAdmin, isEnterprise, workspace, pathFor, homePath, sections, bottom, hrefFor } = useSidebarItems(mode);
+  const { isAdmin, isEnterprise, pathFor, homePath, sections, bottom, hrefFor } = useSidebarItems(mode);
   const { billing } = useAuth();
   const { pathname } = useLocation();
   const [usageDialogOpen, setUsageDialogOpen] = useState(false);
@@ -64,32 +64,40 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode, onS
 
   return (
     <div className="flex h-full flex-col px-2 py-2.5">
-      <Link
-        to={pathFor(homePath)}
-        onClick={onNavigate}
-        aria-label={isAdmin ? 'Airabook Admin home' : isEnterprise ? 'Airabook Enterprise home' : 'Airabook Personal home'}
-        className={cn('mb-2.5 flex h-9 shrink-0 items-center gap-[9px] rounded-[6px] px-2', collapsed && 'justify-center px-0')}
-      >
-        <div className="flex h-logo w-logo shrink-0 items-center justify-center overflow-hidden rounded-control bg-brand text-control font-semibold text-white">
-          <img
-            src="/brand/airabook-mark.svg"
-            alt="Airabook logo"
-            className="sidebar-brand-logo h-4 w-4 object-contain"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-              const fallback = e.currentTarget.nextElementSibling;
-              if (fallback) fallback.classList.remove('hidden');
-            }}
-          />
-          <span className="sidebar-brand-fallback hidden">A</span>
-        </div>
-        {!collapsed && (
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate text-body font-semibold leading-[18px] text-foreground">Airabook</span>
-            <span className="truncate text-tiny leading-4 text-muted-foreground" title={workspace?.account?.name}>{isAdmin ? 'System Admin' : isEnterprise ? workspace?.account?.name || 'Enterprise workspace' : 'Personal workspace'}</span>
+      <div className={cn('mb-2.5 flex shrink-0 items-center gap-1', collapsed && 'flex-col')}>
+        <Link
+          to={pathFor(homePath)}
+          onClick={onNavigate}
+          aria-label={isAdmin ? 'Airabook Admin home' : isEnterprise ? 'Airabook Enterprise home' : 'Airabook Personal home'}
+          className={cn('flex h-9 min-w-0 items-center gap-[9px] rounded-[6px] px-2', collapsed ? 'w-full justify-center px-0' : 'flex-1')}
+        >
+          <div className="flex h-logo w-logo shrink-0 items-center justify-center overflow-hidden rounded-control bg-brand text-control font-semibold text-white">
+            <img
+              src="/brand/airabook-mark.svg"
+              alt="Airabook logo"
+              className="sidebar-brand-logo h-4 w-4 object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+                const fallback = e.currentTarget.nextElementSibling;
+                if (fallback) fallback.classList.remove('hidden');
+              }}
+            />
+            <span className="sidebar-brand-fallback hidden">A</span>
           </div>
+          {!collapsed && <span className="truncate text-body font-semibold text-foreground">Airabook</span>}
+        </Link>
+        {!isMobile && (
+          <button
+            type="button"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={toggleCollapse}
+            className={collapsed ? itemClass({ collapsed, isMobile }) : 'flex h-row w-row shrink-0 items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'}
+          >
+            {collapsed ? <PanelLeftOpen aria-hidden="true" className={iconClass} /> : <PanelLeftClose aria-hidden="true" className={iconClass} />}
+          </button>
         )}
-      </Link>
+      </div>
 
       {onSearch && (
         <button
@@ -120,19 +128,6 @@ const SidebarNav = ({ onNavigate, collapsed, toggleCollapse, isMobile, mode, onS
         </div>
         {bottom.length > 0 && <div className="shrink-0 space-y-0.5 pt-2">{bottom.map(renderItem)}</div>}
       </nav>
-
-      {!isMobile && (
-        <button
-          type="button"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={toggleCollapse}
-          className={cn(itemClass({ collapsed, isMobile }), 'mt-0.5 shrink-0')}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? <PanelLeftOpen className={iconClass} /> : <PanelLeftClose className={iconClass} />}
-          {!collapsed && <span>Collapse</span>}
-        </button>
-      )}
 
       {/* On phones the profile menu stays in the header. */}
       {!isMobile && (

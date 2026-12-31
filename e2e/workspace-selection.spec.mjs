@@ -1671,7 +1671,7 @@ test('Personal-only login skips chooser and enters Personal shell', async ({ pag
   const state = await fixture(page, { accounts: [personal] });
   await login(page);
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText('Personal workspace', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Airabook Personal home' })).toBeVisible();
   await expect(page.getByTestId('workspace-chooser')).toHaveCount(0);
   await expect(page.getByTestId('admin-shell')).toHaveCount(0);
   expect(state.crashes).toEqual([]);
@@ -1715,7 +1715,7 @@ test('System Admin gets three destinations and a separate Admin sidebar', async 
   await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Personal account' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText('Personal workspace', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Airabook Personal home' })).toBeVisible();
   await expect(page.getByTestId('admin-shell')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Enterprise requests', exact: true })).toHaveCount(0);
   expect(state.crashes).toEqual([]);
@@ -1746,7 +1746,7 @@ test('Admin sidebar collapse persists through refresh and workspace switching', 
   await expect(page.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Enterprise requests', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
-  await expect(page.getByText('Personal workspace', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Airabook Personal home' })).toBeVisible();
   expect(state.crashes).toEqual([]);
 });
 
@@ -1852,6 +1852,47 @@ test('the sidebar is resized with the mouse and the keyboard, closes to icons an
   await expect.poll(width).toBe(266);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(edge).toBeHidden();
+  expect(state.crashes).toEqual([]);
+});
+
+test('the collapse button sits beside the logo, and the account menu names the workspace', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const state = await fixture(page, { signedIn: true, initialRoute: '/books?accountId=team-one' });
+  const sidebar = page.locator('aside');
+  const logo = sidebar.getByRole('link', { name: 'Airabook Enterprise home' });
+  const search = sidebar.getByRole('button', { name: 'Search', exact: true });
+  const toggle = (name) => sidebar.getByRole('button', { name: `${name} sidebar`, exact: true });
+  const middle = ({ y, height }) => y + height / 2;
+  const expectOpen = async () => {
+    const [logoBox, box, searchBox] = [await logo.boundingBox(), await toggle('Collapse').boundingBox(), await search.boundingBox()];
+    expect(Math.abs(middle(box) - middle(logoBox))).toBeLessThan(1);
+    expect(box.x).toBeGreaterThanOrEqual(logoBox.x + logoBox.width);
+    expect(box.x + box.width).toBeCloseTo(searchBox.x + searchBox.width, 0);
+    expect(searchBox.y).toBe(56);
+  };
+  await expect(logo).toHaveText('AAirabook');
+  await expectOpen();
+  await sidebar.getByTestId('sidebar-resize').focus();
+  await page.keyboard.press('Home');
+  await expect(sidebar).toHaveCSS('width', '220px');
+  await expectOpen();
+
+  // Closed: the logo, the same button, then Search. The keyboard stays on the button.
+  await toggle('Collapse').press('Enter');
+  await expect(sidebar).toHaveCSS('width', '60px');
+  await expect(toggle('Expand')).toBeFocused();
+  const [logoBox, box, searchBox] = [await logo.boundingBox(), await toggle('Expand').boundingBox(), await search.boundingBox()];
+  expect(box.y).toBeGreaterThanOrEqual(logoBox.y + logoBox.height);
+  expect(searchBox.y).toBeGreaterThanOrEqual(box.y + box.height);
+  await page.keyboard.press('Enter');
+  await expect(toggle('Collapse')).toBeFocused();
+
+  // The sidebar no longer names the workspace, the account menu does.
+  await expectActiveWorkspace(page, 'Airabook Team');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Open enterprise navigation' }).click();
+  await expect(page.getByRole('link', { name: 'Airabook Enterprise home' }).filter({ visible: true })).toHaveText('AAirabook');
+  await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toHaveCount(0);
   expect(state.crashes).toEqual([]);
 });
 
@@ -2429,7 +2470,7 @@ for (const [path, heading] of [
     try {
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
       await expect(page.getByText('Loading workspace access…', { exact: true })).toHaveCount(0);
-      await expect(page.getByText('Personal workspace', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Airabook Personal home' })).toHaveCount(0);
       const nav = page.getByRole('navigation', { name: 'Enterprise navigation' });
       await expect(nav).toBeVisible();
       await expect(nav.getByRole('link', { name: 'Books', exact: true })).toHaveAttribute('href', '/books?accountId=team-one');
@@ -2441,7 +2482,7 @@ for (const [path, heading] of [
       await expect(page.getByText('Loading workspace access…', { exact: true })).toHaveCount(0);
       expect(state.calls.filter((call) => call === '/api/v1/me').length).toBeGreaterThan(0);
     } finally { release(); }
-    await expect(page.getByText('Airabook Team', { exact: true })).toBeVisible();
+    await expectActiveWorkspace(page, 'Airabook Team');
     expect(state.crashes).toEqual([]);
   });
 }
@@ -2654,6 +2695,14 @@ test('Invitations page remains protected when signed out', async ({ page }) => {
   expect(state.calls).toEqual([]);
 });
 
+/** The account menu is where the active workspace has its name. */
+async function expectActiveWorkspace(page, name) {
+  await page.getByRole('button', { name: 'Open profile menu' }).click();
+  await expect(page.getByRole('menuitem', { name: /Switch workspace/ })).toContainText(name);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
 async function openProfileWorkspaces(page) {
   await page.getByRole('button', { name: 'Open profile menu' }).click();
   await expect(page.getByText('saroj@example.test', { exact: true }).first()).toBeVisible();
@@ -2669,7 +2718,7 @@ test('profile menu switches directly across Personal, Enterprise, and System Adm
   await page.getByRole('menuitemradio', { name: 'Airabook Team' }).click();
   await expect(page).toHaveURL(/enterprise-home\?accountId=team-one$/);
   await expect(page.getByRole('navigation', { name: 'Enterprise navigation' })).toBeVisible();
-  await expect(page.getByText('Airabook Team', { exact: true })).toBeVisible();
+  await expectActiveWorkspace(page, 'Airabook Team');
   await openProfileWorkspaces(page);
   await expect(page.getByRole('menuitemradio', { name: 'Airabook Team' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('menuitemradio', { name: 'Personal account' })).toHaveAttribute('aria-checked', 'false');
@@ -2688,12 +2737,12 @@ test('Enterprise profile switches organizations and persists the exact account',
   const second = { ...enterprise, id: 'team-two', name: 'Second Team', slug: 'team-two' };
   const state = await fixture(page, { signedIn: true, initialRoute: '/v2/enterprise-home?accountId=team-one', accounts: [personal, enterprise, second] });
   await expect(page.getByRole('navigation', { name: 'Enterprise navigation' })).toBeVisible();
-  await expect(page.getByText('Airabook Team', { exact: true })).toBeVisible();
+  await expectActiveWorkspace(page, 'Airabook Team');
   await expect(page.getByRole('button', { name: 'Switch workspace', exact: true })).toHaveCount(0);
   await openProfileWorkspaces(page);
   await page.getByRole('menuitemradio', { name: 'Second Team' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard page' })).toBeVisible();
-  await expect(page.getByText('Second Team', { exact: true })).toBeVisible();
+  await expectActiveWorkspace(page, 'Second Team');
   await expect(page).toHaveURL(/accountId=team-two$/);
   expect(await page.evaluate(() => localStorage.getItem('airabook:selected-workspace:fixture-user'))).toBe('team-two');
   await openProfileWorkspaces(page);
