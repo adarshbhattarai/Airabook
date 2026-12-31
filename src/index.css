@@ -3285,6 +3285,31 @@ a:focus-visible {
   box-shadow: inset 2px 0 0 rgb(0 0 0 / 0.14), inset 0 0 0 1px var(--book-edge);
 }
 
+/* A cover standing on a wide panel in the libraries. The panel takes its tint from the drawn cover, or from a
+   blurred copy of the cover image. */
+.book-cover-panel {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  aspect-ratio: 4 / 3;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--book-tint) 20%, hsl(var(--background)));
+}
+
+.book-cover-panel-image {
+  position: absolute;
+  inset: -24px;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+  filter: blur(24px);
+  opacity: 0.4;
+}
+
 /* Focus mode: only the page, its bar and the way out stay. Hidden parts keep running and come back as they were. */
 @media (min-width: 768px) {
   [data-focus-mode='on'] :is(.app-sidebar, .app-header, .book-chapters, .book-header, .book-assistant-panel, .book-assistant-launcher) {

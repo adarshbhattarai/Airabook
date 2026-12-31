@@ -150,7 +150,7 @@ test.describe('Movies workspace smoke', () => {
     await page.getByTestId('view-pages-btn').click();
     await expect(await revealPageClipAction(page)).toBeVisible();
   });
-  test('book cards show the movie badge and lead to Generate or Watch', async ({ page }) => {
+  test('book cards say how far the movie is and lead to Generate or Watch', async ({ page }) => {
     // Answer the summary call so the test does not depend on which books already have clips.
     let summaryRequests = 0;
     let readyBookId = null;
@@ -172,8 +172,6 @@ test.describe('Movies workspace smoke', () => {
 
     // One call covers every card.
     expect(summaryRequests).toBe(1);
-    const readyBadge = page.getByTestId(`book-card-movie-badge-${readyBookId}`);
-    await expect(readyBadge).toHaveText('Movie ready');
     const watch = page.getByTestId(`book-card-movie-action-${readyBookId}`);
     await expect(watch).toHaveText(/Watch movie/);
 

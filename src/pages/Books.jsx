@@ -12,7 +12,7 @@ import { useBookMovieSummaries } from '@/hooks/useBookMovieSummaries';
 import { useLibraryBooks } from '@/hooks/useLibraryBooks';
 import { useLibraryTab } from '@/hooks/useLibraryTab';
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 9;
 const NO_BOOKS = [];
 
 const Books = () => {
@@ -55,8 +55,8 @@ const Books = () => {
             <Button onClick={() => navigate('/create-book')}>Create your first book</Button>
           </EmptyState>
         )}
-        gridClassName="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(184px,1fr))]"
-        skeletonClassName="aspect-[3/4] rounded-[6px]"
+        gridClassName="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3"
+        skeletonClassName="aspect-[4/3]"
         renderBook={(book) => (
           <BookCard
             book={book}

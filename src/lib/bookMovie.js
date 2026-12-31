@@ -26,7 +26,6 @@ export const movieFacts = (movie) => [
 /**
  * Returns what to show for one book. `movieId` is only set for a movie that was made without a book:
  * - `state`: ready, in-progress, review, none or unknown (summary not loaded or the lookup failed)
- * - `badge`: short text for the cover badge, or null when there is nothing to show
  * - `status`: a short line beside the card's button
  * - `detail`: a longer line for a tooltip or screen readers
  * - `actionLabel` and `href`: the main button. When the state is ready, the button plays `movies` instead
@@ -39,7 +38,6 @@ export const bookMovieAction = (bookId, summary, movieId) => {
   if (ownMovie) {
     return {
       state: summary ? 'none' : 'unknown',
-      badge: null,
       status: summary ? 'Not finished' : '',
       detail: 'Open this movie.',
       actionLabel: 'Open movie',
@@ -51,7 +49,6 @@ export const bookMovieAction = (bookId, summary, movieId) => {
   if (!summary) {
     return {
       state: 'unknown',
-      badge: null,
       status: '',
       detail: 'Open the movies of this book.',
       actionLabel: 'Movies',
@@ -71,7 +68,6 @@ export const bookMovieAction = (bookId, summary, movieId) => {
     const [latest] = movies;
     return {
       state: 'ready',
-      badge: 'Movie ready',
       status: [
         movieFacts(latest),
         movies.length > 1 && `${movies.length - 1} more`,
@@ -89,7 +85,6 @@ export const bookMovieAction = (bookId, summary, movieId) => {
     const planned = making.status === 'AWAITING_APPROVAL';
     return {
       state: active ? 'in-progress' : 'review',
-      badge: active ? 'Movie in progress' : planned ? 'Plan to review' : 'Movie to finish',
       status: active ? 'Movie being made' : planned ? 'Plan ready for your approval' : 'Movie waiting for you',
       detail: making.title || 'Movie not finished yet.',
       actionLabel: active ? 'View progress' : planned ? 'Review plan' : 'Finish movie',
@@ -101,7 +96,6 @@ export const bookMovieAction = (bookId, summary, movieId) => {
   if (summary.state === 'IN_PROGRESS') {
     return {
       state: 'in-progress',
-      badge: 'Clips in progress',
       status: `${plural(activeClips, 'clip')} in progress`,
       detail: `${plural(activeClips, 'clip')} being made.`,
       actionLabel: 'View progress',
@@ -113,7 +107,6 @@ export const bookMovieAction = (bookId, summary, movieId) => {
   if (summary.state === 'NEEDS_REVIEW') {
     return {
       state: 'review',
-      badge: 'Clips to review',
       status: `${plural(reviewClips, 'draft')} to review`,
       detail: `${plural(reviewClips, 'clip draft')} waiting for your review.`,
       actionLabel: 'Review clips',
@@ -124,7 +117,6 @@ export const bookMovieAction = (bookId, summary, movieId) => {
   }
   return {
     state: 'none',
-    badge: null,
     status: readyPages > 0 ? `No movie yet · ${plural(readyPages, 'page')} with clips` : 'No movie yet',
     detail: 'No movie yet. Turn this book into a movie.',
     actionLabel: 'Generate movie',
@@ -134,7 +126,7 @@ export const bookMovieAction = (bookId, summary, movieId) => {
   };
 };
 
-/** Poll again while any book is still being made, so the badge moves to ready without a refresh. */
+/** Poll again while any book is still being made, so the card moves to ready without a refresh. */
 export const anyMovieInProgress = (summaries) => Object.values(summaries || {}).some((summary) => (
   summary?.state === 'IN_PROGRESS' || (Number(summary?.activeClips) || 0) > 0
   || isMovieActive(summary?.unfinishedMovie) || Boolean(summary?.movies?.some(isMovieActive))

@@ -167,10 +167,10 @@ test.describe('A movie from an idea', () => {
       await signIn(page);
       await page.goto('/books');
       const cards = page.getByTestId('library-grid').locator('article');
-      await expect(cards).toHaveCount(8);
-      await expect(page.getByTestId('library-range')).toHaveText('1–8 of 11 books');
+      await expect(cards).toHaveCount(9);
+      await expect(page.getByTestId('library-range')).toHaveText('1–9 of 11 books');
       await page.getByTestId('library-next').click();
-      await expect(cards).toHaveCount(3);
+      await expect(cards).toHaveCount(2);
       await expect(page.getByTestId('library-next')).toBeDisabled();
       await expect(page.getByText('Hidden')).toHaveCount(0);
     } finally {
